@@ -56,6 +56,7 @@ fn world_of(part: Mesh, (dx, dy, dz): (f64, f64, f64)) -> (World, History) {
 
 fn finish(pattern: FinishPattern, leave: f64) -> OpParams {
     OpParams::Finish3D {
+        boundary_rpm: None,
         pattern,
         direction_angle: 0.0,
         stepover: None,
