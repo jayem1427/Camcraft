@@ -170,6 +170,10 @@ pub struct Approach {
     /// Feed of ramp, helix and arc descents (mm/min); `0` is the cutting
     /// feed.
     pub ramp_feed: f64,
+    /// Spindle speed of the helical entries (rpm), 2D Pocket, 2D
+    /// Adaptive and 3D Pocket only; `None` (default) is the operation's own speed. The feed is not
+    /// scaled with it: state [`Self::ramp_feed`] too.
+    pub ramp_rpm: Option<f64>,
     /// Feed of the entry's plunges (mm/min); `0` is the op's plunge feed.
     pub plunge_feed: f64,
     /// Optional feed rate (mm/min) for vertical retracts out of a cut level

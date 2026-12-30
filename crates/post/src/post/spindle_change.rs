@@ -38,7 +38,7 @@ pub(super) fn unvoiced(base: &BTreeMap<String, Value>, rpm: f64) -> String {
     let op = base.get("OperationName").and_then(Value::as_str).unwrap_or("");
     let who = if op.is_empty() { String::new() } else { format!("operation {op}: ") };
     format!(
-        "{who}changes the spindle speed to {rpm:.0} rpm inside the operation, but this post script does not define onSpindleChange - it would cut on at the speed before; use a post that writes a spindle change, or clear the boundary pass rpm"
+        "{who}changes the spindle speed to {rpm:.0} rpm inside the operation, but this post script does not define onSpindleChange - it would cut on at the speed before; use a post that writes a spindle change, or clear the rpm of the entry ramp or the boundary pass"
     )
 }
 
