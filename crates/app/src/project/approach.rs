@@ -47,6 +47,9 @@ pub struct ApproachDto {
     pub approach_distance: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ramp_feed: Option<f64>,
+    /// Spindle speed of the helical entries, rpm; absent is the operation's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ramp_rpm: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plunge_feed: Option<f64>,
     /// Explicit vertical retract feed rate in mm/min (#4719, 2D Pocket only);
@@ -215,6 +218,7 @@ fn build_approach_dto(a: &Approach, diff_against: Option<&Approach>) -> Approach
         feed_start: feed_start_dto(a.feed_start),
         approach_distance: num(a.approach_distance, diff_against.map(|d| d.approach_distance)),
         ramp_feed: num(a.ramp_feed, diff_against.map(|d| d.ramp_feed)),
+        ramp_rpm: a.ramp_rpm,
         plunge_feed: num(a.plunge_feed, diff_against.map(|d| d.plunge_feed)),
         retract_feed: a.retract_feed,
         lead_feed_pct: num(a.lead_feed_pct, diff_against.map(|d| d.lead_feed_pct)),
@@ -267,6 +271,7 @@ pub fn approach_from_dto(d: Option<&ApproachDto>) -> Approach {
         feed_start: feed_start_of(d.feed_start),
         approach_distance: d.approach_distance.unwrap_or(a.approach_distance),
         ramp_feed: d.ramp_feed.unwrap_or(a.ramp_feed),
+        ramp_rpm: d.ramp_rpm,
         plunge_feed: d.plunge_feed.unwrap_or(a.plunge_feed),
         retract_feed: d.retract_feed,
         lead_feed_pct: d.lead_feed_pct.unwrap_or(a.lead_feed_pct),

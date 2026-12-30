@@ -17,6 +17,7 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     // #3368: a tip-form file reads as the v78 file it is (file.rs); #5172's v101,
     // #7127's v102, #6137's v103, #7882's v104, #4095's v108, #6374's v109,
     // #6645's v110 and the proposed stock's step read natively.
+    file.version = super::ramp_rpm_version::read_natively(file.version);
     file.version = super::open_feeds_version::read_natively(super::proposed_stock_version::read_natively(super::setup_probe_wire::read_natively(super::deep_peck_version::read_natively(super::contour_tab_version::read_natively(super::max_chip_load_version::read_natively(
         super::manual_load_version::read_natively(super::op_spindle_version::read_natively(super::thread_callouts_dto::read_natively(super::tip_form_read_version(file.version)))),
     ))))));

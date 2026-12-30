@@ -485,8 +485,8 @@ const NAME_DROP_UV: f32 = 0.02;
 
 /// Screen-space stroke widths of a gizmo axis, px (#195): the coloured
 /// line over a dark outline that keeps it readable on any ground.
-pub(crate) const GIZMO_STROKE_PX: f32 = 3.0;
-pub(crate) const GIZMO_OUTLINE_PX: f32 = 5.0;
+pub(crate) const GIZMO_STROKE_PX: f32 = 1.75;
+pub(crate) const GIZMO_OUTLINE_PX: f32 = 2.75;
 
 const AXIS_NAMES: [&str; 3] = ["X", "Y", "Z"];
 

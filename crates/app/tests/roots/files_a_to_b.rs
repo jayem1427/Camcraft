@@ -91,6 +91,8 @@ mod f0_bore_helical;
 mod f0_bore_pass_start;
 #[path = "../bore_stock_over.rs"]
 mod f0_bore_stock_over;
+#[path = "../boundary_rpm_project.rs"]
+mod f0_boundary_rpm_project;
 #[path = "../box_pick.rs"]
 mod f0_box_pick;
 #[path = "../break_through.rs"]

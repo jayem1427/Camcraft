@@ -77,6 +77,10 @@ pub struct GenJob {
         Option<Result<super::selection::SelectionGeometry, GenError>>,
     /// #5621: the picked edge's own Z under each open 2D Chamfer run of `contour_sel`.
     pub(super) chamfer_edge_z: Vec<Option<f64>>,
+    /// #10080: the picked chains' own Z for each closed 2D Chamfer loop of `contour_sel`.
+    pub(super) chamfer_loop_z: Vec<Option<f64>>,
+    /// #10080: the highest Z of an upright 2D Chamfer's picks (faces too).
+    pub(super) chamfer_pick_top: Option<f64>,
     /// #1864: resolved DXF sketch chains for `2D Contour` (takes precedence over
     /// `contour_sel` / `picked_region` when `src` selects sketch entities).
     pub(super) sketch_contour:
@@ -270,21 +274,20 @@ pub(super) fn collect_walk(world: &World, op: &Operation, op_name: &str, walk: O
     // Loaded Left/Right rows cannot fall back to ordinary solid contouring.
     super::contour_chain_rows::generation_check(world, &op.src, &op.params)?;
     let setup = op.setup.as_deref();
-    // #326: an op this slice has not verified in an aligned setup is
-    // refused by name here, at the one door every generation passes -
-    // never cut in the unaligned frame.
-    if let Some(why) = crate::setup_align::generation_problem(world, op) {
-        return Err(GenError::Invalid(why));
-    }
-    // #1510: a milling WCS whose Z is tilted off the machine's would
-    // cut the part as it lies, not as the WCS shows - refused by name.
-    if let Some(why) = crate::setup_wcs_tilt::generation_problem(world, op) {
-        return Err(GenError::Invalid(why));
-    }
-    // #1862: an operation on a DXF profile, or a 3D kind in a setup
-    // whose model is virtual, is refused by name - never cut for want
-    // of a solid to check against.
-    if let Some(why) = crate::sketch_model::generation_problem(world, op) {
+    // At the one door every generation passes, each refused by name, in
+    // this order: (#6684) a boundary pass rpm outside the machine's spindle
+    // range; (#326) an op this slice has not verified in an aligned setup -
+    // never cut in the unaligned frame; (#1510) a milling WCS whose Z is
+    // tilted off the machine's, which would cut the part as it lies, not as
+    // the WCS shows; (#1862) an op on a DXF profile, or a 3D kind in a setup
+    // whose model is virtual - never cut for want of a solid to check against.
+    let boundary_rpm = super::finish3d_boundary::rpm(&op.params);
+    let refusal = crate::machine::setup_spindle_change_problem(world, setup, op_name, boundary_rpm)
+        .or_else(|| crate::machine::setup_spindle_change_problem(world, setup, op_name, super::ramp_spindle::rpm(&op.params)))
+        .or_else(|| crate::setup_align::generation_problem(world, op))
+        .or_else(|| crate::setup_wcs_tilt::generation_problem(world, op))
+        .or_else(|| crate::sketch_model::generation_problem(world, op));
+    if let Some(why) = refusal {
         return Err(GenError::Invalid(why));
     }
     // #763: the one machining-frame seam. Built before the first read;
@@ -443,9 +446,18 @@ pub(super) fn collect_walk(world: &World, op: &Operation, op_name: &str, walk: O
         }
         _ => None,
     };
-    let chamfer_edge_z = match (&op.params, &op.src, &contour_sel) {
-        (OpParams::Chamfer2D { .. }, SrcRef::Selection(items), Some(Ok((_, runs, _)))) => super::chamfer_edge_z::of_runs(world, setup, items, runs),
-        _ => Vec::new(),
+    let (chamfer_edge_z, chamfer_loop_z) = match (&op.params, &op.src, &contour_sel) {
+        (OpParams::Chamfer2D { .. }, SrcRef::Selection(items), Some(Ok((loops, runs, _)))) => (
+            super::chamfer_edge_z::of_runs(world, setup, items, runs),
+            super::chamfer_edge_z::of_loops(world, setup, items, loops),
+        ),
+        _ => (Vec::new(), Vec::new()),
+    };
+    let chamfer_pick_top = match (&op.params, &op.src) {
+        (OpParams::Chamfer2D { tilt: None, .. }, src @ SrcRef::Selection(_)) => {
+            super::selection_z_range(world, setup, src).ok().map(|(_, hi)| hi)
+        }
+        _ => None,
     };
     let slot_bound = match (&op.params, &op.src) {
         (OpParams::Slot { .. }, SrcRef::Selection(items)) if !items.is_empty() => Some(super::slot_pick::slot_bound_of(world, setup, items)),
@@ -675,6 +687,8 @@ pub(super) fn collect_walk(world: &World, op: &Operation, op_name: &str, walk: O
         picked_region,
         contour_sel,
         chamfer_edge_z,
+        chamfer_loop_z,
+        chamfer_pick_top,
         sketch_contour,
         sketch_plasma,
         sketch_mark,

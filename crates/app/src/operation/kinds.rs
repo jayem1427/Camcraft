@@ -164,7 +164,7 @@ fn feed_of(p: &OpParams) -> f64 {
     }
 }
 
-fn plunge_of(p: &OpParams) -> f64 {
+pub(super) fn plunge_of(p: &OpParams) -> f64 {
     match p {
         OpParams::Face { plunge_feed, .. }
         | OpParams::Contour { plunge_feed, .. }
@@ -1243,6 +1243,7 @@ fn seed_finish3d(c: &Carried) -> OpParams {
         // #5591: off - a well-roughed part needs no extra pass.
         boundary_pass: false,
         boundary_feed: None,
+        boundary_rpm: None,
     }
 }
 

@@ -79,6 +79,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
         mut picked_region,
         mut contour_sel,
         chamfer_edge_z,
+        chamfer_loop_z,
+        chamfer_pick_top,
         mut sketch_contour,
         mut sketch_plasma,
         mut sketch_mark,
@@ -2080,6 +2082,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // path, byte for byte.
             let seam = finishing3d::RasterSeam::of(&params.path_picks());
             let (seamed_ends, boundary_link) = (std::cell::Cell::new(None), std::cell::Cell::new(None));
+            let boundary_rpm = super::finish3d_boundary::rpm(&params);
             let link_ceil = super::finish_links::LinkCeiling::of(&mut verify_prior, d * 0.5, stock_top_z).under(verify::wide_bands(&geom, Some(cutter), material.excess), material.excess);
             let seam_plan = leave.lowered_seam(seam);
             let run = |fp: &Finish3DParams| -> Result<Toolpath, GenError> {
@@ -2174,7 +2177,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                         }
                     }),
                     None => Ok(whole),
-                }.map(|path| super::finish3d_boundary::certify(&link_ceil, path, drive, fp, clip.as_ref(), boundary_link.get())).map(|path| leave.lift(path))
+                }.and_then(|path| super::finish3d_boundary::certify(&link_ceil, path, drive, fp, clip.as_ref(), boundary_link.get(), boundary_rpm)).map(|path| leave.lift(path))
             };
             let run = |fp: &Finish3DParams| run(fp).map_err(|e| leave.named(e));
             let mut path = finishing3d::center_cut_guard(tool.center_cutting, &solid, &fp_plan, run)?;
@@ -3576,6 +3579,25 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                             "nothing in the selection bounds an area or an edge run".into(),
                         ));
                     }
+                    // #10080: closed edge loops are cut at Top of Part Z only;
+                    // refuse a selection with closed loops at different heights
+                    // instead of silently cutting the lower loop in air. One
+                    // height under a lifted Top of Part Z is read below.
+                    let mut z_levels = chamfer_loop_z.iter().copied().flatten();
+                    if let Some(first) = z_levels.next() {
+                        let (lo, hi) = z_levels.fold((first, first), |(lo, hi), z| (lo.min(z), hi.max(z)));
+                        if hi - lo > 1e-4 {
+                            return Err(GenError::Invalid(format!(
+                                "2D Chamfer: picked closed edge loops sit at different heights (Z{lo:.3} and Z{hi:.3}), \
+                                 and closed loops are cut at one Top of Part Z ({:.3}) - split loops at different heights \
+                                 into separate 2D Chamfer operations",
+                                cp.top_z
+                            )));
+                        }
+                    }
+                    let over_edge = super::chamfer_edge_z::over_edge(
+                        &cp, !loops.is_empty(), &chamfer_loop_z, &chamfer_edge_z, chamfer_pick_top,
+                    )?;
                     let base = if loops.is_empty() {
                         Region::empty()
                     } else {
@@ -3621,6 +3643,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     {
                         path.notes.push(note);
                     }
+                    path.notes.extend(over_edge);
                     (region, path)
                 }
                 _ => {
@@ -4711,6 +4734,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
     // draws. The seed is in the path's own (3+2 or yaw) frame.
     let mut path = path;
     path.seat_approach(Point3::new(0.0, 0.0, hl.clearance));
+    // The entry ramp's own rpm: its lifts are judged by every law below.
+    let path = super::ramp_spindle::applied(path, &params).map_err(|e| match &yaw_ctx {
+        Some((yw, _)) => yw.exit_err(e),
+        None => e,
+    })?;
     let (region, path, relief_zones, finish_scope) = if let Some((yw, saved)) = yaw_ctx {
         material.facets = saved.material_facets;
         stock_facets = saved.stock_facets;

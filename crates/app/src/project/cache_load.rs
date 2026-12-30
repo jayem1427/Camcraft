@@ -71,6 +71,7 @@ pub(super) fn load(dto: &PathDto, op_name: &str) -> LoadedCache {
     path.breaks = super::break_dto::load(&dto.breaks);
     path.plasma = dto.plasma.as_ref().and_then(|p| p.load(&path.moves));
     path.skipped = dto.skipped;
+    path.spindle = super::spindle_dto::load(&dto.spindle);
     path.lost = dto.lost.clone();
 
     let mut dropped: Vec<&'static str> = Vec::new();

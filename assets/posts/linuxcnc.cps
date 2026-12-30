@@ -105,6 +105,8 @@ declaredOptions = {
   sequenceNumberIncrement: { type: "integer", title: "Sequence number increment", group: "Format", description: "Step between sequence numbers", min: 1, max: 10000, default: 10 },
   writeMachine: { type: "boolean", title: "Write machine header", group: "Header & comments", description: "Emit a comment naming the machine in the header", default: false },
   writeToolList: { type: "boolean", title: "Write tool list", group: "Header & comments", description: "Emit a summary comment per tool at program start", default: false },
+  // #6684: the wait for a spindle speed changed inside an operation.
+  spindleChangeDwell: { type: "integer", title: "Spindle change dwell (ms)", group: "Behavior", description: "The dwell written after a spindle speed change inside an operation, so the spindle reaches the new speed before the next move", min: 0, max: 60000, default: 2000 },
   optionalStop: { type: "boolean", title: "Optional stop (M1)", group: "Behavior", description: "Write M1 before tool changes after the first operation", default: false },
   probeCheckStop: { type: "boolean", title: "Stop after a measure-only probe (M0)", group: "Behavior", description: "Stop (M0) after each measure-only probe operation whose result is in tolerance; a result out of tolerance always ends the program (M2)", default: false },
   useRadiusArcs: { type: "boolean", title: "Use radius (R) arcs", group: "Cycles & arcs", description: "Write R word instead of I/J/K arc centers", default: false },
@@ -627,6 +629,24 @@ function onSpindleSpeed() {
   }
 }
 
+// #6684: a spindle speed change inside the operation (the 3D Finish
+// boundary pass's own rpm): the S word with the running direction, then
+// a dwell for the new speed - the control does not hold the next block
+// until the speed is reached. Before the spindle runs, the new speed
+// waits for the spindle start.
+function onSpindleChange(rpm) {
+  var want = Number(rpm) || 0;
+  if (!(want > 0)) { msg("spindle change to " + rpm + " rpm is not a speed - refused"); return; }
+  sRpm = want;
+  if (typeof machine !== "undefined" && machine.spindleMax > 0 && sRpm > machine.spindleMax) {
+    msg("spindle rpm over machine maximum");
+  }
+  if (!spindleOn) { spindleWait = true; return; }
+  block(["S" + ni(sRpm), "M3"]);
+  var ms = optInt("spindleChangeDwell", 2000);
+  if (ms > 0) block(["G4", "P" + trim((ms / 1000).toFixed(3))]);
+}
+
 // LinuxCNC's T word selects a tool-table entry; H on G43 must be a valid
 // tool number (the control errors on one it does not hold). A number
 // that is not a positive integer has no entry: refused by name.
@@ -1067,9 +1087,38 @@ var g93 = false;         // the control is in G93 (inverse time)
 function g94() { if (g93) { block(["G94"]); g93 = false; } }
 // The motion gate every motion hook calls.
 function motionFor(p, what) {
+  airAt = null;
   if (!aRotary()) return upright(p);
   if (!indexFor(p, what)) return false;
   if (!aNext) g94();
+  return true;
+}
+// The unwind inside an operation: rings that each turn A one whole turn the
+// same way (Rotary Contour) would count past the travel. Once the count
+// stands past half of the travel, the next G0 / G1 that starts where a
+// rapid ended (`airAt`: the tool is out of the cut) first goes up to the
+// safe Z, takes whole turns off A there, and comes back down the same line
+// to the same point. Whole turns leave the part as it stood. The index between
+// sections turns A at that Z too. With no such rapid, or no safe Z (Retract
+// None), nothing is written here and the travel refuses the turn by name.
+var airAt = null;        // the end of the last rapid; null after any other motion
+function unwindA(p) {    // false: refused by name
+  var ax = aRotary();
+  if (!ax || !ax.travel || ax.wrapped || !aSection || xyUnknown || !airAt || retractMode() === "none") return true;
+  if (!(has(p.StartX) && has(p.StartY) && has(p.StartZ))) return true;
+  if (dist3(airAt, [Number(p.StartX), Number(p.StartY), Number(p.StartZ)]) > 1e-6) return true;
+  var mid = (ax.travel[0] + ax.travel[1]) / 2, over = ax.sign * aSection - mid;
+  if (!(Math.abs(over) > (ax.travel[1] - ax.travel[0]) / 4)) return true;
+  var a = aSection - ax.sign * 360 * Math.round(over / 360), word = ax.sign * a;
+  if (a === aSection || word < ax.travel[0] - A_EPS || word > ax.travel[1] + A_EPS) return true;
+  var m = tipAt(airAt[0], airAt[1], airAt[2], a);
+  g94();
+  if (!liftZ()) return false;
+  block(["G0", "A" + fa(word)]);
+  block(["G0", "X" + fu(m[0]), "Y" + fu(m[1])]);
+  block(["G0", "Z" + fu(m[2])]);
+  aSection = a;
+  aNow = word;
   return true;
 }
 function tipAt(x, y, z, ang) {
@@ -1274,14 +1323,20 @@ function probeSeat() {
 }
 function onRapid() {
   startPreamble();
-  if (chainRapid() || !motionFor(properties, "")) return;
-  if (aNext) { turnMove(properties, true); return; }
-  if (!xyFirst(properties.X, properties.Y, properties.Z)) return;
-  block(["G0"].concat(xyz(properties)));
+  if (chainRapid() || !unwindA(properties) || !motionFor(properties, "")) return;
+  if (aNext) {
+    if (!turnMove(properties, true)) return;
+  } else {
+    if (!xyFirst(properties.X, properties.Y, properties.Z)) return;
+    block(["G0"].concat(xyz(properties)));
+  }
+  if (has(properties.X) && has(properties.Y) && has(properties.Z)) {
+    airAt = [Number(properties.X), Number(properties.Y), Number(properties.Z)];
+  }
 }
 function onLinear() {
   startPreamble();
-  if (chainCut() || !motionFor(properties, "")) return;
+  if (chainCut() || !unwindA(properties) || !motionFor(properties, "")) return;
   if (spindleStopped("feed move G1")) return;
   if (aNext) { turnMove(properties, false); return; }
   if (!startXY(properties)) return;
