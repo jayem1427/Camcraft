@@ -45,6 +45,7 @@ fn each_field_of_a_finish3d_has_a_control() {
         picks: _,
         boundary_pass: _,
         boundary_feed: _,
+        boundary_rpm: _,
     } = seed_params(OpType::Finish3D.ordinal())
     else {
         panic!("the seed of a 3D Finish is a 3D Finish");

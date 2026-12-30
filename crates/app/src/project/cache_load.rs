@@ -129,6 +129,7 @@ mod tests {
             breaks: Vec::new(),
             plasma: None,
             skipped: 0,
+            spindle: Vec::new(),
             lost: Vec::new(),
         }
     }
