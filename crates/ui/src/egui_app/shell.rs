@@ -716,17 +716,12 @@ fn viewport_panel(
                 (rgb[2] * 255.0).clamp(0.0, 255.0) as u8,
             )
         };
-        // #195: the origin triads, chunky - a dark outline, then the axis
-        // colour - over the 1 px GPU lines (a wgpu line has no width).
+        // #195: the origin triads over the 1 px GPU lines (a wgpu line has
+        // no width): thin shafts with slim heads and a dot at the origin.
         let pal = super::theme::current();
         let shade = pal.handle_shade;
         let segs = crate::frame_cost::time("ui/viewport.gizmos", || interact::gizmo_segments(state, aspect));
-        for (a, b, _) in &segs {
-            ui.painter().line_segment([to_px(*a), to_px(*b)], egui::Stroke::new(interact::GIZMO_OUTLINE_PX, shade));
-        }
-        for (a, b, rgb) in &segs {
-            ui.painter().line_segment([to_px(*a), to_px(*b)], egui::Stroke::new(interact::GIZMO_STROKE_PX, rgb8(*rgb)));
-        }
+        super::triad_arrows::draw(ui.painter(), &segs.iter().map(|(a, b, rgb)| (to_px(*a), to_px(*b), rgb8(*rgb))).collect::<Vec<_>>(), shade);
         super::move_handles::draw(ui, state, pos.map(parr), resp.rect, &font);
         super::turn_handles::draw(ui, state, pos.map(parr), resp.rect, &font);
         let axis_font = egui::FontId::proportional((font.size * 1.4).max(14.0));

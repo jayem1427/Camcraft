@@ -366,6 +366,7 @@ pub mod theme_files;
 pub(crate) mod viewport_hud;
 pub(crate) mod viewport_bar;
 pub(crate) mod display_menu;
+mod triad_arrows;
 pub(crate) mod move_handles;
 pub(crate) mod turn_handles;
 pub(crate) mod viewport_layout;
