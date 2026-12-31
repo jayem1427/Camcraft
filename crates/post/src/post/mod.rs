@@ -77,7 +77,9 @@ mod trunnion_frame;
 pub(crate) mod trunnion_ik;
 mod trunnion_opening;
 pub mod trunnion_mount;
+mod head_tilt; // #9864
 mod rotary_a; // #8076
+mod rotary_run; // #10121
 pub mod rotary_cap;
 pub mod arc_fit;
 pub mod arc_guard;
