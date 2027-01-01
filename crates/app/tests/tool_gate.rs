@@ -160,10 +160,14 @@ fn an_op_retype_meets_the_same_wall() {
     let (world, mut h) = world_with(None, &["EM-0400-2FL"]);
     let ok = CreateOperation::new(&world, "F1", "EM-0400-2FL", SrcRef::Stock, face());
     h.execute(&world, ok.expect("end mill faces"));
-    let Err(err) = ChangeOperationKind::new(&world, "F1", OpType::Finish3D as usize) else {
+    let Err(err) = ChangeOperationKind::new(&world, "F1", OpType::RotaryContour as usize) else {
         panic!("a flat end mill cannot ride a ball's tangent locus");
     };
     assert!(err.to_string().contains("ball-nose"), "{err}");
+    // The Parallel pattern of 3D Finish takes a flat end mill (#9751); the
+    // missing stepover is generation's to name.
+    ChangeOperationKind::new(&world, "F1", OpType::Finish3D as usize)
+        .expect("a 3D finish takes the same end mill");
     ChangeOperationKind::new(&world, "F1", OpType::Pocket as usize)
         .expect("a pocket takes the same end mill");
 }
