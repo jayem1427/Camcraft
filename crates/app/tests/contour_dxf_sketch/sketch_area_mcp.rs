@@ -166,7 +166,7 @@ fn over_mcp_floor_stock_is_a_signed_parameter_and_can_return_to_zero() {
     let mut c = sheet_client();
     let catalog = c.ok("list_operation_types", json!({}));
     let kinds = catalog["kinds"].as_array().expect("operation kinds");
-    for key in ["face", "pocket", "contour"] {
+    for key in ["face", "pocket", "contour", "adaptive2_d"] {
         let kind = kinds.iter().find(|row| row["key"] == key).expect("operation kind");
         let fields = kind["fields"].as_array().expect("parameter fields");
         let field = fields.iter().find(|row| row["name"] == "floor_stock").expect("floor stock field");

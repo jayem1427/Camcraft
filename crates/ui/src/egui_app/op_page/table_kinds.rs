@@ -207,6 +207,7 @@ pub(super) static ADAPTIVE: &[Group] = &[
             param("top_z", "Top Z"),
             param("bottom_z", "Bottom Z"),
             param("stepdown", "Stepdown"),
+            param("floor_stock", "Floor stock"),
         ],
         summary: summary::adaptive_heights,
         rows: bodies::heights,

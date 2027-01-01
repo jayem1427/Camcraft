@@ -246,6 +246,9 @@ pub enum ParamsDto {
     /// the kind fixes the ladder; every default the pocket needs, this
     /// arm states (the fields arrived with the kind, v43).
     Adaptive2D {
+        /// Absent is zero. A nonzero value steps the file (`adaptive_floor_version`).
+        #[serde(default, skip_serializing_if = "is_zero_f64")]
+        floor_stock: f64,
         /// M11.2 level transitions and links: absent is the kind's earlier shape.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         links: Option<LinksDto>,

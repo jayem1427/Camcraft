@@ -62,11 +62,12 @@ pub(in crate::operation) fn reads_along(params: &OpParams, area_is_default: bool
                 && *picks == Default::default()
         }
         OpParams::Adaptive2D {
-            stepover: _, stock_to_leave: _, clearance_z: _, retract_z: _, top_z: _, bottom_z: _, stepdown: _, feed: _, plunge_feed: _,
+            floor_stock, stepover: _, stock_to_leave: _, clearance_z: _, retract_z: _, top_z: _, bottom_z: _, stepdown: _, feed: _, plunge_feed: _,
             climb: _, entry, helix_radius: _, links, optimal_load: _, method, troch: _, blend_turns, blend_radius, rest,
             corner_relief, tilt, pass_start, picks,
         } => {
             matches!(entry, Entry3D::Helix)
+                && *floor_stock == 0.0
                 && listed_ladder(links)
                 && *method == AdaptiveMethod::Spiral
                 && !*blend_turns

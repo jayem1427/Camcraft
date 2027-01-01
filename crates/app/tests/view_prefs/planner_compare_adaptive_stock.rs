@@ -89,6 +89,20 @@ fn v2_adaptive_leaves_the_stock_to_leave_on_the_wall() {
     assert!(reach(&old, TOP) <= POCKET_R - R - 0.5 + 0.005, "the old planner leaves it too: {}", reach(&old, TOP));
 }
 
+/// V2 stands its last level on the floor stock, and the old planner too.
+#[test]
+fn v2_adaptive_leaves_the_floor_stock_on_the_floor() {
+    assert_eq!(planner_env_override(), None, "CAMCRAFT_PLANNER is set: unset it to run this pin");
+    let (world, mut h) = job(0.0, TOP, |p| {
+        if let OpParams::Adaptive2D { floor_stock, .. } = p {
+            *floor_stock = 0.3;
+        }
+    });
+    let path = v2(&world, &mut h).expect("V2 plans the floor stock");
+    assert!((levels(&path)[0] - (FLOOR + 0.3)).abs() < 1e-9, "{:?}", levels(&path));
+    assert!((levels(&v1(&world, &mut h))[0] - (FLOOR + 0.3)).abs() < 1e-9);
+}
+
 /// With the stock 2 mm over Top of Part, V2 starts its ladder at the stock
 /// top: no level is deeper than one stepdown under it, no rapid goes under
 /// it, each level comes to the stock to leave of 0.5 mm, and the load holds on

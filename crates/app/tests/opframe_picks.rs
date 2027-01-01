@@ -167,7 +167,7 @@ fn pocket_params(top: Height, bottom: Height, stepdown: f64) -> OpParams {
 }
 
 fn adaptive_params(top: Height, bottom: Height, stepdown: f64) -> OpParams {
-    OpParams::Adaptive2D {
+    OpParams::Adaptive2D { floor_stock: 0.0,
         rest: None,
         blend_radius: None,
         blend_turns: false,

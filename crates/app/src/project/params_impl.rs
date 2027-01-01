@@ -233,6 +233,7 @@ impl ParamsDto {
             // The twins drop the strategy tag - the variant itself
             // says which ladder runs (M2.4 A).
             OpParams::Adaptive2D {
+                floor_stock,
                 links,
                 stepover,
                 stock_to_leave,
@@ -265,6 +266,7 @@ impl ParamsDto {
                     Some(crate::machining2d::TrochoidReturn::Retract) => (AdaptiveTrochReturnDto::Retract, None),
                 };
                 ParamsDto::Adaptive2D {
+                    floor_stock: *floor_stock,
                     links: links_to_dto(links, &p.default_links()),
                     stepover: *stepover,
                     stock_to_leave: *stock_to_leave,
@@ -1765,6 +1767,7 @@ impl ParamsDto {
                 picks: picks.with_links(links.as_ref()),
             },
             ParamsDto::Adaptive2D {
+                floor_stock,
                 links,
                 stepover,
                 stock_to_leave,
@@ -1793,6 +1796,7 @@ impl ParamsDto {
                 pass_start,
                 picks,
             } => OpParams::Adaptive2D {
+                floor_stock: *floor_stock,
                 links: links_from_dto(links.as_ref(), crate::links::Links::PLANAR),
                 stepover: *stepover,
                 stock_to_leave: *stock_to_leave,

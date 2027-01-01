@@ -31,7 +31,7 @@ use flecs_ecs::prelude::World;
 const TOOL: &str = "EM-0800-4FL";
 
 fn fig8_params() -> OpParams {
-    OpParams::Adaptive2D {
+    OpParams::Adaptive2D { floor_stock: 0.0,
         rest: None,
         stepover: 3.0,
         stock_to_leave: 0.0,
