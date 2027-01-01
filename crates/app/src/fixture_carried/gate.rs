@@ -318,7 +318,16 @@ pub fn carried_fixture_verdicts_with(world: &World, mut work: ScanWork) -> Carri
         };
         let to = setup.as_deref().unwrap_or_default();
         for (fname, fe) in fixtures {
-            let judge = |body: &Body| fixture_judge(world, &fname, &fe, body, &mut work);
+            let judge = |body: &Body, origin: Option<&str>| {
+                let said = fixture_judge(world, &fname, &fe, body, &mut work);
+                if matches!(said.read, HoldRead::Clear) {
+                    return said;
+                }
+                // The same clamping, turned by a rotary: judged where it was clamped.
+                let first = origin.and_then(|o| super::clamped::at_the_clamping(world, to, o, &fe));
+                let there = first.map(|(e, stock)| fixture_judge(world, &fname, &e, stock.body(), &mut work));
+                there.filter(|j| matches!(j.read, HoldRead::Clear)).unwrap_or(said)
+            };
             let (judge, body, origin) = match stock.read(&fname, judge, |j| matches!(j.read, HoldRead::Clear)) {
                 Some(Ok(said)) => said,
                 Some(Err(line)) => { problems.push(line); continue }

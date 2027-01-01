@@ -69,6 +69,9 @@
 //!   of all carried fixtures of one gate run share one work budget
 //!   ([`crate::stock_sim::SCAN_WORK_BUDGET`]). A fixture whose scan did not finish is a
 //!   "could not judge" problem with the numbers - it holds the post.
+//! - **A clamping that a rotary turns is judged once (`clamped`).** A
+//!   fixture that stands on the part as in the setup that clamps it is read
+//!   there, where the stock is exact.
 //! - **Unreadable is not clear.** A carry the gate cannot read leaves the
 //!   ops of that setup refused by their own generation (#318/#319); this
 //!   clause adds nothing for it. A stock that is carried and that the grid
@@ -220,6 +223,7 @@ pub(crate) fn overlap(spans: &[(f64, f64)], lo: f64, hi: f64) -> f64 {
     spans.iter().map(|&(a, b)| (b.min(hi) - a.max(lo)).max(0.0)).sum()
 }
 
+mod clamped;
 mod gate;
 mod stock;
 mod turned;

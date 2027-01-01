@@ -9,8 +9,8 @@
 mod support;
 
 use camcraft_app::commands::{
-    AddTool, ChangeOperationKind, Command, CreateOperation, CreateSetup, DeleteOperation, DrillAngles, EditOperationLinks, EditOperationParams,
-    GenerateOperation, History, ImportModel, LoadMachine, SetOperationSetup, SetSetupWcsFromPivot, SetStock,
+    ActivateSetup, AddTool, ChangeOperationKind, Command, CreateOperation, CreateSetup, DeleteOperation, DrillAngles, EditOperationLinks, EditOperationParams,
+    GenerateOperation, History, ImportModel, LoadMachine, SetOperationSetup, SetSetupIndex, SetSetupWcsFromPivot, SetStock,
 };
 use camcraft_app::geometry::{Mesh, Point3, Triangle};
 use camcraft_app::operation::{self, Height, OpParams, OpType, SrcRef, seed_params};
@@ -154,8 +154,7 @@ fn why<T>(r: Result<T, camcraft_app::commands::CommandError>) -> String {
 }
 
 fn program(world: &World, h: &mut History) -> String {
-    let all: Vec<String> = std::iter::once("Cross".to_owned()).chain(hole_angles::lines_of(world, "Cross").into_iter().map(|l| l.0)).collect();
-    for name in all {
+    for (name, _) in setup::operation_order(world) {
         run(world, h, GenerateOperation::new(world, &name).unwrap_or_else(|e| panic!("{name}: {e}")));
     }
     posting::post_setup_unwritten(world).expect("the program").program
@@ -310,4 +309,31 @@ fn a_bore_and_a_thread_take_the_same_angles() {
             run(&world, &mut h, GenerateOperation::new(&world, name).unwrap_or_else(|e| panic!("{kind:?} {name}: {e}")));
         }
     }
+}
+
+/// A setup at A225 holds the part as A-135 does: it is used, and no second
+/// setup is made. One that the rotary cannot reach is not.
+#[test]
+fn a_standing_setup_one_turn_away_is_used() {
+    let (world, mut h) = job(Rotary::A, 3600.0);
+    for (setup, deg) in [("Setup2", 225.0), ("Setup3", 405.0)] {
+        run(&world, &mut h, CreateSetup::new(&world, None, Some("Setup1")).expect("a setup"));
+        run(&world, &mut h, SetSetupIndex::new(&world, setup, "Setup1", "A", deg).expect("the angle"));
+    }
+    run(&world, &mut h, ActivateSetup::new(&world, Some("Setup1")).expect("back"));
+    run(&world, &mut h, DrillAngles::new(&world, "Cross").expect("the angles"));
+    assert_eq!(lines(&world), [(90.0, 1), (225.0, 1), (405.0, 1)]);
+    assert_eq!(setup::names(&world).len(), 4, "only A90 is new");
+    assert!(why(DrillAngles::new(&world, "Cross")).contains("already drills each angle"));
+    let nc = program(&world, &mut h);
+    assert!(nc.contains("G0 A225") && nc.contains("G0 A405"), "{nc}");
+
+    let (world, mut h) = job(Rotary::A, 3600.0);
+    run(&world, &mut h, CreateSetup::new(&world, None, Some("Setup1")).expect("a setup"));
+    run(&world, &mut h, SetSetupIndex::new(&world, "Setup2", "Setup1", "A", 225.0).expect("the angle"));
+    let file = Rotary::A.machine(200.0);
+    run(&world, &mut h, LoadMachine::from_file(&world, &file).expect("less travel"));
+    std::fs::remove_file(file).expect("the copy goes");
+    run(&world, &mut h, DrillAngles::new(&world, "Cross").expect("the angles"));
+    assert_eq!(lines(&world), [(-135.0, 1), (45.0, 1), (90.0, 1)]);
 }

@@ -142,11 +142,18 @@ fn setup_of(s: &mut Staged<'_>, base: &str, turn: &Turn) -> Result<String, Comma
         return Ok(base.to_owned());
     }
     let world = s.world;
-    let stands = |n: &String| {
-        setup_index::clamping(world, n) == base
-            && setup_index::of(world, Some(n)).is_some_and(|t| t.rotary.eq_ignore_ascii_case(&turn.at.rotary) && t.angle_deg == turn.at.angle_deg)
+    // A270 holds the part as A-90 does: a setup that the rotary reaches and
+    // that stands at either word is the one. The same word comes first.
+    let machine = crate::setup_mount::machine_of(world, Some(base)).1;
+    let off = |n: &String| {
+        let t = setup_index::of(world, Some(n)).filter(|t| t.rotary.eq_ignore_ascii_case(&turn.at.rotary))?;
+        let reached = machine.as_ref().is_some_and(|m| setup_index::rotation(m, &t).is_ok());
+        let turns = (t.angle_deg - turn.at.angle_deg) / 360.0;
+        let same = (turns - turns.round()).abs() * 360.0 < 0.5 * setup_index::ANGLE_STEP_DEG;
+        (same && reached && setup_index::clamping(world, n) == base).then_some(turns.round().abs())
     };
-    if let Some(n) = setup::names(world).into_iter().find(stands) {
+    let stands = setup::names(world).into_iter().filter_map(|n| off(&n).map(|d| (d, n)));
+    if let Some((_, n)) = stands.min_by(|a, b| a.0.total_cmp(&b.0)) {
         return Ok(n);
     }
     s.run(CreateSetup::new(world, None, Some(base))?);
@@ -169,7 +176,8 @@ fn add(s: &mut Staged<'_>, first: &str, at: &str, turn: &Turn) -> Result<(), Com
     let world = s.world;
     let entity = model::find_by_name(world, first).ok_or_else(|| CommandError::NotFound(first.to_owned()))?;
     let op = model::stored_operation_of(world, &entity).ok_or_else(|| CommandError::Invalid(format!("'{first}' is not an operation")))?;
-    let label = format!("{} at {}{}", model::operation_label(world, first, &entity), turn.at.rotary, turn.at.angle_deg);
+    let deg = setup_index::of(world, Some(at)).map_or(turn.at.angle_deg, |t| t.angle_deg);
+    let label = format!("{} at {}{deg}", model::operation_label(world, first, &entity), turn.at.rotary);
     let name = crate::operation::free_name(world, op.params.kind().info().label).ok_or_else(|| CommandError::Invalid("no free operation name".into()))?;
     let params = hole_angles::with_holes(op.params, turn.holes.clone());
     s.run(CreateOperation::for_setup(world, Some(at), &name, &op.tool, op.src, params)?);

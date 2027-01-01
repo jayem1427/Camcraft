@@ -294,11 +294,13 @@ pub enum PostWarningKind {
     EmptySetupBlock,
     /// #9632: a setup cuts a piece with a stated material and states none.
     OnePieceNoMaterial,
+    /// B16: ground between the slope ranges of two finishing passes.
+    SlopeGap,
 }
 
 impl PostWarningKind {
     /// Every kind, in the order a post reports them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::PostMismatch,
         Self::ExampleCondition,
         Self::YawBake,
@@ -310,6 +312,7 @@ impl PostWarningKind {
         Self::StatedStock,
         Self::EmptySetupBlock,
         Self::OnePieceNoMaterial,
+        Self::SlopeGap,
     ];
 
     /// The stable name that a client reads (`kind`).
@@ -327,6 +330,7 @@ impl PostWarningKind {
             Self::StatedStock => crate::setup_stock_copy::STATED_STOCK,
             Self::EmptySetupBlock => crate::operation::empty_block::EMPTY_SETUP_BLOCK,
             Self::OnePieceNoMaterial => crate::stock_one_piece::ONE_PIECE_NO_MATERIAL,
+            Self::SlopeGap => crate::operation::slope_gap::SLOPE_GAP,
         }
     }
 }
@@ -337,8 +341,8 @@ impl PostWarningKind {
 /// chip load pairs (#8143), the seats that were not checked (#8305), any
 /// fixture clearance below threshold (#7223), the fixtures the real
 /// faces judged, named with their recorded mesh error (#8467), the
-/// drill chucks, the probes on a stated stock (#8830), the paths at the block
-/// of a setup with no operation (#9357), and the setups with no material (#9632).
+/// drill chucks, the probes on a stated stock (#8830), the paths at the block of a
+/// setup with no operation (#9357), the setups with no material (#9632), and slope gaps.
 #[allow(clippy::too_many_arguments)] // one list per warning kind; the order is the order every post reports them
 pub(super) fn posted_warnings(
     mismatch: Option<String>,
@@ -348,7 +352,7 @@ pub(super) fn posted_warnings(
     seat: Vec<String>,
     clearance: Vec<String>,
     mesh: Vec<String>,
-    [chucks, stated, empty, silent]: [Vec<String>; 4],
+    [chucks, stated, empty, silent, gaps]: [Vec<String>; 5],
 ) -> (Vec<String>, Vec<PostWarningKind>) {
     let mut out = (Vec::new(), Vec::new());
     let parts = [
@@ -363,12 +367,11 @@ pub(super) fn posted_warnings(
         (PostWarningKind::StatedStock, stated),
         (PostWarningKind::EmptySetupBlock, empty),
         (PostWarningKind::OnePieceNoMaterial, silent),
+        (PostWarningKind::SlopeGap, gaps),
     ];
-    for (kind, texts) in parts {
-        for text in texts {
-            out.0.push(text);
-            out.1.push(kind);
-        }
+    for (kind, text) in parts.into_iter().flat_map(|(kind, texts)| texts.into_iter().map(move |t| (kind, t))) {
+        out.0.push(text);
+        out.1.push(kind);
     }
     out
 }
@@ -387,11 +390,7 @@ impl Posted {
     /// it holds nothing (the file was written).
     #[must_use]
     pub fn warning_findings(&self) -> Vec<Value> {
-        self.warnings
-            .iter()
-            .enumerate()
-            .map(|(i, w)| warning_finding(self.warning_kind(i), w))
-            .collect()
+        self.warnings.iter().enumerate().map(|(i, w)| warning_finding(self.warning_kind(i), w)).collect()
     }
 }
 
