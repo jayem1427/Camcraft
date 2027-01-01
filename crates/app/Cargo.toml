@@ -231,3 +231,11 @@ name = "world_init_race"
 
 [[test]]
 name = "i18n_prefs"
+
+[[test]]
+name = "parity_3d_finishing"
+path = "tests/parity_3d_finishing.rs"
+
+[[test]]
+name = "indexed_4axis_gaps"
+path = "tests/indexed_4axis_gaps.rs"
