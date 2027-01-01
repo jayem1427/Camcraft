@@ -204,6 +204,24 @@ fn what_cannot_be_drawn_is_refused_and_nothing_is_placed() {
     assert!(why.contains("Edit sketch"), "{why}");
 }
 
+/// Only the radius changes: the outline would be cut larger without a word else.
+#[test]
+fn a_new_corner_radius_does_not_move_the_outline() {
+    let mut c = Client::new("corner");
+    let made = c.ok("draw_sketch", json!({ "shapes": [{ "rectangle": { "from": [-30.0, -20.0], "to": [10.0, 5.0] } }], "fillets": [{ "at": [10.0, 5.0], "radius": 4.0 }] }));
+    let id = made["sketch"]["sizes"][0]["id"].as_str().expect("size").to_owned();
+    let mut sizes = serde_json::Map::new();
+    sizes.insert(id.clone(), json!(7.0));
+    let out = c.ok("draw_sketch", json!({ "sketch": "Sketch", "sizes": sizes }));
+    assert_eq!(out["sketch"]["curves"][0]["shape"], json!({ "kind": "line", "from": [-30.0, -20.0], "to": [10.0, -20.0] }));
+    assert_eq!(out["sketch"]["curves"][1]["shape"], json!({ "kind": "line", "from": [10.0, -20.0], "to": [10.0, -2.0] }));
+    assert_eq!(out["sketch"]["curves"][2]["shape"], json!({ "kind": "line", "from": [3.0, 5.0], "to": [-30.0, 5.0] }));
+    sizes = serde_json::Map::new();
+    sizes.insert(id, json!(30.0));
+    let why = c.refused("draw_sketch", json!({ "sketch": "Sketch", "sizes": sizes }));
+    assert!(why.contains("does not fit its corner"), "{why}");
+}
+
 /// The cut follows the lines and does not read the part; Verify reads it.
 #[test]
 fn a_cut_that_runs_into_the_part_is_caught() {

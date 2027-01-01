@@ -30,6 +30,7 @@ mod dimension;
 mod draw;
 mod edit;
 mod modify;
+mod resize;
 mod session;
 mod snap;
 mod typed;
