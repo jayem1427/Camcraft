@@ -24,6 +24,9 @@ other sides, but the program stopped for a re-clamp and wrote the rotary at 0.
 - Each fixture of the first setup has a copy in the turned setup, or the program
   is held with the names of those that have none. A copy is known by its shape
   (facets, area, volume). Its place is the user's word, as for each fixture.
+- A copy that stands on the part as in the first setup is judged there, where
+  the stock is exact. A turn that is no quarter turn leaves the carried stock
+  with no continuous history, and a chuck that touches it was held (#8503).
 - A project with an angle is written as version 119, so that an older CamCraft
   refuses the file. It would post the turned setup at 0.
 
