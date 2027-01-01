@@ -222,6 +222,7 @@ fn each_field_of_a_drill_has_a_control() {
 #[test]
 fn each_field_of_an_adaptive_has_a_control() {
     let OpParams::Adaptive2D {
+        floor_stock: _,
         links: _,
         stepover: _,
         stock_to_leave: _,
@@ -251,7 +252,7 @@ fn each_field_of_an_adaptive_has_a_control() {
     };
     let names = [
         "links", "stepover", "stock_to_leave", "clearance_z", "retract_z", "top_z", "bottom_z", "stepdown", "feed", "plunge_feed", "climb", "entry",
-        "helix_radius", "optimal_load", "method", "troch", "blend_turns", "blend_radius", "rest", "corner_relief", "tilt", "pass_start", "picks",
+        "helix_radius", "optimal_load", "method", "troch", "blend_turns", "blend_radius", "rest", "corner_relief", "tilt", "pass_start", "picks", "floor_stock",
     ];
     each_field_has_a_control(OpType::Adaptive2D, "adaptive2_d", &names);
     let page = page_of(OpType::Adaptive2D).expect("the 2D Adaptive page");

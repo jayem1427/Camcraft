@@ -128,6 +128,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
         // choice that would undo the name is not offered. Adaptive
         // shows the engagement door; Offset has none to show.
         OpParams::Adaptive2D {
+            floor_stock: _, // the shared row of `params_page`
             links,
             stepover,
             stock_to_leave,

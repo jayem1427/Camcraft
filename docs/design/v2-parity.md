@@ -135,6 +135,7 @@ plans.
 | Parameter | Old planner | V2 | What V2 does | Law, test or code | Issue |
 |---|---|---|---|---|---|
 | `stepover` | no | ignored | 2D Adaptive steps by `optimal_load` on either planner; `stepover` changes no path (`PocketStrategy::steps_by_load`) | motion adaptive_v2.rs:63 | #7798 |
+| `floor_stock` | yes | planned | left on the floor by the resolved bottom | `planner_compare_adaptive_stock::v2_adaptive_leaves_the_floor_stock_on_the_floor` | #7801 |
 | `stock_to_leave` | yes | planned | left on the walls: each outline moves in by it; an outline that it fills or splits is refused by name | `planner_compare_adaptive_stock::v2_adaptive_leaves_the_stock_to_leave_on_the_wall` | #7801 |
 | `clearance_z` | yes | planned | the rapid plane, and the air above each level for the helix | motion adaptive_v2.rs:254 | #7798 |
 | `retract_z` | yes | ignored | V2 makes no retract hop between passes | motion adaptive_v2.rs:77 | #7802 |

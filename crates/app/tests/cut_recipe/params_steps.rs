@@ -157,9 +157,9 @@ fn highest_version_wins_with_spindle_rpm_and_in_mixed_libraries() {
 fn version_above_newest_is_refused_naming_supported_versions() {
     let text = cut_recipe::to_text(&[plain(OpType::Face, "f")]).expect("write");
     let mut doc: Value = serde_json::from_str(&text).expect("json");
-    doc["version"] = json!(6);
-    let err = cut_recipe::parse(&doc.to_string()).expect_err("v6 refused");
-    assert_eq!(err, "cut recipe library version Some(6) is not 1, 2, 3, 4 or 5");
+    doc["version"] = json!(7);
+    let err = cut_recipe::parse(&doc.to_string()).expect_err("v7 refused");
+    assert_eq!(err, "cut recipe library version Some(7) is not 1, 2, 3, 4, 5 or 6");
 }
 
 #[test]
@@ -232,4 +232,21 @@ fn a_library_of_version_1_to_4_without_the_keys_is_saved_with_the_same_bytes() {
         let back = cut_recipe::parse(&text).expect("parse");
         assert_eq!(cut_recipe::to_text(&back).expect("save again"), text, "version {version}");
     }
+}
+
+/// The releases that read versions 2 to 5 know floor stock on Face, 2D Contour
+/// and 2D Pocket, and drop it from a 2D Adaptive: that recipe is version 6.
+#[test]
+fn floor_stock_on_a_2d_adaptive_is_version_6_alone_and_beside_the_other_keys() {
+    let adaptive = with_json_patch(OpType::Adaptive2D, "adaptive_floor", |v| {
+        v["adaptive2_d"]["floor_stock"] = json!(0.5);
+    });
+    let keyed = seven_cases().into_iter().next().expect("case").2;
+    for library in [vec![adaptive.clone()], vec![adaptive.clone(), keyed.clone()], vec![keyed, adaptive]] {
+        let text = cut_recipe::to_text(&library).expect("write");
+        assert_eq!(version_of(&text), cut_recipe::ADAPTIVE_FLOOR_VERSION);
+        assert_eq!(cut_recipe::parse(&text).expect("parse"), library);
+    }
+    let plain_text = cut_recipe::to_text(&[plain(OpType::Adaptive2D, "plain")]).expect("write");
+    assert_eq!(version_of(&plain_text), cut_recipe::VERSION, "zero keeps version 1");
 }

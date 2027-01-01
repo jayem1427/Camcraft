@@ -60,7 +60,7 @@ fn pocket(strategy: PocketStrategy, top: f64, bottom: f64) -> OpParams {
 }
 
 fn adaptive2d(top: f64, bottom: f64) -> OpParams {
-    OpParams::Adaptive2D {
+    OpParams::Adaptive2D { floor_stock: 0.0,
         rest: None,
         blend_radius: None, blend_turns: false,
         links: camcraft_app::links::Links::PLANAR,

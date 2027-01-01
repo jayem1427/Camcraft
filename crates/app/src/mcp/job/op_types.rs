@@ -59,7 +59,7 @@ pub(in crate::mcp) fn list_operation_types(_env: &mut Env, a: &Map<String, Value
             if key == "drill" {
                 push_missing_fields(&mut fields, &[("deep_peck", "object", Value::Null)]);
             }
-            if matches!(key.as_str(), "face" | "contour" | "pocket") {
+            if matches!(key.as_str(), "face" | "contour" | "pocket" | "adaptive2_d") {
                 push_missing_fields(&mut fields, &[("floor_stock", "number", json!(0.0))]);
             }
             // `WireContourDto` skips empty/default optional fields in project

@@ -165,11 +165,11 @@ fn region_turn_core(
         return controlled(selection_region(world, op.setup.as_deref(), items, &op.params, &op.area, &op.tool).ok()).map(|(r, t)| (r, t, None));
     }
     // A whole part under the pocket family draws the stock around it.
-    // A stock Pocket with a floor allowance also shows the islands its
+    // A stock Pocket or 2D Adaptive with a floor allowance also shows the islands its
     // new bottom reaches, on the same plane as its zero-allowance section.
     let setup = op.setup.as_deref();
     let pocket = match (&op.src, &op.params) {
-        (SrcRef::Stock, OpParams::Pocket { floor_stock, .. }) if *floor_stock != 0.0 => {
+        (SrcRef::Stock, OpParams::Pocket { floor_stock, .. } | OpParams::Adaptive2D { floor_stock, .. }) if *floor_stock != 0.0 => {
             super::area::stock_pocket(world, setup, &op.src, &op.params, frame)
         }
         _ => whole_model_pocket(world, setup, &op.src, &op.params, frame),

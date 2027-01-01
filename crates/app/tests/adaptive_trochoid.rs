@@ -40,7 +40,7 @@ fn part(a: f64, b: f64) -> camcraft_app::geometry::Mesh {
 }
 
 fn adaptive(method: AdaptiveMethod) -> OpParams {
-    OpParams::Adaptive2D {
+    OpParams::Adaptive2D { floor_stock: 0.0,
         rest: None,
         blend_radius: None, blend_turns: false,
         links: Links::PLANAR,
