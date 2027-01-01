@@ -108,6 +108,7 @@ fn undercut_play() -> FieldPlay {
         rotary: None,
         lathe: None,
         undercut: Some((u, neck)),
+        turn: None,
     };
     let inputs = PlayInputs {
         stock_facets: cube(p(0.0, 0.0, 0.0), p(16.0, 16.0, 8.0)).facets.to_vec(),

@@ -97,6 +97,7 @@ mod carry_memory;
 // #9319: a body that meets itself when it is moved is one part.
 pub mod carry_overlap;
 mod carry_profile;
+mod carry_rows;
 mod carry_round_cut;
 mod carry_capsule;
 // #874: the side-on quarter turns.
@@ -184,6 +185,7 @@ mod march;
 mod march_up;
 mod march_verdicts;
 mod partial;
+mod setup_turn;
 mod qef;
 pub mod iso;
 pub mod preview;
@@ -233,6 +235,7 @@ pub use at_start_level::{LevelTop, Unproven, STOCK_AT_START_NOTE};
 pub use swept_top::{swept_top, Capsule, SweptTop};
 pub use columns::Columns;
 pub use partial::{clamp_frac, partial_move, PartialCut};
+pub use setup_turn::SetupTurn;
 pub use cut::{auto_cell, first_posed, simulate, SimOp, POSED_REFUSAL};
 pub(crate) use cut::{check_ops, subtract_moves};
 pub use standing_rim::{Rim, RimMet, RimPass, RimTool};

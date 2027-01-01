@@ -8,7 +8,7 @@
 
 use egui_wgpu::wgpu;
 
-use camcraft_app::stock_sim::preview::{Preview, PreviewCamera};
+use camcraft_app::stock_sim::preview::{Preview, PreviewCamera, LIGHT};
 
 use super::{TracePass, OUT_STRIDE};
 
@@ -30,7 +30,7 @@ impl TracePass {
         let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("trace-enc"),
         });
-        let out = self.encode(device, queue, &mut enc, cam, w, h, tol)?;
+        let out = self.encode(device, queue, &mut enc, cam, LIGHT, w, h, tol)?;
         let read = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("trace-read"),
             size: out.size(),

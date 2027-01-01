@@ -116,6 +116,7 @@ impl State {
             play_elsewhere: false,
             field_view: None,
             field_play: None,
+            field_frame: None,
             layer_play: crate::play_layer::LayerPlayback::default(),
             sim_script_cache: None,
             sim_readout_cache: Default::default(),

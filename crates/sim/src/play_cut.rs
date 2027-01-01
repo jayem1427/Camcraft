@@ -82,10 +82,10 @@ impl FieldPlay {
         let mut pieces = Vec::new();
         let mut kept = Vec::new();
         for (i, op) in self.ops.iter().enumerate() {
-            let plain = op.rotary.is_none() && !op.drill;
+            let plain = op.rotary.is_none() && !op.drill && op.turn.is_none();
             let sim = SimOp { moves: &op.moves, radius: op.radius, ball: op.ball, cone: op.cone, corner: op.corner };
             let got = match (&op.undercut, &op.lathe) {
-                _ if !plain => Err("a rotary or drill op has no twin".to_string()),
+                _ if !plain => Err("a rotary op, a drill op or an op of a turned setup has no twin".to_string()),
                 // #2628: the footprint about the spindle, as `simulate_lathe_profile`
                 (None, Some(l)) => lathe_layer_tool(&op.moves, l, &self.cur)
                     .map(|tool| vec![LayerPiece { op: i, tool, lifted: None }])
@@ -186,7 +186,8 @@ impl FieldPlay {
                 continue;
             }
             let moves = op.moves.get(a - op.start..b - op.start).ok_or("playback: a move range fell outside its op")?;
-            let sim = SimOp { moves, radius: op.radius, ball: op.ball, cone: op.cone, corner: op.corner };
+            let turned = op.turn.map(|t| t.moves(moves, self.cur.cell()));
+            let sim = SimOp { moves: turned.as_deref().unwrap_or(moves), radius: op.radius, ball: op.ball, cone: op.cone, corner: op.corner };
             // A rotary slice is chorded about the fitted axis, turning
             // from the pose the program held before it (M13.1).
             let cut = match (&op.rotary, &op.lathe, &op.undercut) {

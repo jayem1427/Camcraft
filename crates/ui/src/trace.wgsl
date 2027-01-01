@@ -18,7 +18,7 @@ struct U {
     dims: vec4<i32>,     // stock lattice extent, w frame height
     t_origin: vec4<i32>, // target lattice
     t_dims: vec4<i32>,
-    t_cell: vec4<f32>,   // x target cell
+    t_cell: vec4<f32>,   // x target cell, yzw the lamp's direction (LIGHT, or as a turned setup sees it)
 };
 
 @group(0) @binding(0) var<uniform> u: U;
@@ -33,7 +33,6 @@ struct U {
 const MAX_STEPS: i32 = 256; // march::MAX_STEPS (#3612: 64 holed grazing floors)
 const BISECT: i32 = 6;      // march::BISECT
 const RELAX: f32 = 0.9;     // march::RELAX
-const LIGHT: vec3<f32> = vec3<f32>(-0.35, -0.5, 0.79); // march::LIGHT
 
 // Texel at a cell key, clamped into the lattice (pack::slot).
 fn texel(layer: u32, k: vec3<i32>) -> f32 {
@@ -193,7 +192,7 @@ fn shade(p: vec3<f32>) -> f32 {
             break;
         }
     }
-    let lambert = clamp(dot(n, normalize(LIGHT)), 0.0, 1.0);
+    let lambert = clamp(dot(n, normalize(u.t_cell.yzw)), 0.0, 1.0);
     return (0.18 + 0.82 * lambert) * (0.7 + 0.3 * ao);
 }
 

@@ -23,8 +23,12 @@
 //! - **Pure fuel.** A hit returns exactly what a miss would compute; no
 //!   verdict reads the cache for truth. [`computes`] counts the misses
 //!   (test-visible: the pin that an unrelated edit does not recompute).
+//! - **A later setup goes on from the entry of the one before it** ([`entry`]):
+//!   the stock that enters each setup is kept too, under the same key law, so
+//!   a job of many angles sweeps each setup one time, not each chain from the
+//!   raw block.
 //! - **Bounded, freed with the document.** Thread-local, most recent
-//!   [`CAP`] bodies; opening a document or making a new world clears it
+//!   [`CAP`] bodies and entries, and [`CELLS`] cells of each; opening a document or making a new world clears it
 //!   ([`clear`]), so nothing of a closed document outlives it.
 //! - **The box of a body goes with that body** ([`side_reach`], #9392): the
 //!   read of its sides from the exact record takes seconds on a body with
@@ -39,15 +43,28 @@ use std::sync::{Arc, Weak};
 use super::across::Chain;
 use crate::cl::{Move, MoveKind};
 use crate::geometry::Point3;
-use crate::stock_sim::{Body, CarryTurn, TiltRead};
+use crate::stock_sim::{Body, CarriedStock, CarryTurn, TiltRead};
 use flecs_ecs::prelude::World;
 
-/// How many carried bodies are kept (the most recently used).
-pub const CAP: usize = 4;
+/// How many carried bodies are kept (the most recently used). A job with a
+/// part turned to eight angles reads two bodies for each setup and tool grid in
+/// one pass over its operations. A cache smaller than that pass never hits.
+pub const CAP: usize = 64;
+
+/// The cells that the kept bodies hold together. A job with large grids keeps
+/// fewer bodies, but never fewer than [`FLOOR`].
+const CELLS: usize = 16_000_000;
+
+/// The bodies that are kept whatever their size.
+const FLOOR: usize = 4;
 
 thread_local! {
     static CACHE: RefCell<Vec<(u64, Arc<Body>)>> = const { RefCell::new(Vec::new()) };
     static COMPUTES: Cell<u64> = const { Cell::new(0) };
+    /// The stock as it stands at the entry of each setup, before it is read back:
+    /// the next setup of the chain goes on from there, not from the raw block.
+    static ENTRIES: RefCell<Vec<(u64, Entry)>> = const { RefCell::new(Vec::new()) };
+    static SWEPT: Cell<u64> = const { Cell::new(0) };
     /// The box of each body that was asked for one. A `Weak` keeps the address of
     /// its body from a second use, and nothing of the body itself.
     static SIDES: RefCell<Vec<(Weak<Body>, Side)>> = const { RefCell::new(Vec::new()) };
@@ -89,9 +106,65 @@ pub fn computes() -> u64 {
     COMPUTES.with(Cell::get)
 }
 
+/// How many setups this thread has swept to get its carried bodies.
+#[must_use]
+pub fn setups_swept() -> u64 {
+    SWEPT.with(Cell::get)
+}
+
+/// One kept entry: the stock, and its cells.
+type Entry = (CarriedStock, usize);
+
+/// Keep `value` as the most recent one, and drop the oldest over the bounds.
+fn keep<T>(kept: &mut Vec<(u64, T)>, key: u64, value: T, cells: impl Fn(&T) -> usize) {
+    kept.push((key, value));
+    let mut all = kept.iter().map(|(_, v)| cells(v)).fold(0, usize::saturating_add);
+    while kept.len() > CAP || (kept.len() > FLOOR && all > CELLS) {
+        all = all.saturating_sub(cells(&kept.remove(0).1));
+    }
+}
+
+/// The kept value of `key`, made the most recent one.
+fn hit<T: Clone>(kept: &mut Vec<(u64, T)>, key: u64) -> Option<T> {
+    let i = kept.iter().position(|(k, _)| *k == key)?;
+    let entry = kept.remove(i);
+    let out = entry.1.clone();
+    kept.push(entry);
+    Some(out)
+}
+
+/// The stock that enters the last setup of `chain`, kept for the setups after it,
+/// else from `compute`. It is the very stock of the sweep, not its read-back, so
+/// a sweep that goes on from it gives the same body as one from the raw block.
+///
+/// # Errors
+/// `compute`'s own; a failed sweep is never kept.
+pub(super) fn entry(
+    world: &World,
+    chain: &Chain,
+    min_r: f64,
+    read: TiltRead,
+    compute: impl FnOnce() -> Result<CarriedStock, String>,
+) -> Result<CarriedStock, String> {
+    let k = key(world, chain, min_r, (false, read));
+    if let Some(k) = k
+        && let Some((stock, _)) = ENTRIES.with(|c| hit(&mut c.borrow_mut(), k))
+    {
+        return Ok(stock);
+    }
+    SWEPT.with(|n| n.set(n.get().saturating_add(1)));
+    let stock = compute()?;
+    if let Some(k) = k {
+        let cells = stock.cells();
+        ENTRIES.with(|c| keep(&mut c.borrow_mut(), k, (stock.clone(), cells), |e| e.1));
+    }
+    Ok(stock)
+}
+
 /// Drop every cached body (a document replaced or a new world made).
 pub fn clear() {
     CACHE.with(|c| c.borrow_mut().clear());
+    ENTRIES.with(|c| c.borrow_mut().clear());
     SIDES.with(|s| s.borrow_mut().clear());
 }
 
@@ -205,27 +278,14 @@ pub(super) fn body(
 ) -> Result<Arc<Body>, String> {
     let k = key(world, chain, min_r, how);
     if let Some(k) = k
-        && let Some(hit) = CACHE.with(|c| {
-            let mut c = c.borrow_mut();
-            let i = c.iter().position(|(kk, _)| *kk == k)?;
-            let entry = c.remove(i);
-            let out = entry.1.clone();
-            c.push(entry); // most recently used last
-            Some(out)
-        })
+        && let Some(body) = CACHE.with(|c| hit(&mut c.borrow_mut(), k))
     {
-        return Ok(hit);
+        return Ok(body);
     }
     COMPUTES.with(|n| n.set(n.get().saturating_add(1)));
     let b = Arc::new(compute()?);
     if let Some(k) = k {
-        CACHE.with(|c| {
-            let mut c = c.borrow_mut();
-            if c.len() >= CAP {
-                c.remove(0);
-            }
-            c.push((k, b.clone()));
-        });
+        CACHE.with(|c| keep(&mut c.borrow_mut(), k, b.clone(), |b| b.dex.nx.saturating_mul(b.dex.ny)));
     }
     Ok(b)
 }

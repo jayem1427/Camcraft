@@ -45,6 +45,7 @@ fn op(name: &str, moves: Vec<Move>) -> PlayOpPlan {
         rotary: None,
         lathe: None,
         undercut: None,
+        turn: None,
     }
 }
 

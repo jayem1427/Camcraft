@@ -35,6 +35,7 @@ mod turn;
 use egui_wgpu::wgpu;
 use wgpu::util::DeviceExt;
 
+use camcraft_app::geometry::Point3;
 use camcraft_app::stock_sim::preview::{
     gate_tol, step_eps, CutPatch, DistanceLattice, FieldLattice, LatticeMeta, PreviewCamera,
 };
@@ -250,7 +251,8 @@ impl TracePass {
 
     /// Record the march for a `w` x `h` frame into `encoder`; the
     /// returned buffer holds one vec4 per pixel (depth, class, shade,
-    /// status) once the encoder is submitted.
+    /// status) once the encoder is submitted. `light` is the lamp's
+    /// direction in the lattice's frame (`preview::LIGHT` for the CPU's own).
     #[allow(clippy::too_many_arguments)] // device, queue, encoder + the frame's own four
     pub fn encode(
         &self,
@@ -258,6 +260,7 @@ impl TracePass {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         cam: &PreviewCamera,
+        light: Point3,
         w: u32,
         h: u32,
         tol: f64,
@@ -274,7 +277,7 @@ impl TracePass {
         if out_size > device.limits().max_storage_buffer_binding_size {
             return Err("trace pass: the frame exceeds the device's storage limit".into());
         }
-        queue.write_buffer(&self.uniform, 0, &uniform_bytes(scene, cam, w, h, tol)?);
+        queue.write_buffer(&self.uniform, 0, &uniform_bytes(scene, cam, light, w, h, tol)?);
         let out = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("trace-out"),
             size: out_size,
@@ -305,7 +308,7 @@ impl TracePass {
 }
 
 /// `struct U` in trace.wgsl, field by field.
-fn uniform_bytes(s: &Scene, cam: &PreviewCamera, w: u32, h: u32, tol: f64) -> Result<Vec<u8>, String> {
+fn uniform_bytes(s: &Scene, cam: &PreviewCamera, light: Point3, w: u32, h: u32, tol: f64) -> Result<Vec<u8>, String> {
     let m = &s.meta;
     let (world_lo, world_hi) = m.world();
     let mut b = Vec::with_capacity(UNIFORM_SIZE as usize);
@@ -338,7 +341,7 @@ fn uniform_bytes(s: &Scene, cam: &PreviewCamera, w: u32, h: u32, tol: f64) -> Re
             b.extend_from_slice(&x.to_le_bytes());
         }
     }
-    for c in [t.cell, 0.0, 0.0, 0.0] {
+    for c in [t.cell, light.x, light.y, light.z] {
         b.extend_from_slice(&(c as f32).to_le_bytes());
     }
     Ok(b)

@@ -45,7 +45,7 @@ use super::copies::Credited;
 use super::highest::body_of_copies;
 use crate::stock_sim::carry::{self, Entry};
 use crate::geometry::Point3;
-use crate::stock_sim::{Body, CarryTurn, Dexel, SimOp, TiltRead};
+use crate::stock_sim::{Body, CarriedStock, CarryTurn, Dexel, SimOp, TiltRead};
 use std::sync::Arc;
 use flecs_ecs::prelude::World;
 
@@ -185,37 +185,50 @@ pub(super) fn carried_grid(world: &World, chain: &Chain, min_r: f64, through_con
     carried_body(world, chain, min_r, through_consumer, TiltRead::Exact).map(|b| b.dex.clone())
 }
 
-/// The sweep itself, uncached.
+/// The sweep itself: on from the entry of the last setup of the chain.
 fn sweep(world: &World, chain: &Chain, min_r: f64, through_consumer: bool, read: TiltRead) -> Result<Body, String> {
-    let origin = crate::setup::effective(world, chain.origin());
-    // #637: the carried stock on this thread's engine (the column body by
-    // default); the body it leaves is read back once, at the end.
-    let mut body = carry::first_carried(world, origin.as_deref(), min_r)?;
-    let last = chain.segments.len().saturating_sub(1);
-    for (i, s) in chain.segments.iter().enumerate() {
-        if let Some(t) = &s.turn {
-            body = body.carry_read(t, read)?;
-        }
-        if i == last && !through_consumer {
-            break;
-        }
-        let ops: Vec<(SimOp, bool)> = s
-            .ops
-            .iter()
-            .filter(|a| a.cut)
-            .map(|a| (SimOp { moves: &a.moves, radius: a.radius, ball: a.ball, cone: a.cone, corner: a.corner }, a.drill))
-            .collect();
-        let mut idx = 0;
-        while idx < ops.len() {
-            let drill = ops[idx].1;
-            let end = ops[idx..].iter().position(|o| o.1 != drill).map_or(ops.len(), |d| idx + d);
-            let batch: Vec<SimOp> = ops[idx..end].iter().map(|o| o.0).collect();
-            let r = if drill { body.simulate_drill(&batch) } else { body.simulate(&batch) };
-            r.map_err(|e| e.to_string())?;
-            idx = end;
-        }
+    let mut body = entered(world, chain, chain.segments.len(), min_r, read)?;
+    if through_consumer && let Some(s) = chain.segments.last() {
+        cut(&mut body, s)?;
     }
+    // #637: the body the carried stock leaves is read back once, at the end.
     body.into_body()
+}
+
+/// The stock that enters setup number `upto` of the chain (from 1): the origin
+/// setup's block, or the stock that enters the setup before it, cut there and
+/// turned. Each step is kept ([`super::carried_cache::entry`]).
+fn entered(world: &World, chain: &Chain, upto: usize, min_r: f64, read: TiltRead) -> Result<CarriedStock, String> {
+    let part = Chain { segments: chain.segments[..upto.min(chain.segments.len())].to_vec() };
+    super::carried_cache::entry(world, &part, min_r, read, || {
+        let [.., before, last] = part.segments.as_slice() else {
+            let origin = crate::setup::effective(world, chain.origin());
+            // #637: the carried stock on this thread's engine (the column body by default).
+            return carry::first_carried(world, origin.as_deref(), min_r);
+        };
+        let mut body = entered(world, chain, part.segments.len() - 1, min_r, read)?;
+        cut(&mut body, before)?;
+        match &last.turn {
+            Some(t) => body.carry_read(t, read),
+            None => Ok(body),
+        }
+    })
+}
+
+/// Cut `body` by the operations of one setup, a run of drills and a run of other cuts apart.
+fn cut(body: &mut CarriedStock, s: &Segment) -> Result<(), String> {
+    let ops: Vec<(SimOp, bool)> = s
+        .ops
+        .iter()
+        .filter(|a| a.cut)
+        .map(|a| (SimOp { moves: &a.moves, radius: a.radius, ball: a.ball, cone: a.cone, corner: a.corner }, a.drill))
+        .collect();
+    for run in ops.chunk_by(|a, b| a.1 == b.1) {
+        let batch: Vec<SimOp> = run.iter().map(|o| o.0).collect();
+        let r = if run[0].1 { body.simulate_drill(&batch) } else { body.simulate(&batch) };
+        r.map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 /// The block a later carried setup is entered with, bounded (#319): the

@@ -1371,6 +1371,9 @@ pub struct State {
     /// cut to the playhead on a worker thread, its newest picture
     /// feeding `field_view` (dropping it stops and joins the worker).
     pub field_play: Option<camcraft_app::stock_play_worker::PlayWorker>,
+    /// The setup whose frame `field_play` cuts a program of several setups in
+    /// (`play_setup::stock_place`); `None`: the program has one frame.
+    pub(crate) field_frame: Option<String>,
     /// #3336: the layer playback of `field_play` (GPU cutter, eye frames).
     pub layer_play: crate::play_layer::LayerPlayback,
     /// The transport's timeline, built once per `doc_version` (never

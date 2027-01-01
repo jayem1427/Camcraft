@@ -69,6 +69,16 @@ pub(crate) fn pick_at(state: &mut State, p: [f32; 2], mods: crate::interact::Mod
     }
 }
 
+/// Where the view holds the cut stock of a program of several setups: the
+/// playback cuts it in the frame of one setup (`State::field_frame`), and the
+/// view shows the setup that plays. `None`: it lies as it was cut.
+#[must_use]
+pub(crate) fn stock_place(state: &State) -> Option<camcraft_app::schema::Location> {
+    let frame = state.field_frame.as_deref()?;
+    let shown = playing(state).map(|(_, of)| of).or_else(|| setup::active(&state.world));
+    camcraft_app::stock_view::setups::placed_in(&state.world, frame, shown.as_deref())
+}
+
 /// Draw with the playing setup as the active one.
 pub(crate) fn seen<R>(state: &State, draw: impl FnOnce() -> R) -> R {
     let Some((_, of)) = playing(state) else { return draw() };

@@ -61,12 +61,12 @@ use crate::schema::{SetupDef, STOCK_NAME, LEGACY_WCS_NAMES};
 /// before one added earlier, whatever its name.
 #[must_use]
 pub fn setups(world: &World) -> Vec<(String, flecs_ecs::prelude::Entity)> {
-    let mut all: Vec<(Option<u32>, String, flecs_ecs::prelude::Entity)> = model::named_entities(world)
-        .into_iter()
-        .filter(|(_, e)| model::is_setup(world, e))
-        .map(|(n, e)| (e.entity_view(world).try_get::<&SetupDef>(|d| d.order).flatten(), n, e))
-        .collect();
-    all.sort_by_key(|(order, _, _)| *order); // stable: name order breaks ties; None sorts first
+    // The setups alone: the walks of the carried stock ask for them thousands of
+    // times in one frame, and a job has many more named entities than setups.
+    let mut all: Vec<(Option<u32>, String, flecs_ecs::prelude::Entity)> = Vec::new();
+    world.each_entity::<(&crate::schema::Name, &SetupDef)>(|e, (n, d)| all.push((d.order, n.0.clone(), *e)));
+    // None sorts first, and the name breaks ties.
+    all.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
     all.into_iter().map(|(_, n, e)| (n, e)).collect()
 }
 

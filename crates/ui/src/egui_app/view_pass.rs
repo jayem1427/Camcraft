@@ -166,6 +166,7 @@ pub(crate) fn encode(
             Some(Ok(fv)) if !state.display.is_wireframe() => Some(fv),
             _ => None,
         };
+        se.place(crate::play_setup::stock_place(state));
         match se.prepare(
             device,
             queue,

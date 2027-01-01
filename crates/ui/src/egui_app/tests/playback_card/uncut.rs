@@ -1,8 +1,8 @@
-//! #8226: a program of two setups plays over the raw stock block, although
-//! the operations of Setup2 use what Setup1 leaves behind. The playback card,
-//! the line over the view and Setup2's stock row say so; a program of one
-//! setup, a setup on its own stock, a judged sheet and a hidden stock do not
-//! say what is not true for them.
+//! A program of two setups plays over the cut stock when Setup2 takes what
+//! Setup1 leaves behind: no surface calls it uncut. With a stock of its own in
+//! a setup there is no one piece to cut, so the raw block is drawn and the
+//! playback card and the line over the view say so (#8226). Setup2's stock row
+//! says it while the stock node is what is drawn.
 //! Behaviour only: labels, no positions or colours.
 //! Gate map: covers ui::play_precalc (uncut_stock_note), ui::egui_app::playback_card (draw), ui::egui_app::setup_stock_pick.
 //! Provenance: our own tests over our own playback card and setup page.
@@ -20,7 +20,6 @@ use crate::state::{SetupPage, State, UiTarget};
 const CARD: &str = "Uncut stock shown (display only)";
 const LINE: &str = "The simulation shows the uncut stock, for display only";
 const ROW: &str = "show the uncut Stock node, for display only.";
-const CARRIED: &str = "the operations of Setup2 use what Setup1 leaves behind";
 
 fn regenerate(state: &mut State, op: &str) {
     let cmd = GenerateOperation::new(&state.world, op).expect("generate");
@@ -56,18 +55,49 @@ fn says(h: &Harness<'static, ShellUi>, words: &str) -> bool {
     h.query_all_by_label_contains(words).next().is_some()
 }
 
+/// The playback over the end of the program, when the picture has come.
+fn cut_at(h: &mut Harness<'static, ShellUi>, t: f64) {
+    h.state_mut().state.sim = Some(Sim { t, playing: false, speed: 1.0 });
+    for _ in 0..600 {
+        h.run_steps(1);
+        let st = &h.state().state;
+        if matches!(st.field_view, Some(Ok(_))) && !crate::play_precalc::holds_playhead(st) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    panic!("no picture: {}", *h.state().state.status);
+}
+
 #[test]
-fn the_playback_of_a_carried_setup_says_that_the_stock_is_shown_uncut() {
-    let mut h = playing(turned_over());
+fn the_playback_of_a_carried_setup_shows_the_cut_stock() {
+    for judged in [false, true] {
+        let mut state = turned_over();
+        if judged {
+            crate::actions::toggle_deviate(&mut state);
+            assert!(state.program_sim.is_some(), "the sheet stands: {}", *state.status);
+        }
+        let mut h = playing(state);
+        let end = crate::egui_app::shell::cached_script(&mut h.state_mut().state).total;
+        for t in [1.0, end] {
+            cut_at(&mut h, t);
+            assert!(!says(&h, CARD) && !says(&h, LINE), "at {t}, judged {judged}: the picture is the cut stock");
+        }
+        let st = &h.state().state;
+        assert_eq!(st.field_frame.as_deref(), Some("Setup1"), "one field, in the frame of the first setup");
+        assert!(crate::play_setup::stock_place(st).is_some(), "drawn as Setup2 holds it");
+    }
+}
+
+/// A hidden stock has its own line, and the one that counts is the stock of
+/// the setup that plays (#8304), not that of the active one.
+#[test]
+fn a_hidden_stock_is_not_called_uncut() {
+    let mut h = playing(two_setups());
     assert!(matches!(h.state().state.field_view, Some(Err(_))), "the picture is refused");
-    assert!(says(&h, CARD), "the card says it");
-    assert!(says(&h, "Setup1 \u{b7} Face1"), "and names the setup that plays (#8304), not the active one");
-    assert!(says(&h, LINE), "the line over the view says it");
-    assert!(says(&h, CARRIED), "and which stock the operations use");
-    // The hidden stock has its own line: no block is drawn to speak of.
-    let st = &mut h.state_mut().state;
-    // Setup1 plays, so the view shows its stock (#8304), not that of the active Setup2.
+    assert!(says(&h, CARD) && says(&h, "Setup1 \u{b7} Face1"), "the card names the setup that plays");
     let of = |st: &State, setup| camcraft_app::setup::stock_entity_name(&st.world, Some(setup));
+    let st = &mut h.state_mut().state;
     st.hidden_stocks.push(of(st, "Setup2"));
     h.run_steps(2);
     assert!(says(&h, CARD) && !says(&h, crate::play_precalc::STOCK_HIDDEN_NOTE), "the stock of Setup1 is on screen");
@@ -76,22 +106,6 @@ fn the_playback_of_a_carried_setup_says_that_the_stock_is_shown_uncut() {
     h.run_steps(2);
     assert!(says(&h, crate::play_precalc::STOCK_HIDDEN_NOTE));
     assert!(!says(&h, CARD) && !says(&h, LINE), "no uncut block is on screen");
-}
-
-#[test]
-fn a_judged_sheet_is_not_called_uncut() {
-    let mut state = turned_over();
-    crate::actions::toggle_deviate(&mut state);
-    assert!(state.program_sim.is_some(), "the sheet stands: {}", *state.status);
-    let mut h = playing(state);
-    assert!(matches!(h.state().state.field_view, Some(Err(_))), "the picture is refused");
-    // The sheet is in the frame of Setup2: while Setup1 plays, its raw block is drawn (#8304).
-    assert!(says(&h, CARD) && says(&h, LINE), "Setup1 plays: the block is uncut");
-    let st = &mut h.state_mut().state;
-    let end = crate::egui_app::shell::cached_script(st).total;
-    st.sim = Some(Sim { t: end, playing: false, speed: 1.0 });
-    h.run_steps(2);
-    assert!(!says(&h, CARD) && !says(&h, LINE), "the sheet is the stock after the program");
 }
 
 /// The same document with Setup1 only.

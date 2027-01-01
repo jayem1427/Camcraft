@@ -163,10 +163,8 @@ impl History {
         };
         let (nx, ny) = (count(hi.x - lo.x)?, count(hi.y - lo.y)?);
         let n = nx.checked_mul(ny).ok_or("exact carry lattice is too large")?;
-        let (x0, y0) = (
-            lo.x - (nx as f64 * self.cell - (hi.x - lo.x)) * 0.5,
-            lo.y - (ny as f64 * self.cell - (hi.y - lo.y)) * 0.5,
-        );
+        let middle = |a: f64, b: f64, n: usize| a - (n as f64 * self.cell - (b - a)) * 0.5;
+        let (x0, y0) = (middle(lo.x, hi.x, nx), middle(lo.y, hi.y, ny));
         // The broad phase: a cut is tested only on the columns of the tiles
         // its reach touches, and the budget counts those pairs, never more
         // than every column against every cut.
@@ -196,9 +194,8 @@ impl History {
                 }
             }
         }
-        let mut tops = Vec::with_capacity(n);
-        let mut floors = Vec::with_capacity(n);
-        for iy in 0..ny {
+        let rows = super::carry_rows::read_rows(ny, pairs, |iy| {
+            let (mut floors, mut tops) = (Vec::with_capacity(nx), Vec::with_capacity(nx));
             for ix in 0..nx {
                 let (x, y) = (x0 + (ix as f64 + 0.5) * self.cell, y0 + (iy as f64 + 0.5) * self.cell);
                 let ids = &tiles[(iy / TILE) * tx + ix / TILE];
@@ -224,7 +221,10 @@ impl History {
                 floors.push(spans.first().map_or(empty_floor, |s| s.0));
                 tops.push(spans.last().map_or(empty_top, |s| s.1));
             }
-        }
+            Ok((floors, tops))
+        })?;
+        let (floors, tops): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+        let (floors, tops) = (floors.concat(), tops.concat());
         let mut dex = Dexel::from_grid(x0, y0, self.cell, nx, ny, hi.z, tops);
         dex.history = Some(Arc::new(self.clone()));
         Body::from_parts(dex, floors, floor_judged)

@@ -147,6 +147,7 @@ pub fn seed(a: &Args) -> Result<PlaySeed, String> {
             rotary: None,
             lathe: None,
             undercut: None,
+            turn: None,
         });
         lines.extend_from_slice(&s.lines);
         lengths.extend(s.moves.iter().map(|_| s.length));

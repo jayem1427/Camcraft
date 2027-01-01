@@ -112,8 +112,7 @@ impl OperationState {
     /// readers (Browser rows, chips, op pages, the Issues card) use this.
     #[must_use]
     pub fn read(state: &crate::state::State, e: &Entity) -> Self {
-        let hold = state.checks_cache.holds.get(&state.world, e, state.doc_version);
-        Self::with_hold(&state.world, e, hold)
+        state.checks_cache.holds.state_of(&state.world, e, state.doc_version)
     }
 
     fn with_hold(w: &World, e: &Entity, hold: PostHold) -> Self {
@@ -276,15 +275,60 @@ pub(crate) struct PostHoldCache {
     /// and earlier documents leave nothing behind.
     at: Cell<Option<u64>>,
     computed: Cell<usize>,
+    /// Each operation's whole reading and its time text, under the same key: a
+    /// stamp walks the stock through the setups before its own, and several
+    /// readers ask for it in each frame.
+    reads: RefCell<HashMap<Entity, Read>>,
+    /// The planner choice of `reads`: a stamp digests it, and it is no edit.
+    planner: Cell<Option<operation::planner_choice::Planner>>,
+}
+
+/// One cached reading: its key, the state, and the time once asked for.
+struct Read {
+    inputs: HoldInputs,
+    state: OperationState,
+    time: Option<Option<String>>,
 }
 
 impl PostHoldCache {
+    /// The state of `e`, read again only when one of its inputs changed.
+    fn state_of(&self, w: &World, e: &Entity, doc: u64) -> OperationState {
+        let hold = self.get(w, e, doc);
+        let planner = Some(operation::planner_choice::Planner::of(w));
+        if self.planner.replace(planner) != planner {
+            self.reads.borrow_mut().clear();
+        }
+        let inputs = operation::hold_inputs(w, e);
+        if let Some(r) = self.reads.borrow().get(e).filter(|r| r.inputs == inputs) {
+            return r.state.clone();
+        }
+        #[cfg(test)]
+        STATE_READS.with(|n| n.set(n.get() + 1));
+        let state = OperationState::with_hold(w, e, hold);
+        self.reads.borrow_mut().insert(*e, Read { inputs, state: state.clone(), time: None });
+        state
+    }
+
+    /// [`estimate_text`] of `e` in its current state, computed once per change.
+    pub(crate) fn time_of(&self, w: &World, e: &Entity, doc: u64) -> Option<String> {
+        let word = self.state_of(w, e, doc).word;
+        if let Some(time) = self.reads.borrow().get(e).and_then(|r| r.time.clone()) {
+            return time;
+        }
+        let time = estimate_text(w, e, word);
+        if let Some(r) = self.reads.borrow_mut().get_mut(e) {
+            r.time = Some(time.clone());
+        }
+        time
+    }
+
     /// The hold of `e`, from the cache while its key is unchanged.
     pub(crate) fn get(&self, w: &World, e: &Entity, doc: u64) -> PostHold {
         // The document edit revision bounds the cache. `hold_inputs` also
         // tracks direct world edits and the selected post file.
         if self.at.get() != Some(doc) {
             self.holds.borrow_mut().clear();
+            self.reads.borrow_mut().clear();
             self.at.set(Some(doc));
         }
         let inputs = operation::hold_inputs(w, e);
@@ -333,6 +377,12 @@ pub(crate) fn chip_tail(state: &crate::state::State, e: &Entity) -> String {
         phrase.get_mut(..1).map(str::make_ascii_uppercase);
         format!(" {phrase}.")
     })
+}
+
+#[cfg(test)]
+thread_local! {
+    /// States that [`OperationState::read`] computed (the frame-cost pin).
+    pub(crate) static STATE_READS: Cell<u64> = const { Cell::new(0) };
 }
 
 /// Short tag appended to UI time estimates when a cutting move turns a

@@ -38,7 +38,7 @@ use std::sync::Arc;
 
 use crate::cl::Move;
 use crate::field_view::{build_stock, build_target, FieldView};
-use crate::stock_sim::{LathePlan, Stock};
+use crate::stock_sim::{LathePlan, SetupTurn, Stock};
 use crate::verify::RotaryAxis;
 use camcraft_tools::undercut::Undercut;
 
@@ -65,6 +65,8 @@ struct PlayOp {
     lathe: Option<LathePlan>,
     /// An undercut op's head/neck cutter and neck length (#1444).
     undercut: Option<(Undercut, f64)>,
+    /// Into the stock's frame, for an op of a turned setup.
+    turn: Option<SetupTurn>,
 }
 
 /// The playback field: the uncut stock, the plan, the stock cut to
@@ -129,6 +131,7 @@ impl FieldPlay {
                 rotary: p.rotary,
                 lathe: p.lathe,
                 undercut: p.undercut,
+                turn: p.turn,
             });
             total = total.saturating_add(n);
         }
