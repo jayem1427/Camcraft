@@ -58,7 +58,7 @@ fn first_on_its_machine(world: &World, cuts: &[String], at: &str) -> bool {
 
 /// Where the cuts in a stock start.
 pub(crate) struct Start {
-    pub(super) setup: String,
+    pub(crate) setup: String,
     /// The block of `setup` is what the stock is made of, also when its first cut is in a later setup.
     pub(crate) whole: bool,
     /// Somebody picked that block. The simulation can go past it (#9854), so its body is another one then.
