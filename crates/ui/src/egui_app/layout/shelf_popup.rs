@@ -13,7 +13,7 @@ const SUBJECT: &str = "camcraft-shelf-popup-subject";
 #[derive(Clone, Copy, PartialEq)]
 struct Subject {
     document: u64,
-    windows: [bool; 19],
+    windows: [bool; 18],
     modal: Option<LayerId>,
 }
 
