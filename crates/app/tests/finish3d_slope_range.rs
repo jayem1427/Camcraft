@@ -214,7 +214,7 @@ fn lines(part: &Part, stepover: f64) -> Value {
 
 /// The Waterline pattern at a 1 mm stepdown.
 fn waterline(part: &Part) -> Value {
-    let mut patch = lines(part, SHAPED_STEP);
+    let mut patch = lines(part, 2.0);
     (patch["pattern"], patch["waterlines"], patch["stepdown"]) = (json!("waterline"), json!(true), json!(1.0));
     patch
 }
