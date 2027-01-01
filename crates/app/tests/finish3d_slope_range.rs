@@ -155,14 +155,6 @@ fn left_on(part: &Part, tool: &str, tips: &[Point3], i: usize) -> (f64, f64) {
     (least, most)
 }
 
-/// The stock an ideal pass leaves between two lines along X that are `step`
-/// apart, mm straight up on a plane of slope `deg`: half a step off the line
-/// the cutter's own shape stands this far over the plane that it touches.
-fn cusp(tool: &str, deg: f64, step: f64) -> f64 {
-    let over = |y: f64| (-300..=300).map(|k| f64::from(k) * R / 300.0).filter_map(|x| underside(tool, x.hypot(y)).map(|up| up - x * deg.to_radians().tan())).fold(f64::INFINITY, f64::min);
-    over(step * 0.5) - over(0.0)
-}
-
 // ---- the jobs ----
 
 fn fixed(z: f64) -> Value {

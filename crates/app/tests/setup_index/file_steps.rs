@@ -3,7 +3,7 @@
 //! Finish. Each has its own version, a file writes the highest one that it
 //! needs, and a file of each lower version opens. Our own parts.
 
-use camcraft_app::commands::{CreateOperation, EditOperationParams, History, ImportModel, LinkSketches, SetSetupIndex};
+use camcraft_app::commands::{CreateOperation, EditOperationParams, ImportModel, LinkSketches, SetSetupIndex};
 use camcraft_app::operation::{OpParams, OpType, SrcRef, seed_params};
 use camcraft_app::schema::Sketch;
 use camcraft_app::{model, project, setup, world::new_world};

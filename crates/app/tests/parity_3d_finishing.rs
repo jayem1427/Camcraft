@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use camcraft_app::cl::{MoveKind, Toolpath};
 use camcraft_app::commands::{AddTool, CreateOperation, CreateSetup, EditOperationParams, GenerateOperation, History, ImportModel, SetStock};
 use camcraft_app::geometry::{Mesh, Point3, Triangle};
-use camcraft_app::operation::{FeatureSel, GeoSel, OpType, SrcRef, seed_params};
+use camcraft_app::operation::{OpType, SrcRef, seed_params};
 use camcraft_app::stock::StockShape;
 use camcraft_app::tools::catalog;
 use camcraft_app::verify::Warning;
