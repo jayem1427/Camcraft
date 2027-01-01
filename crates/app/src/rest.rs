@@ -92,6 +92,7 @@ mod stale;
 pub use stale::prior_stale;
 #[path = "stock_state/mod.rs"]
 mod stock_state;
+mod proved;
 pub use stock_state::{chain_misses, op_sweeps};
 pub(crate) use stock_state::reset as reset_stock_chain;
 #[cfg(test)]

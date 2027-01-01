@@ -103,6 +103,12 @@ impl<P: ProgramAhead> StockAtStart<P> {
         Self { ahead: None, yaw: None, left: grid(left), sure: grid(sure), setup_sure: grid(None), upright_sure: grid(None) }
     }
 
+    /// The program ahead itself; `None` under a yaw, where its moves are in
+    /// another frame than the operation.
+    pub fn program(&self) -> Option<&P> {
+        self.ahead.as_ref().filter(|_| self.yaw.is_none())
+    }
+
     /// Whether a program ahead is held (its cut may still be refused),
     /// or its left-standing grid is given ([`Self::of_grids`]).
     pub fn has_ahead(&self) -> bool {

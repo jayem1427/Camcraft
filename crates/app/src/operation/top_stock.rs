@@ -7,6 +7,8 @@ use super::{GenError, Loop, Point2, Region, Triangle, Z_TOL};
 use crate::cl::Toolpath;
 use crate::stock_sim::Columns;
 mod level_stock;
+mod seen;
+pub(super) use seen::{proved_clear, stands_over, whole};
 pub(super) use level_stock::{LevelStock, reads_along};
 pub use level_stock::AIR_PASS_NOTE;
 #[cfg(test)]
@@ -230,14 +232,6 @@ pub(super) fn carried_over(params: &super::OpParams, top: Option<f64>, a: &camcr
         }
         _ => (a.material_top, f64::INFINITY),
     }
-}
-
-/// What stands over the Top of what the ladder carried, for its note. The ladder of a stock that is a mesh (a model, or a
-/// stock from another setup) starts over the uncut one: that is safe, and the note must not say that the first level
-/// cuts what the operations ahead cut away (`prior`).
-pub(super) fn stands_over(top: Option<f64>, (carried, step): (Option<f64>, f64), prior: Option<&mut PriorCell>, region: &Region) -> (Option<f64>, f64) {
-    let left = carried.map(|m| prior.and_then(|p| p.lowered_top(m, region)).unwrap_or(m));
-    (left.filter(|&m| top.is_none_or(|t| m > t + Z_TOL)), step)
 }
 
 pub(super) fn carried_note(path: &mut Toolpath, top: Option<f64>, (material_top, step): (Option<f64>, f64)) {

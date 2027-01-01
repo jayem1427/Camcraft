@@ -110,6 +110,12 @@ impl PriorCell {
         self.0.lowered_top(raw, region)
     }
 
+    /// `raw` lowered by what the cuts ahead alone prove over `region`
+    /// ([`PriorPlan::proved_top`]).
+    pub(super) fn proved_top(&self, raw: f64, region: &Region) -> Option<f64> {
+        self.0.program()?.proved_top(raw, region)
+    }
+
     /// #1559: the material over `region` above the operation's `top`
     /// ([`StockAtStart::carry_top`]); `raw` is read only for a finite top.
     pub(super) fn carry_top(
