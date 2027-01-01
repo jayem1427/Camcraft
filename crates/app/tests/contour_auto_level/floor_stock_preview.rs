@@ -76,11 +76,11 @@ fn zero_allowance_keeps_the_stock_pocket_preview() {
         let area = drawn.area();
         eprintln!("stock Pocket preview: x {}..{}, y {}..{}, area {area}", min.x, max.x, min.y, max.y);
         assert_eq!(drawn.loops().len(), 1);
-        // The base sections at the folded Top of Stock - 2. The stock's
-        // section has x = 40 - 2 sqrt(2) .. 40 before projection. Drawing
-        // it at setup height 8 moves it along the axis by 5 sqrt(2) - 25 in X.
-        assert_near(min.x, 15.0 + 3.0 * SQRT_2);
-        assert_near(max.x, 15.0 + 5.0 * SQRT_2);
+        // The section is at the folded Top of Stock - 2, the plane
+        // x + z = 50 - 2 sqrt(2). In the stock it has x = 40 - 2 sqrt(2) .. 40,
+        // and its shadow stands there too (#5797).
+        assert_near(min.x, 40.0 - 2.0 * SQRT_2);
+        assert_near(max.x, 40.0);
         assert_near(min.y, -15.0);
         assert_near(max.y, 15.0);
         assert_near(area, 60.0 * SQRT_2);
@@ -93,8 +93,8 @@ fn nonzero_allowance_shows_the_island_on_the_base_plane() {
         let world = with_allowance(&stock_pocket(nominal), allowance);
         let drawn = preview(&world);
         let (min, max) = drawn.bounds().expect("preview bounds");
-        let offset = 8.0 * FRAC_1_SQRT_2;
-        // Project the sampled stock silhouette at the base's plane 8.
+        let offset = (50.0 * FRAC_1_SQRT_2 - 2.0) * FRAC_1_SQRT_2;
+        // Project the sampled stock silhouette at the folded Top of Stock - 2.
         // Sixteen midpoint sections span x + z = 0 to 50. The two
         // outline extrema are at x + z = 10 and 40. The nearest
         // sections are at 10.9375 and 39.0625, so each edge moves in
@@ -103,7 +103,7 @@ fn nonzero_allowance_shows_the_island_on_the_base_plane() {
         assert_eq!(drawn.loops().len(), 2);
         assert_near(min.x, offset - 5.0 + inset);
         assert_near(max.x, offset + 20.0 - inset);
-        assert!(drawn.contains(Point2::new(5.0, 0.0)), "clear stock");
+        assert!(drawn.contains(Point2::new(offset - 0.65, 0.0)), "clear stock");
         assert!(!drawn.contains(Point2::new(offset + 11.75, 0.0)), "kept island");
     }
 }
