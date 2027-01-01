@@ -1,5 +1,5 @@
-//! Fusion parity gap A7, closed: what it asked for, measured on the
-//! path (`want_*`), and what stays as it was (`today_*`).
+//! 3D Finish Parallel with flat and bull-nose tools (#9751), measured on the
+//! path, and what stays as it was.
 //!
 //! A7 (upstream #9751): 3D Finish takes a flat or bull-nose end mill in the
 //! Waterline and the Parallel pattern.
@@ -257,7 +257,7 @@ fn assert_shaped_parallel(tool: &str, world: &World, h: &mut History) {
 }
 
 #[test]
-fn want_a7_parallel_with_a_flat_end_mill() {
+fn a7_parallel_with_a_flat_end_mill() {
     let (world, mut h) = finish_world(&CONVEX, FLAT);
     let made = create(&world, &mut h, OpType::Finish3D, FLAT, model_src(), &lines(&CONVEX, SHAPED_STEP));
     assert!(made.is_ok(), "A7 flat end mill, Parallel: {made:?}");
@@ -265,7 +265,7 @@ fn want_a7_parallel_with_a_flat_end_mill() {
 }
 
 #[test]
-fn want_a7_parallel_with_a_bull_nose() {
+fn a7_parallel_with_a_bull_nose() {
     let (world, mut h) = finish_world(&CONVEX, BULL);
     let made = create(&world, &mut h, OpType::Finish3D, BULL, model_src(), &lines(&CONVEX, SHAPED_STEP));
     assert!(made.is_ok(), "A7 bull-nose, Parallel: {made:?}");
@@ -274,7 +274,7 @@ fn want_a7_parallel_with_a_bull_nose() {
 
 /// Each pattern that plans with a ball refuses these tools by name.
 #[test]
-fn today_a7_the_other_patterns_refuse_a_flat_and_a_bull_nose() {
+fn a7_the_other_patterns_refuse_a_flat_and_a_bull_nose() {
     for tool in [FLAT, BULL] {
         let (world, mut h) = finish_world(&CONVEX, tool);
         create(&world, &mut h, OpType::Finish3D, tool, model_src(), &lines(&CONVEX, SHAPED_STEP)).expect("Parallel takes the tool");
@@ -336,7 +336,7 @@ fn a7_an_option_that_is_not_read_is_refused() {
 /// shallow plane, many times the cusp that Parallel would leave. The program
 /// posts, so the part and its stock do not stand in the way of the want tests.
 #[test]
-fn today_a7_waterline_leaves_steps_on_a_shallow_plane() {
+fn a7_waterline_leaves_steps_on_a_shallow_plane() {
     for tool in [FLAT, BULL] {
         let (world, mut h) = finish_world(&CONVEX, tool);
         create(&world, &mut h, OpType::Finish3D, tool, model_src(), &waterline(&CONVEX)).expect("Waterline takes the tool");
