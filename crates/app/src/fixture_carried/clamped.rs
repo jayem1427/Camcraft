@@ -32,9 +32,21 @@ const SAME_PLACE: f64 = 0.5 * CARRIED_CONTACT_TOL;
 /// The fixture of the clamping setup that stands where `fe` stands in
 /// `setup`, and the stock of that setup. `origin`: where the chain starts.
 pub(super) fn at_the_clamping(world: &World, setup: &str, origin: &str, fe: &Entity) -> Option<(Entity, held_stock::Held)> {
+    let (base, first) = same_steel(world, setup, fe)?;
+    if base != origin {
+        return None;
+    }
+    let stock = held_stock::own(world, Some(&base)).ok().flatten()?;
+    // A stock in pieces is read by the piece with the part only.
+    (stock.pieces == 1 && stock.exact()).then_some((first, stock))
+}
+
+/// The clamping setup of `setup`, where that is another one, and its fixture
+/// that stands on the part where `fe` stands.
+pub(crate) fn same_steel(world: &World, setup: &str, fe: &Entity) -> Option<(String, Entity)> {
     setup_index::of(world, Some(setup))?;
     let base = setup_index::clamping(world, setup);
-    if base == setup || base != origin {
+    if base == setup {
         return None;
     }
     let held = |s: &str| setup_align::stored(world, s).unwrap_or_default();
@@ -50,7 +62,5 @@ pub(super) fn at_the_clamping(world: &World, setup: &str, origin: &str, fe: &Ent
         })
     };
     let (_, first) = fixture::tagged(world, Some(&base)).into_iter().find(|(_, e)| same(e))?;
-    let stock = held_stock::own(world, Some(&base)).ok().flatten()?;
-    // A stock in pieces is read by the piece with the part only.
-    (stock.pieces == 1 && stock.exact()).then_some((first, stock))
+    Some((base, first))
 }

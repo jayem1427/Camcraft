@@ -11,7 +11,7 @@
 //!   very meshes are in the key too.
 //! - **Bounded, freed with the document** ([`CAP`], [`clear`]).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::hash::Hasher;
 use std::sync::Arc;
 
@@ -19,17 +19,98 @@ use flecs_ecs::core::EntityViewGet;
 use flecs_ecs::prelude::{Entity, World};
 
 use crate::active_program::OpList;
+use super::begins::Start;
 use super::piece::Read;
-use crate::stock_sim::Body;
+use crate::stock_sim::carry::{Arrived, Walked};
+use crate::stock_sim::held::Held;
+use crate::stock_sim::{Body, Planned};
 use crate::geometry::Triangle;
 use crate::{model, setup};
 
-/// How many stocks are kept: one for each later setup of a usual job.
-const CAP: usize = 4;
+/// How many stocks are kept: one for each later setup of a job with many angles, two times. The panels of a window
+/// ask for the stock of every setup in turn: a memo with fewer places than setups never hits.
+const CAP: usize = 32;
+
+/// The cells that the kept stocks hold together, as in `rest::carried_cache`. A job with large grids keeps fewer.
+const CELLS: usize = 16_000_000;
+
+/// The stocks that are kept whatever their size.
+const FLOOR: usize = 4;
 
 thread_local! {
     static LAST: RefCell<Vec<(Key, Read)>> = const { RefCell::new(Vec::new()) };
     static BODIES: RefCell<Vec<(BodyKey, Arc<Body>)>> = const { RefCell::new(Vec::new()) };
+    static ARRIVALS: RefCell<Vec<Arrival>> = const { RefCell::new(Vec::new()) };
+    static SWEPT: Cell<u64> = const { Cell::new(0) };
+}
+
+/// How many operations this thread cut for the stock that a later setup takes over: what the tests count.
+#[must_use]
+pub fn swept() -> u64 {
+    SWEPT.with(Cell::get)
+}
+
+pub(super) fn sweep(operations: usize) {
+    SWEPT.with(|n| n.set(n.get() + operations as u64));
+}
+
+/// Drop the last ones of `kept`, the newest first, that are over the bounds.
+fn bound<T>(kept: &mut Vec<T>, cells: impl Fn(&T) -> usize) {
+    kept.truncate(CAP);
+    let mut all = 0_usize;
+    let fit = kept.iter().take_while(|k| { all = all.saturating_add(cells(k)); all <= CELLS }).count();
+    kept.truncate(fit.max(FLOOR));
+}
+
+fn cells_of(body: &Body) -> usize {
+    body.dex.nx.saturating_mul(body.dex.ny)
+}
+
+/// The stock as a walk brought it into `setup`. The walk into a later setup goes on from there, so a job of many
+/// angles cuts each setup one time, not each chain from the raw block.
+struct Arrival {
+    key: Key,
+    setup: String,
+    /// The operations that were cut before it, in program order.
+    before: Vec<String>,
+    stock: Arrived,
+    cells: usize,
+}
+
+/// Everything that the walk from `start` into `setup` reads.
+fn arrival_key(world: &World, start: &Start, radius: f64, setup: &str) -> Option<Key> {
+    Key::of(world, &start.setup, setup, &super::ahead(world, Some(&start.setup), setup)).map(|k| k.on(radius, start.whole))
+}
+
+/// The last setup before `name` that a walk of the same operations from `start` entered, on a grid for the same
+/// `radius`. Only one that an operation of `planned` cuts next: past a setup with no cut the way is another one.
+pub(super) fn arrived(world: &World, start: &Start, planned: &[Planned], radius: f64, name: &str) -> Option<Arrived> {
+    let cuts_next = |a: &Arrival| {
+        a.setup != name
+            && planned.get(a.stock.at).is_some_and(|p| setup::effective(world, p.setup.as_deref()).as_deref() == Some(a.setup.as_str()))
+            && planned.iter().zip(&a.before).all(|(p, n)| p.name == *n)
+    };
+    ARRIVALS.with(|l| {
+        let l = l.borrow();
+        let mut fit: Vec<&Arrival> = l.iter().filter(|a| a.stock.at > 0 && cuts_next(a)).collect();
+        fit.sort_by_key(|a| std::cmp::Reverse(a.stock.at));
+        fit.into_iter().find(|a| arrival_key(world, start, radius, &a.setup).as_ref() == Some(&a.key)).map(|a| a.stock.clone())
+    })
+}
+
+/// Keep where the walk `w` of all of `planned` entered `name`. A stock that was not turned yet costs no sweep worth
+/// keeping.
+pub(super) fn keep_arrival(world: &World, start: &Start, planned: &[Planned], radius: f64, name: &str, w: &Walked) {
+    let Held::Carried(stock) = &w.held else { return };
+    let Some(key) = arrival_key(world, start, radius, name) else { return };
+    let stands = Arrived { held: w.held.clone(), frame: w.frame.clone(), origin: w.origin.clone(), block_start: w.block_start, at: planned.len() };
+    let new = Arrival { key, setup: name.to_owned(), before: planned.iter().map(|p| p.name.clone()).collect(), stock: stands, cells: stock.cells() };
+    ARRIVALS.with(|l| {
+        let mut l = l.borrow_mut();
+        l.retain(|a| a.key != new.key);
+        l.insert(0, new);
+        bound(&mut l, |a| a.cells);
+    });
 }
 
 /// The sum of a stock, the bits of the radius that sizes its grid, and [`super::begins::Start::whole`].
@@ -39,6 +120,7 @@ pub(super) type BodyKey = (u64, u64, bool);
 pub fn clear() {
     LAST.with(|l| l.borrow_mut().clear());
     BODIES.with(|l| l.borrow_mut().clear());
+    ARRIVALS.with(|l| l.borrow_mut().clear());
 }
 
 /// The meshes of the models in a document, the same ones only when they are the
@@ -135,7 +217,7 @@ pub(super) fn or_read(key: Option<Key>, read: impl FnOnce() -> Result<Read, Stri
         LAST.with(|l| {
             let mut l = l.borrow_mut();
             l.insert(0, (k, h.clone()));
-            l.truncate(CAP);
+            bound(&mut l, |(_, h)| h.as_ref().map_or(0, |kept| cells_of(&kept.body)));
         });
     }
     Ok(h)
@@ -152,7 +234,7 @@ pub(super) fn body_or(key: Option<BodyKey>, read: impl FnOnce() -> Result<Option
         BODIES.with(|l| {
             let mut l = l.borrow_mut();
             l.insert(0, (key, Arc::clone(body)));
-            l.truncate(CAP);
+            bound(&mut l, |(_, b)| cells_of(b));
         });
     }
     Ok(body)

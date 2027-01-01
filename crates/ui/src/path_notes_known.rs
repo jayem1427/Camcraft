@@ -3,7 +3,7 @@
 //! of it fits: a new note with the same start and other words is not.
 //!
 //! In a text, `#` is a number, `@` one or more numbers with commas between
-//! them, `~` the name of a tool, `&` the names of sides, and `[a|b]` one of the
+//! them, `~` the name of a tool or of a drawing, `&` the names of sides, and `[a|b]` one of the
 //! wordings that the generator has there. Everything else stands as it is.
 //! Provenance: our own design; no vendor material.
 
@@ -41,6 +41,11 @@ const HARMLESS: &[&str] = &[
     "sinker burn: # from the [work top|cavity floor|electrode tip] to Z #, tip at Z #[| in # layer(s)] (spark gap #; cavity floor datum Z #)",
     "laser: requested power # % of the source's maximum at # mm/min",
     "[plasma|wire|waterjet|laser]: contour C# is cut on # mm past its start (overcut)",
+    // Which chains of a drawing a contour or a chamfer cut, and on which side.
+    "DXF sketch chamfer: # outside, # inside closed chains",
+    "DXF sketch contour: # outside, # inside, # open centerline[|, # sided open]",
+    "Open chain # (sketch) of '~': [left|right] of the authored chain after reversal, offset # mm (cutter radius plus wall stock)",
+    "Open chain # (sketch) of '~': open centerline cut [in its drawn direction|against its drawn direction (reversed)]",
 ];
 
 /// The generator held a helix pitch: of the entry, of the way between levels.
@@ -188,6 +193,10 @@ mod tests {
         "sinker burn: 5 from the work top to Z -5.000, tip at Z -4.900 in 4 layer(s) (spark gap 0.1; cavity floor datum Z -5.000)",
         "laser: requested power 80.0 % of the source's maximum at 3000 mm/min",
         "waterjet: contour C1 is cut on 2.000 mm past its start (overcut)",
+        "DXF sketch chamfer: 1 outside, 0 inside closed chains",
+        "DXF sketch contour: 0 outside, 0 inside, 0 open centerline, 1 sided open",
+        "Open chain 1 (sketch) of 'notch side A90': left of the authored chain after reversal, offset 4.962 mm (cutter radius plus wall stock)",
+        "Open chain 1 (sketch) of 'side rough A90': open centerline cut in its drawn direction",
     ];
 
     #[test]

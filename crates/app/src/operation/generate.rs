@@ -5455,14 +5455,15 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // verdict. Tilted, rotary and turning heights are not world-Z tops.
             // #1559: a ladder that carried the stock says so instead.
             let over = super::top_stock::carried_over(&params, hl.top, &lk.approach);
-            super::top_stock::carried_note(&mut path, hl.top, over);
+            let stands = super::top_stock::stands_over(hl.top, over, (!analytic_stock).then_some(&mut verify_prior), &region);
+            super::top_stock::carried_note(&mut path, hl.top, stands);
             if stock_aabb.is_some()
                 && over.0.is_none()
                 && matches!(params.kind().info().section, Section::Mill2D | Section::Mill3D)
             {
                 super::top_stock::note(
                     &mut path, v2::pocket::noted_top(&params, planner.engine() == camcraft_motion::pathkernel::PlannerEngine::New, hl.face_top.or(hl.top), lk.approach.stock_top), &region,
-                    stock_facets.as_deref().unwrap_or(&material.facets), analytic_stock.then_some(&mut verify_prior),
+                    stock_facets.as_deref().unwrap_or(&material.facets), Some(&mut verify_prior),
                 );
             }
             // #894: a thread mill's passes retrace one helix by design.

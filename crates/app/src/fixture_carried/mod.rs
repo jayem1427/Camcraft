@@ -223,7 +223,7 @@ pub(crate) fn overlap(spans: &[(f64, f64)], lo: f64, hi: f64) -> f64 {
     spans.iter().map(|&(a, b)| (b.min(hi) - a.max(lo)).max(0.0)).sum()
 }
 
-mod clamped;
+pub(crate) mod clamped;
 mod gate;
 mod stock;
 mod turned;

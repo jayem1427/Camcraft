@@ -87,6 +87,31 @@ fn an_agents_operation_shows_in_the_browser_and_ctrl_z_removes_it() {
     assert!(has_op_row(&harness.state().state, "Face1"));
 }
 
+/// A tool that only reads is no edit: each view keyed on the document version reads the whole job again after one,
+/// and on a job of many setups that froze the window for 16 seconds at each `get_job`.
+#[test]
+fn a_tool_that_only_reads_leaves_the_document_version() {
+    let mut harness = Harness::builder()
+        .with_size(Vec2::new(1280.0, 720.0))
+        .build_ui_state(frame, ShellUi::blank());
+    let (tx, inbox) = Inbox::channel();
+    harness.state_mut().state.mcp = Some(inbox);
+    let mut moved_by = |name: &str, args: Value| {
+        let before = harness.state().state.doc_version;
+        let (req, rx) = Request::pair(call(1, name, args));
+        tx.send(req).expect("inbox open");
+        harness.run();
+        answered(&rx);
+        assert_eq!(harness.state().state.status, format!("agent: {name}"));
+        harness.state().state.doc_version != before
+    };
+    for read in ["get_job", "list_operation_types", "get_fixture_findings", "list_posts"] {
+        assert!(!moved_by(read, json!({})), "{read} changes nothing");
+    }
+    assert!(moved_by("set_stock", json!({ "box": { "dx": 60.0, "dy": 60.0, "dz": 20.0 } })), "an edit is seen");
+    assert!(moved_by("undo", json!({})), "and its undo");
+}
+
 #[test]
 fn the_status_strip_says_the_server_is_listening() {
     let mut harness = Harness::builder()

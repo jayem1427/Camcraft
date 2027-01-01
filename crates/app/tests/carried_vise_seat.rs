@@ -38,6 +38,8 @@ mod any_order;
 mod behind_clip;
 #[path = "carried_vise_seat/carriers.rs"]
 mod carriers;
+#[path = "carried_vise_seat/goes_on.rs"]
+mod goes_on;
 #[path = "carried_vise_seat/one_rule.rs"]
 mod one_rule;
 #[path = "carried_vise_seat/own_jaws.rs"]

@@ -129,8 +129,11 @@ fn answer_request(state: &mut State, request: camcraft_app::mcp::Request, track_
     }
     // #6892: a tool may have changed the document, and a moved history
     // revision says that it did. Every view keyed on the document version
-    // refetches, the same as after an undo.
-    if answer.tool.is_some() || state.history.revision() != before_revision {
+    // refetches, the same as after an undo. A tool that only reads and left
+    // the history where it was changed nothing: counted as an edit, it made
+    // the panels cut the whole job again after each `get_job`.
+    let only_read = answer.tool.as_deref().is_some_and(|t| ONLY_READS.contains(&t));
+    if (answer.tool.is_some() && !only_read) || state.history.revision() != before_revision {
         state.doc_version += 1;
     }
     if let Some(tool) = &answer.tool {

@@ -234,6 +234,24 @@ pub(crate) struct Walked {
 /// reads the stock (#9351). `finest`: a radius that the cell resolves beside the cutters (#9266), or infinity.
 pub(crate) fn walk(
     world: &flecs_ecs::prelude::World, planned: &[Planned], lead: Vec<Option<String>>,
+    how: (Option<&str>, TiltRead), measure: bool, finest: f64,
+) -> Result<Walked, String> {
+    walk_on(world, planned, (lead, None), how, measure, finest)
+}
+
+/// Where a walk entered a setup: the stock, the frame, the block, and how many operations were cut before it.
+#[derive(Clone)]
+pub(crate) struct Arrived {
+    pub held: Held,
+    pub frame: Option<String>,
+    pub origin: Option<String>,
+    pub block_start: usize,
+    pub at: usize,
+}
+
+/// [`walk`], and `on` goes on from where a walk with the same operations up to there entered a setup.
+pub(crate) fn walk_on(
+    world: &flecs_ecs::prelude::World, planned: &[Planned], (lead, on): (Vec<Option<String>>, Option<Arrived>),
     (until, read): (Option<&str>, TiltRead), measure: bool, finest: f64,
 ) -> Result<Walked, String> {
     let min_r = planned.iter().map(|p| p.radius).fold(finest, f64::min);
@@ -256,15 +274,21 @@ pub(crate) fn walk(
     let first = if start == first_eff { planned.first().map_or(first_eff.as_deref(), |p| p.setup.as_deref()) } else { start.as_deref() };
     // A program that stays in its first setup keeps the plain grid: the wall refinement (#2846) reads it.
     let stays = until.is_none() && steps.iter().all(|s| *s == start);
-    let mut held = if stays { first_held(world, first, min_r)? } else { first_held_for_carry(world, first, min_r)? };
-    let mut frame = start.clone();
-    let mut origin = start;
-    let mut block_start = 0usize;
+    let Arrived { mut held, mut frame, mut origin, mut block_start, at: cut_before } = match on {
+        Some(on) => {
+            lead = Vec::new().into_iter(); // the way to the first cut is behind it
+            on
+        }
+        None => {
+            let held = if stays { first_held(world, first, min_r)? } else { first_held_for_carry(world, first, min_r)? };
+            Arrived { held, frame: start.clone(), origin: start, block_start: 0, at: 0 }
+        }
+    };
     let mut left = None;
     let mut bore_credits = Vec::new();
     let mut spanned = false;
     let of = steps.len();
-    for (index, eff) in steps.into_iter().enumerate() {
+    for (index, eff) in steps.into_iter().enumerate().skip(cut_before) {
         if until.is_none() { // #7054: the program's own walk, a stop between two operations
             camcraft_post::watch::enter(camcraft_post::watch::Stage::Stock { at: index + 1, of })?;
         }
