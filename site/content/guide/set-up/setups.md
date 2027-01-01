@@ -243,9 +243,17 @@ re-import report names it (an edge as, for example, `edge 'F2:bottom |
 F2:side:a'`), the operation reads as needing review, and generation still
 refuses the lost pick by name.
 
-A STEP, STL or OBJ file has no such names, so a pick stays only while its
-own geometry is unchanged. The re-import report names each pick that the
-new file lost, with its operation. Pick those again.
+A STEP file has no such names, so after a re-import each pick follows the
+surface it lies on. A face pick follows when the new part has one face on
+the same plane, cylinder or cone, in the same place and with the same faces
+beside it. An edge pick follows when both of its faces do. So a longer part
+keeps the pick of its top, and a hole that moved loses the pick of its wall.
+An operation with a pick that followed reads as needing review. Any doubt
+loses the pick: it stays as it was, and the re-import report names it with
+its operation and the reason. A corner pick does not follow, and neither do
+the picks of a part that moved from its origin. An STL or OBJ model keeps a
+pick only while its own geometry is unchanged, and the report names each
+pick that it lost. Pick those again.
 
 **Save As** into another folder keeps each relative link on the same file.
 Before the save, CamCraft writes each relative link again relative to the

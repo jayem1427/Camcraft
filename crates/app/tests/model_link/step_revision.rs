@@ -1,13 +1,14 @@
 //! A STEP part comes back with one dimension changed: which picks does an
-//! operation keep? The `.sc` route follows SolidCraft's face names
-//! (`follow`, `chain_follow`); a STEP file has none, so a pick lives only
-//! while the geometry it hashes stands still. These pins are the map of that,
-//! over the real linked-file route (`LinkedModelUpdate`): a pick survives or
-//! it is lost, never a pick of a different feature, and the import names each
-//! lost pick.
+//! operation keep? A pick's id hashes its exact geometry, so a revision loses
+//! the ids of every face it touches. The `.sc` route then follows SolidCraft's
+//! face names (`follow`, `chain_follow`); a STEP file has none, so a pick
+//! follows the surface its face lies on (`geometry::surface_match`). These
+//! tests run the real linked-file route (`LinkedModelUpdate`): first which ids
+//! are lost, then which picks follow, that none lands on another feature, and
+//! that the import names each pick it lost.
 //!
-//! The `#[ignore]`d tests at the end state the behaviour wanted instead. They
-//! fail today; run them with `-- --ignored step_revision`.
+//! The `#[ignore]`d test at the end states a behaviour that is still wanted:
+//! a part that only moved. Run it with `-- --ignored step_revision`.
 //! Provenance: our own plate (`step_part`) over our own commands.
 
 use std::collections::BTreeSet;
@@ -152,7 +153,7 @@ fn stands(world: &World, pick: &FeatureSel) -> bool {
     operation::selection_z_range(world, None, &source(pick.clone())).is_ok()
 }
 
-/// Revise a fresh base plate and give the picks that are lost. A pick that
+/// Revise a fresh base plate and give the picks whose id is lost. An id that
 /// stands must still be the pick of the same named feature.
 fn lost_after(tag: &str, next: &Plate, export: Export) -> BTreeSet<&'static str> {
     let base = Plate::base();
@@ -261,7 +262,7 @@ fn a_lost_step_pick_blocks_the_operation_and_the_import_names_it() {
 /// The edge picks are made in every unit a click takes.
 #[test]
 fn the_import_names_exactly_the_picks_that_are_gone() {
-    use super::source_names::land_op;
+    use super::source_names::{land_op, src_of};
     let base = Plate::base();
     for (tag, next) in [
         ("names-same", Plate::base()),
@@ -284,7 +285,8 @@ fn the_import_names_exactly_the_picks_that_are_gone() {
             land_op(&job.world, key, op(source(pick.clone()), pocket(10.0, 5.0), AreaControls::default()));
         }
         let (_, report) = job.revise(&next, Export::default());
-        let gone: BTreeSet<String> = picks.iter().filter(|(_, pick)| !stands(&job.world, pick)).map(|(key, _)| key.clone()).collect();
+        let gone: BTreeSet<String> =
+            picks.iter().filter(|(key, _)| !stands(&job.world, &src_of(&job.world, key)[0].feature)).map(|(key, _)| key.clone()).collect();
         let lost = report.map_or_else(Vec::new, |r| r["lost"].as_array().cloned().unwrap_or_default());
         let named: BTreeSet<String> = lost.iter().filter_map(|r| r["operation"].as_str().map(str::to_owned)).collect();
         assert_eq!(named, gone, "{tag}");
@@ -316,49 +318,158 @@ fn a_height_from_the_model_follows_and_a_fixed_height_stays() {
     assert_eq!(fixed(&job.world), Some(12.0), "a typed Z does not know that the top is at 15 now");
 }
 
-// ---- the behaviour wanted: these fail today ------------------------------
+// ---- picks that follow their surface ------------------------------------
 
-/// Revise a base plate that has one operation on each pick, and give the
-/// picks whose operation now names the same feature of the new plate.
-fn followed_after(tag: &str, next: &Plate) -> BTreeSet<&'static str> {
-    use super::source_names::{land_op, src_of};
-    let base = Plate::base();
-    let mut job = Job::new(tag, &base);
-    for what in PICKS {
-        let pick = pick_of(&job.world, &base, what).unwrap_or_else(|| panic!("{what}: in the base plate"));
-        land_op(&job.world, what, op(source(pick), pocket(10.0, 5.0), AreaControls::default()));
+/// What a revision did to one pick on each named feature.
+struct Outcome {
+    /// The picks that now name the same feature of the new plate.
+    kept: BTreeSet<&'static str>,
+}
+
+/// Revise a base plate that has one operation on each pick. Each pick must
+/// then name the same feature of the new plate, or stand as it was and be
+/// reported lost: never another feature.
+fn outcome(tag: &str, base: &Plate, next: &Plate) -> Outcome {
+    use super::source_names::{land_op, review_of, src_of};
+    let mut job = Job::new(tag, base);
+    let before = PICKS.map(|what| (what, pick_of(&job.world, base, what).unwrap_or_else(|| panic!("{what}: in the old plate"))));
+    for (what, pick) in &before {
+        land_op(&job.world, what, op(source(pick.clone()), pocket(10.0, 5.0), AreaControls::default()));
     }
-    job.revise(next, Export::default());
+    let (_, report) = job.revise(next, Export { first_id: 900, reversed: true });
+    let keys = |list: &str| -> BTreeSet<String> {
+        let rows = report.as_ref().and_then(|r| r[list].as_array()).cloned().unwrap_or_default();
+        rows.iter().filter_map(|r| r["operation"].as_str().map(str::to_owned)).collect()
+    };
+    let (followed, lost) = (keys("followed"), keys("lost"));
     let mut kept = BTreeSet::new();
-    for what in PICKS {
-        let want = pick_of(&job.world, next, what).unwrap_or_else(|| panic!("{what}: in the new plate"));
-        if src_of(&job.world, what) == [GeoSel { entity: PART.into(), feature: want }] {
-            kept.insert(what);
+    for (what, pick) in &before {
+        let now = src_of(&job.world, what)[0].feature.clone();
+        let want = pick_of(&job.world, next, what);
+        if want.as_ref() == Some(&now) {
+            kept.insert(*what);
+            assert!(!lost.contains(*what), "{tag}: {what} is there, yet it is reported lost");
+        } else {
+            assert_eq!(&now, pick, "{tag}: the pick of {what} went to another feature in {next:?}");
+            // An id is the exact geometry, so an edge that another one now
+            // covers exactly (a part moved down by its own ledge) still
+            // stands. That is the rule of the id, before any follow.
+            assert_ne!(lost.contains(*what), stands(&job.world, &now), "{tag}: {what} is lost and not reported, or the reverse");
         }
+        assert_eq!(followed.contains(*what), &now != pick, "{tag}: {what}");
+        let asks = review_of(&job.world, what).iter().any(|l| l.contains("followed its surface"));
+        assert_eq!(asks, &now != pick, "{tag}: a pick that followed asks for a review: {what}");
     }
-    kept
+    Outcome { kept }
+}
+
+fn lost_of(o: &Outcome) -> BTreeSet<&'static str> {
+    PICKS.iter().copied().filter(|what| !o.kept.contains(what)).collect()
 }
 
 #[test]
-#[ignore = "target A8: STEP picks do not follow a revision yet"]
-fn target_step_picks_follow_a_hole_change() {
+fn step_picks_follow_a_hole_change() {
+    let base = Plate::base();
     let moved = Plate { holes: vec![(45.0, 20.0, 10.0)], ..Plate::base() };
-    let kept = followed_after("target-hole", &moved);
-    assert!(kept.is_superset(&set(&["floor", "top"])), "the faces beside the hole did not move: {kept:?}");
+    assert_eq!(lost_of(&outcome("f-moved", &base, &moved)), set(&["hole wall", "hole rim"]));
+    let wider = Plate { holes: vec![(42.0, 20.0, 11.0)], ..Plate::base() };
+    assert_eq!(lost_of(&outcome("f-wider", &base, &wider)), set(&["hole wall", "hole rim"]));
+    let added = Plate { holes: vec![(42.0, 20.0, 10.0), (28.0, 10.0, 5.0)], ..Plate::base() };
+    assert_eq!(lost_of(&outcome("f-added", &base, &added)), set(&[]));
 }
 
 #[test]
-#[ignore = "target A8: STEP picks do not follow a revision yet"]
-fn target_step_picks_follow_a_size_change() {
-    let longer = followed_after("target-longer", &Plate { length: 70.0, ..Plate::base() });
-    assert!(longer.is_superset(&set(&["floor", "top", "front", "back"])), "their planes did not move: {longer:?}");
-    let thicker = followed_after("target-thicker", &Plate { height: 15.0, ..Plate::base() });
-    assert!(thicker.is_superset(&set(&["riser", "right", "front", "back", "hole wall"])), "their surfaces did not move: {thicker:?}");
+fn step_picks_follow_a_size_change() {
+    let base = Plate::base();
+    let longer = Plate { length: 70.0, ..Plate::base() };
+    assert_eq!(lost_of(&outcome("f-longer", &base, &longer)), set(&["right", "top far edge", "far corner"]));
+    let thicker = Plate { height: 15.0, ..Plate::base() };
+    assert_eq!(lost_of(&outcome("f-thicker", &base, &thicker)), set(&["top", "hole rim", "top far edge", "far corner"]));
+    let ledge = Plate { ledge: 7.0, ..Plate::base() };
+    assert_eq!(lost_of(&outcome("f-ledge", &base, &ledge)), set(&["ledge", "ledge outer edge", "ledge inner edge"]));
 }
 
+/// The edits that lay one feature where another was: a ledge at the height
+/// of the old top with the step moved under it, a part that moved down by its
+/// own ledge, a hole at the place of its neighbour, and sizes at random.
+/// `outcome` refuses a pick that lands on another feature in any of them.
 #[test]
-#[ignore = "target A8: STEP picks do not follow a revision yet"]
+fn no_step_pick_follows_to_another_feature() {
+    let base = Plate::base();
+    let mut n = 0;
+    let mut check = |old: &Plate, next: Plate| {
+        outcome(&format!("wrong-{n}"), old, &next);
+        n += 1;
+    };
+    for step in [20.0, 35.0, 50.0, 55.0, 58.0] {
+        check(&base, Plate { step, ledge: 12.0, height: 18.0, holes: vec![(59.0, 20.0, 1.0)], ..Plate::base() });
+        check(&base, Plate { step, ledge: 12.0, height: 12.5, length: 75.0, holes: vec![(68.0, 20.0, 8.0)], ..Plate::base() });
+    }
+    for z in [-12.0, -6.0, 6.0, 12.0] {
+        check(&base, Plate { origin: [0.0, 0.0, z], ..Plate::base() });
+        check(&base, Plate { origin: [20.0, 0.0, z], ..Plate::base() });
+        check(&base, Plate { origin: [0.0, 40.0, z], ..Plate::base() });
+    }
+    // The hole that is picked goes away, and its twin takes the first place.
+    let pair = Plate { holes: vec![(42.0, 20.0, 10.0), (54.0, 20.0, 10.0)], ..Plate::base() };
+    check(&pair, Plate { holes: vec![(54.0, 20.0, 10.0)], length: 65.0, ..Plate::base() });
+    // A fixed sequence (a linear congruential generator), so a failure repeats.
+    let mut seed = 0x2545_f491_u32;
+    let mut pick = |from: &[f64]| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        from[(seed >> 16) as usize % from.len()]
+    };
+    for _ in 0..16 {
+        let length = pick(&[50.0, 60.0, 66.0, 90.0]);
+        let height = pick(&[8.0, 12.0, 13.0, 18.0]);
+        let next = Plate {
+            length,
+            width: pick(&[40.0, 40.0, 30.0]),
+            step: pick(&[10.0, 20.0, 32.0]),
+            ledge: pick(&[4.0, 6.0, 7.0]),
+            height,
+            holes: vec![(pick(&[40.0, 42.0, 43.0]), 15.0 + pick(&[0.0, 5.0]), pick(&[10.0, 11.0]))],
+            origin: [pick(&[0.0, 0.0, 10.0]), 0.0, pick(&[0.0, 0.0, -6.0, 6.0])],
+        };
+        check(&base, next);
+    }
+}
+
+/// A pick that followed cuts the revised part once the user has looked, and
+/// undo brings the old part, the old pick and its path back.
+#[test]
+fn an_operation_whose_step_pick_followed_waits_for_a_review_and_then_cuts() {
+    use super::source_names::{review_of, src_of};
+    use camcraft_app::commands::MarkOperationReviewed;
+    let base = Plate::base();
+    let mut job = Job::new("f-review", &base);
+    let ledge = pick_of(&job.world, &base, "ledge").expect("the ledge");
+    job.create(ledge.clone(), pocket(10.0, 6.0));
+    job.history.execute(&job.world, GenerateOperation::new(&job.world, OP).expect("the ledge cuts"));
+    let next = Plate { step: 24.0, ..Plate::base() };
+    let (phrase, _) = job.revise(&next, Export::default());
+    assert!(phrase.contains("1 pick followed to the same surface"), "{phrase}");
+    let now = src_of(&job.world, OP)[0].feature.clone();
+    assert_ne!(now, ledge);
+    assert_eq!(Some(now), pick_of(&job.world, &next, "ledge"));
+    assert_eq!(review_of(&job.world, OP).len(), 1);
+    job.history.execute(&job.world, GenerateOperation::new(&job.world, OP).expect("the new ledge cuts"));
+    assert!(!posting::verification_gate(&job.world).is_empty(), "the post waits for the review");
+    job.history.execute(&job.world, MarkOperationReviewed::new(&job.world, OP).expect("reviewed"));
+    assert!(review_of(&job.world, OP).is_empty());
+    for _ in 0..3 {
+        assert!(job.history.undo(&job.world));
+    }
+    assert_eq!(src_of(&job.world, OP)[0].feature, ledge);
+    assert!(review_of(&job.world, OP).is_empty());
+    assert_eq!(job.status(), OpStatus::Ok);
+}
+
+// ---- the behaviour wanted: this fails today ------------------------------
+
+#[test]
+#[ignore = "target A8: the picks of a part that only moved do not follow yet"]
 fn target_step_picks_follow_a_moved_cad_origin() {
     let shifted = Plate { origin: [1.0, 0.0, 0.0], ..Plate::base() };
-    assert_eq!(followed_after("target-origin", &shifted), set(&PICKS));
+    assert_eq!(outcome("target-origin", &Plate::base(), &shifted).kept, set(&PICKS));
 }

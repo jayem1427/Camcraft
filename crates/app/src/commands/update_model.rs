@@ -275,8 +275,7 @@ impl UpdateModel {
     pub fn with_brep_faces(mut self, brep_faces: Option<Arc<BrepFaces>>) -> Self {
         self.brep_faces = brep_faces;
         if let Some(table) = &self.brep_faces {
-            let part = crate::pick::SourcePartition::of_brep(table.clone());
-            self.follow.with_partition(&self.name, self.prev_facets.as_ref(), &self.mesh.facets, &part);
+            self.follow.with_brep(&self.name, self.prev_facets.as_ref(), &self.mesh.facets, table);
         }
         self
     }

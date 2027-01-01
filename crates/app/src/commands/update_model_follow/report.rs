@@ -1,4 +1,4 @@
-//! The re-import report of the name follow (#3915): the picks that
+//! The re-import report of the follow (#3915): the picks that
 //! followed, each pick that could not, the window's phrase, the import
 //! answer's `picks` key, and the `needs_review` line of an operation.
 //! Provenance: our own wording and format (#4213, D5, D6, D10).
@@ -40,6 +40,8 @@ pub struct PickNote {
 pub struct FollowReport {
     pub followed: Vec<PickNote>,
     pub lost: Vec<PickNote>,
+    /// The picks followed by surface (two STEP files), not by name.
+    pub by_surface: bool,
 }
 
 impl FollowReport {
@@ -59,7 +61,8 @@ impl FollowReport {
         let mut parts: Vec<String> = Vec::new();
         let n = self.followed.len();
         if n > 0 {
-            parts.push(format!("{n} pick{} followed by SolidCraft name", plural(n)));
+            let by = if self.by_surface { "to the same surface" } else { "by SolidCraft name" };
+            parts.push(format!("{n} pick{} followed {by}", plural(n)));
         }
         let n = self.lost.len();
         if n > 0 {
@@ -137,9 +140,20 @@ fn shown(p: &PickNote) -> String {
 }
 
 /// The `needs_review` line of one operation: which picks of model `name`
-/// followed their names. At most [`NOTE_MAX`] bytes, no control
+/// followed their names or, with `by_surface`, their surfaces. At most [`NOTE_MAX`] bytes, no control
 /// characters - the project loader refuses anything else as corrupt.
-pub(super) fn review_line(name: &str, followed: &[PickNote]) -> String {
+pub(super) fn review_line(name: &str, followed: &[PickNote], by_surface: bool) -> String {
+    if by_surface {
+        let model = clamp(&clean(name), NAME_SHOWN);
+        let (what, whose) = match followed {
+            [one] => (format!("the {} pick", one.kind), "its surface"),
+            many => (format!("{} picks", many.len()), "their surfaces"),
+        };
+        return clamp(
+            &format!("{what} of '{model}' followed {whose} after the model was imported again - check the geometry"),
+            NOTE_MAX,
+        );
+    }
     let mut each: Vec<String> = followed.iter().map(shown).collect();
     each.dedup();
     let model = clamp(&clean(name), NAME_SHOWN);
@@ -205,16 +219,24 @@ mod tests {
             vec![hostile[1]],
             vec![hostile[0], hostile[1], hostile[2]],
         ] {
-            let line = review_line("part\tname", &[note(&names), note(&["top"])]);
+            let line = review_line("part\tname", &[note(&names), note(&["top"])], false);
             assert!(line.len() <= NOTE_MAX, "{} bytes: {line}", line.len());
             assert!(!line.chars().any(char::is_control), "{line:?}");
             assert!(!line.trim().is_empty());
         }
-        let one = review_line("part", &[note(&["F2:side:b"])]);
+        let one = review_line("part", &[note(&["F2:side:b"])], false);
         assert_eq!(
             one,
             "face 'F2:side:b' of 'part' followed by its SolidCraft name after the model was imported again"
         );
+    }
+
+    #[test]
+    fn a_review_line_by_surface_counts_picks_that_have_no_names() {
+        let one = review_line("part", &[note(&[])], true);
+        assert!(one.starts_with("the face pick of 'part' followed its surface"), "{one}");
+        let two = review_line(&"p".repeat(300), &[note(&[]), note(&[])], true);
+        assert!(two.starts_with("2 picks of 'ppp") && two.len() <= NOTE_MAX, "{two}");
     }
 
     #[test]
