@@ -123,7 +123,15 @@ fn a_posted_3d_pocket_with_no_ramp_angle_goes_down_at_the_default_angle() {
         for how in STRATEGIES {
             for step in [5.0, 2.5] {
                 let w = job(unit, how, step, None);
-                let nc = posting::post_setup_unwritten(&w).expect("the job posts").program;
+                let nc = match posting::post_setup_unwritten(&w) {
+                    Ok(posted) => posted.program,
+                    // #7377: where the Adaptive plan falls back to rings, that alone holds the post.
+                    Err(why) if how == PocketStrategy::Adaptive => {
+                        assert!(why.to_string().contains("post blocked - 1 warning(s): J: Adaptive fell back to Offset rings"), "{why}");
+                        continue;
+                    }
+                    Err(why) => panic!("{word} {how:?} {step}: {why}"),
+                };
                 assert!(nc.lines().any(|l| l.split_whitespace().any(|t| t == word)), "{word}: {nc}");
                 let (deg, count) = steepest(&nc, scale);
                 println!("#10184 {word} {how:?} step {step}: {deg:.2} deg over {count} feeds down");
