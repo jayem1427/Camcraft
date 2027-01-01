@@ -12,6 +12,7 @@ use egui::{RichText, Ui};
 
 use camcraft_app::{model, setup, sketch};
 
+use crate::hand_draw::HandDrawDoor;
 use crate::state::{CommandKind, State};
 
 use super::fields::{num, num_plain, numeric};
@@ -19,6 +20,8 @@ use super::layout::{named_by, note, prop_grid};
 
 /// The door's label (also what the structural tests read).
 pub(crate) const ADD_LABEL: &str = "Add DXF profile…";
+pub(crate) const NEW_SKETCH: &str = "New sketch";
+pub(crate) const EDIT_SKETCH: &str = "Edit sketch";
 
 pub(super) fn profiles_group(ui: &mut Ui, state: &mut State) {
     let active = setup::active(&state.world);
@@ -28,6 +31,13 @@ pub(super) fn profiles_group(ui: &mut Ui, state: &mut State) {
         Err(why) => Some(why),
     };
     ui.horizontal_wrapped(|ui| {
+        let draw = ui
+            .add_enabled(disabled_help.is_none() && state.hand_draw.is_none(), egui::Button::new(NEW_SKETCH))
+            .on_hover_text("Draw lines, arcs, circles and rectangles on the top of this stock, with sizes and constraints, for operations to cut")
+            .on_disabled_hover_text(if state.hand_draw.is_some() { "Finish the open sketch first" } else { "Make a stock first: a sketch lies on its top" });
+        if draw.clicked() {
+            state.pending.push_back(CommandKind::HandDraw(HandDrawDoor::New));
+        }
         let add = ui
             .add_enabled(disabled_help.is_none(), egui::Button::new(ADD_LABEL))
             .on_hover_text("Place a DXF drawing on the top of this stock, as a profile for 2D, plasma and wire EDM operations")
@@ -65,6 +75,10 @@ fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
     if let Some(recipe) = profile.recipe {
         super::stock_quick_op::recipe_fields(ui, state, name, entity.0, recipe);
     }
+    if profile.hand.is_some() {
+        hand_row(ui, state, name, &profile);
+        return;
+    }
     prop_grid(ui, &format!("stock_profile_grid_{name}"), |ui| {
         let x = ui.label("Profile X");
         named_by(ui, x.id, |ui| num(ui, u, &mut draft[0]));
@@ -95,13 +109,43 @@ fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
         }
     });
     // #4476: this profile's circles as the hole pattern's points.
+    circles_button(ui, state, name);
+    chain_edit(ui, state, name, &profile);
+}
+
+/// A sketch that was drawn here: what it has, and the door into it.
+fn hand_row(ui: &mut Ui, state: &mut State, name: &str, profile: &camcraft_app::schema::Sketch) {
+    let chains = profile.data.chains();
+    note(ui, format!("Drawn here: {} closed and {} open outlines. Its zero is the work zero.", chains.closed.len(), chains.open.len()));
+    let edit = ui.add_enabled(state.hand_draw.is_none(), egui::Button::new(EDIT_SKETCH)).on_hover_text("Open the sketch: the operations on it follow its lines");
+    if edit.clicked() {
+        state.pending.push_back(CommandKind::HandDraw(HandDrawDoor::Edit(name.to_owned())));
+    }
+    view_row(ui, state, name);
+    circles_button(ui, state, name);
+}
+
+/// The circles of a profile as the points of the Hole pattern form.
+fn circles_button(ui: &mut Ui, state: &mut State, name: &str) {
     let fill = ui
         .button("Use circle centres")
         .on_hover_text("Fill the Hole pattern form with the centres and the diameter of this profile's circles");
     if fill.clicked() {
         super::stock_quick_op::hole_pattern_run::fill_from_sketch(ui.ctx(), state, name);
     }
-    chain_edit(ui, state, name, &profile);
+}
+
+/// The buttons of a profile that has no placement of its own.
+fn view_row(ui: &mut Ui, state: &mut State, name: &str) {
+    let hidden = state.hidden_models.iter().any(|n| n == name);
+    ui.horizontal(|ui| {
+        if ui.button(if hidden { "Show profile" } else { "Hide profile" }).clicked() {
+            State::toggle_visibility(&mut state.hidden_models, name);
+        }
+        if ui.button("Delete profile").clicked() {
+            state.queue(CommandKind::DeleteByName(name.to_owned()));
+        }
+    });
 }
 
 /// The most chain rows one profile row lists (a big drawing stays usable).

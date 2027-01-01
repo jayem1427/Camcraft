@@ -25,6 +25,7 @@ pub(super) fn target_of(leaves: &[Leaf], ix: usize) -> Option<TreeMenuTarget> {
         Leaf::Entry(name) => Some(TreeMenuTarget::Entry(name.clone())),
         Leaf::Setup(name) => Some(TreeMenuTarget::Setup(name.clone())),
         Leaf::Model(name) => Some(TreeMenuTarget::Model { name: name.clone(), row: ix }),
+        Leaf::Sketch(_, name) => Some(TreeMenuTarget::Profile(name.clone())),
         Leaf::ModelGroup(name) => Some(TreeMenuTarget::ModelGroup { name: name.clone(), row: ix }),
         _ => None,
     }

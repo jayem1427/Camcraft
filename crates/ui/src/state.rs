@@ -1004,6 +1004,8 @@ pub enum CommandKind {
     AddQuickOp { recipe: Result<SketchRecipe, CommandError>, tool: String, depth: f64 },
     /// #4464: give an existing recipe profile new dimensions.
     EditSketchRecipe { name: String, recipe: Result<SketchRecipe, CommandError> },
+    /// Begin, end or leave a sketch that is drawn by hand.
+    HandDraw(crate::hand_draw::HandDrawDoor),
     /// Part orientation (M5.2 G): a model's full rigid placement -
     /// position plus yaw-pitch-roll degrees (R = Rz ⊗ Ry ⊗ Rx, the
     /// `SetWcs` voice). The world stores a unit quaternion; the
@@ -1202,6 +1204,8 @@ pub struct State {
     pub model_groups: ModelGroupViewState,
     /// #1863: a DXF drawing that states no unit, held for the units prompt.
     pub dxf_units_prompt: Option<DxfUnitsPrompt>,
+    /// The sketch that is being drawn by hand.
+    pub(crate) hand_draw: Option<Box<crate::hand_draw::HandDraw>>,
     /// #1863: the Stock page's DXF profile placement drafts.
     pub sketch_ui: SketchUi,
     /// Stock entities hidden from the viewport by the browser eye.
@@ -1957,7 +1961,7 @@ impl State {
         // The one door of every command: what reads the document, or leaves
         // it, gets the edits of the open operation page first (`op_draft`).
         if let Some(what) = crate::op_draft::needs_the_page(&action, &self.op_ui.name)
-            && !self.flush_open_page(what)
+            && !(crate::hand_draw::land(self, what) && self.flush_open_page(what))
         {
             return;
         }
@@ -2701,6 +2705,7 @@ impl State {
             CommandKind::MoveChainsToLayer { name, chains, layer } => self.move_chains_to_layer(&name, &chains, &layer),
             CommandKind::SplitSketch { name } => self.split_sketch(&name),
             CommandKind::AddQuickOp { recipe, tool, depth } => self.add_quick_op(recipe, &tool, depth),
+            CommandKind::HandDraw(door) => crate::hand_draw::run(self, door),
             CommandKind::EditSketchRecipe { name, recipe } => self.edit_sketch_recipe(&name, recipe),
             CommandKind::InsertBuiltinVise { setup, params, fit_stock, pos, yaw_deg } => {
                 self.insert_builtin_vise(setup, &params, fit_stock, pos, yaw_deg);

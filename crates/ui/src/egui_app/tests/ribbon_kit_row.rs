@@ -103,7 +103,8 @@ fn every_ribbon_command_is_reachable_at_every_size() {
             let mut plan = panes::left_groups(&facts, &[]);
             plan.push(panes::run_group());
             let want: Vec<Cmd> = plan.iter().flat_map(|g| g.menu.iter().copied()).collect();
-            let have: Vec<Cmd> = row.groups.iter().flat_map(|g| g.cmds.iter().copied()).collect();
+            // Setup has no menu; drawn as one button it lists its buttons (`ribbon_no_menu`).
+            let have: Vec<Cmd> = row.groups.iter().flat_map(|g| g.cmds.iter().copied()).filter(|c| !matches!(c, Cmd::Setups | Cmd::Sketch)).collect();
             assert_eq!(have, want, "{kind:?} at {w}x{h}: the row holds the plan");
             let lost = unreachable(&hs, &row);
             assert!(lost.is_empty(), "{kind:?} at {w}x{h}: unreachable {lost:?}");

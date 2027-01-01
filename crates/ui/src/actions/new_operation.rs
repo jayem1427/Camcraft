@@ -32,6 +32,12 @@ pub(crate) fn add_operation_with(state: &mut State, kind: usize, tool: &str) {
         camcraft_app::operation::seed_for_tool(&state.world, &mut params, &t);
     }
     camcraft_app::operation::seed_condition(&state.world, &tool, &mut params);
+    // On a drawing and no part, the cut is measured from the stock, and a click
+    // takes a line of the drawing: there is no body to pick.
+    let setup = camcraft_app::setup::active(&state.world);
+    if camcraft_app::operation::seed_on_profile(&state.world, setup.as_deref(), &mut params) {
+        state.geo_pick = crate::state::GeoPick::Edge;
+    }
     // #8332: a turning kind takes the one part as its source, as MCP's does.
     let src = camcraft_app::operation::seed_source(&state.world, kind);
     state.pending.push_back(CommandKind::CreateOperation {

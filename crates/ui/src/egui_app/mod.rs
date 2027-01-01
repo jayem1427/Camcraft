@@ -73,9 +73,8 @@ mod stock_page;
 mod stock_profiles;
 mod stock_text;
 mod engrave_text;
-mod stock_quick_op;
-mod dxf_units_dialog;
-mod dxf_drop;
+mod stock_quick_op; mod hand_draw_view; mod hand_draw_bar;
+mod dxf_units_dialog; mod dxf_drop;
 mod op_source;
 mod stock_axis_rows;
 // pub: M13.4's ColorVision layer - the viewport, the traced stock and

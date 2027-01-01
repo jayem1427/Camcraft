@@ -13,6 +13,7 @@ winresource = { version = "0.1", default-features = false }
 
 [dependencies]
 camcraft-app = { workspace = true }
+camcraft-sketcher = { workspace = true }
 # #853 Part 2: the language picker and the font seam read `camcraft_i18n::lang()`
 # and `camcraft_i18n::Lang`. Only `camcraft-ui` rebuilds when `camcraft-i18n`
 # changes; `camcraft-app` does not see it.

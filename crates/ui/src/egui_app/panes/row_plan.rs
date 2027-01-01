@@ -57,7 +57,7 @@ fn setup_group(facts: &RowFacts) -> Group {
     Group {
         title: table::SETUP,
         caption: facts.setup.as_ref().map(|(name, kind)| (name.clone(), format!(" \u{b7} {kind}"))),
-        cells: vec![Cmd::Setups],
+        cells: vec![Cmd::Setups, Cmd::Sketch],
         menu: Vec::new(),
         section: None,
     }

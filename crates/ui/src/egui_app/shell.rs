@@ -107,6 +107,7 @@ pub(crate) fn shell_layout(
     state.geo_row_marked.clear();
     super::ui_scale::frame(ui.ctx(), state);
     super::fields::typed_first::install(ui.ctx());
+    super::hand_draw_view::keys(ui.ctx(), state);
     let esc = super::op_page::keys::before(ui.ctx(), state);
     panes::shortcuts(ui, state);
     // #1450: a model file dropped on the window goes through Model's import;
@@ -578,7 +579,7 @@ fn viewport_panel(
                 // never remembered as a pick/orbit press - the ball wins.
                 // #2047: a press on a turn ring likewise starts the turn.
                 // #7549: a left press in a middle drag's chord is no pick.
-                if left_pressed && !super::nav_input::left_is_chord(ui.ctx(), state) && !crate::move_drag::press(state, parr(p)) && !crate::turn_drag::press(state, parr(p)) {
+                if state.hand_draw.is_none() && left_pressed && !super::nav_input::left_is_chord(ui.ctx(), state) && !crate::move_drag::press(state, parr(p)) && !crate::turn_drag::press(state, parr(p)) {
                     *left_press = Some(parr(p));
                 }
             }
@@ -692,7 +693,8 @@ fn viewport_panel(
             }
         }
     }
-    if super::world_verts::hover_ready(ui.ctx(), state) && !touch_frame.active && let Some(p) = pos {
+    super::hand_draw_view::mouse(ui, state, pos, hot && !touch_owns_input && state.nav_tool.is_none() && pos.is_some_and(|p| resp.rect.contains(p) && hud.as_ref().is_none_or(|h| !h.contains(p))));
+    if state.hand_draw.is_none() && super::world_verts::hover_ready(ui.ctx(), state) && !touch_frame.active && let Some(p) = pos {
         crate::frame_cost::time("ui/viewport.hover", || interact::update_hover(state, parr(p), left_press.is_some() || state.body_drag.is_some() || state.body_turn.is_some()));
     }
 
@@ -739,6 +741,7 @@ fn viewport_panel(
                 ui.painter().text(at, egui::Align2::LEFT_TOP, text, font.clone(), super::ground_ink::text_ink(rgb));
             }
         }
+        super::hand_draw_view::paint(ui, state, resp.rect);
         // #738: the alignment draft's picks - filled faces, bold edges, discs.
         crate::frame_cost::time("ui/viewport.align_pick", || crate::align_pick_viz::paint(ui.painter(), egui::Rect::from_min_size(to_px([0.0, 0.0]), egui::vec2(rw, rh)), state, aspect));
         // #2055: "Do not touch" protected faces and edges while this operation is selected.
@@ -926,7 +929,9 @@ fn viewport_panel(
         // the same kind of thing one pane over).
         let empty = {
             use camcraft_app::model;
-            model::model_entities(&state.world).is_empty()
+            state.hand_draw.is_none()
+                && camcraft_app::sketch::sketches(&state.world).is_empty()
+                && model::model_entities(&state.world).is_empty()
                 && !model::named_entities(&state.world)
                     .iter()
                     .any(|(_, e)| model::is_operation(&state.world, e))

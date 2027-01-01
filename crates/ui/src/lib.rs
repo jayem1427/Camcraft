@@ -23,6 +23,7 @@ pub mod display_mode;
 pub mod display_quality;
 pub mod draw_list;
 pub mod ground_shadow;
+pub(crate) mod hand_draw;
 pub(crate) mod look_at;
 pub(crate) mod look_at_plane;
 pub mod occlusion;

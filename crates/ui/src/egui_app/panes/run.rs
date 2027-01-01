@@ -43,6 +43,11 @@ pub(in crate::egui_app) fn run_cmd(c: Cmd, state: &mut State) {
             }
         }
         Cmd::Stock => actions::target(state, UiTarget::Stock),
+        Cmd::Sketch => {
+            if state.hand_draw.is_none() {
+                state.run(crate::state::CommandKind::HandDraw(crate::hand_draw::HandDrawDoor::New));
+            }
+        }
         Cmd::Origin => actions::target(state, UiTarget::Wcs),
         Cmd::Tools => actions::target(state, UiTarget::Tool(String::new())),
         Cmd::Create(i) if super::gates::wants_tool(i, state) => super::gates::follow_gate(c, state),

@@ -63,6 +63,7 @@ const POPUP_ID: &str = "viewport-display-menu";
 pub(crate) fn draw(ui: &egui::Ui, state: &mut State, button: egui::Rect, pane: egui::Rect) {
     // #5176: the Measure readout floats over the view while the tool is armed.
     measure_panel::draw(ui, state, pane);
+    super::hand_draw_bar::bar(ui, state, pane);
     use solidcraft_ui_kit::{Menu, MenuAnchor};
     let ctx = ui.ctx();
     let id = egui::Id::unique(POPUP_ID);

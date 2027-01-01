@@ -154,6 +154,44 @@ later. A build that reads only version 70 or earlier refuses a newer file
 instead of opening the setup without its profiles. Keep an older copy
 when you need to return to an older build.
 
+## Draw a sketch
+
+Press **Sketch** at the top, beside **Setup**, or choose **New sketch** under
+**Profiles** on the **Stock** page. Make the stock first: the sketch lies on its
+top. The view turns to look straight down,
+and a bar with the tools opens. The zero of the sketch is the work zero, so a
+size in the sketch is a coordinate in the program.
+
+1. Take a tool and click in the view: **Line**, **Rectangle**, **Centre
+   rectangle**, **Circle**, **Arc**, **Centre arc** or **Slot**. The pointer
+   snaps to points, midpoints, crossings, the edges and corners of the part and
+   the stock, and to the grid.
+2. Type a size while you draw. **Tab** goes to the next number and **Enter**
+   takes it. A typed size stays as a dimension.
+3. Use **Dimension** to add a size later: click one or two things, click where
+   the size goes, and type it. Double-click a size with **Select** to change it.
+4. Pick lines with **Select** (hold Ctrl or Shift for more than one) and choose
+   a constraint such as **Horizontal**, **Parallel**, **Tangent** or **Equal**.
+   Drag a line or a point to see what can still move. White lines are held.
+5. **Trim**, **Offset** and **Fillet** change what is there. **Part edge**
+   copies an edge of the part into the sketch. **Construction** turns lines into
+   guides that are not cut.
+6. Choose **Finish sketch**. The sketch is in the job as one undo step, and the
+   2D operations take its outlines as they take the chains of a DXF profile.
+
+Each tool shows its key letter in its tip. **Esc** leaves the tool, Ctrl+Z is
+undo in the sketch, and **Delete** removes the picks.
+
+A new size moves only what it names: a new corner radius leaves the outline as it
+was drawn.
+
+To change a sketch, double-click its row in the Browser, or choose **Edit
+sketch** on the **Stock** page. The operations on it
+follow its lines and must be generated again. An operation whose line is gone is
+named, and asks for a new pick.
+
+The automation command is `draw_sketch`.
+
 ## Typed text as outline shapes
 
 Outline text makes closed letter shapes in a **TrueType** font. It is

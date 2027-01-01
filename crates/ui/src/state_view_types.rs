@@ -241,6 +241,8 @@ pub enum TreeMenuTarget {
     /// A setup's workholding (`""` - the implicit setup): "Import
     /// fixture…".
     Fixtures(String),
+    /// A profile row of the Models section.
+    Profile(String),
     /// A Pause / Home entry row (#155).
     Entry(String),
 }

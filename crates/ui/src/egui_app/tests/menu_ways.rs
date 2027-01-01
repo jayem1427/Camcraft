@@ -181,7 +181,7 @@ fn each_command_has_a_visible_place_or_stands_in_the_search_only_list() {
 }
 
 /// #7698: each button of the ribbon is an action (the rule of the UI owner, 29 Dec):
-/// no button only opens a place or changes the window. Setup adds a setup; the
+/// no button only opens a place or changes the window. Setup adds a setup; Sketch starts a drawing; the
 /// operation kinds, Generate, Simulate and Post act on the job.
 #[test]
 fn each_button_of_the_ribbon_is_an_action() {
@@ -192,7 +192,7 @@ fn each_button_of_the_ribbon_is_an_action() {
         assert!(!row.cells.is_empty());
         for cell in &row.cells {
             let cmd = cell.cmd;
-            let action = matches!(cmd, Cmd::Setups | Cmd::Create(_) | Cmd::More(_) | Cmd::Run | Cmd::Simulate | Cmd::Post);
+            let action = matches!(cmd, Cmd::Setups | Cmd::Sketch | Cmd::Create(_) | Cmd::More(_) | Cmd::Run | Cmd::Simulate | Cmd::Post);
             assert!(action, "{cmd:?} on {kind:?} only opens a place or changes the window: it does not belong in the ribbon");
         }
     }

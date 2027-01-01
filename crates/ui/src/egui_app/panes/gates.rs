@@ -264,6 +264,7 @@ pub(in crate::egui_app) fn icon_of(c: Cmd) -> Option<Icon> {
         Cmd::Post => Some(Icon::Post),
         Cmd::Setups | Cmd::Activate(_) => Some(Icon::Setup),
         Cmd::Stock => Some(Icon::Stock),
+        Cmd::Sketch => Some(Icon::Sketch),
         Cmd::Origin => Some(Icon::WorkOffset),
         Cmd::Tools => Some(Icon::Tools),
         // Icons stay a UI table (asset names do not belong in the app),

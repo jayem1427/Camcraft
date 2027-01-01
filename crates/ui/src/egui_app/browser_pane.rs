@@ -143,6 +143,14 @@ fn run(ctx: &egui::Context, state: &mut State, leaves: &[Leaf], act: Act) {
             Some(Leaf::Op(name)) => super::tree_menu::rename(state, &name),
             _ => {}
         },
+        Act::Open(ix) => {
+            if let Some(Leaf::Sketch(_, name)) = leaf(ix)
+                && state.hand_draw.is_none()
+                && camcraft_app::sketch::find(&state.world, &name).is_some_and(|(_, p)| p.hand.is_some())
+            {
+                state.pending.push_back(CommandKind::HandDraw(crate::hand_draw::HandDrawDoor::Edit(name)));
+            }
+        }
         // #5887: opens the Issues card at the row of its operation (and
         // selects the operation, as a click on the row does).
         // #6955: stops the generation of that operation (the Jobs tab's rule).

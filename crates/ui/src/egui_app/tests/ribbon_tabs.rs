@@ -25,7 +25,7 @@ fn reach(kind: Kind, turns: bool) -> Vec<Cmd> {
     let facts = RowFacts { families: families(kind, turns, &[]), setup: None, setups: 1 };
     let mut plan = panes::left_groups(&facts, &[]);
     plan.push(panes::run_group());
-    plan.into_iter().flat_map(|g| g.menu).chain([Cmd::Setups]).collect()
+    plan.into_iter().flat_map(|g| g.menu).chain([Cmd::Setups, Cmd::Sketch]).collect()
 }
 
 /// Every command of the ribbon before (`ribbon_plan`: the file, setup,
