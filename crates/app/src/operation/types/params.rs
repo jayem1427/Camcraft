@@ -839,6 +839,12 @@ pub enum OpParams {
         /// #5591: the boundary pass's cutting feed (mm/min); `None` is
         /// the operation's `feed`. Read only with `boundary_pass`.
         boundary_feed: Option<f64>,
+        /// The slope range, degrees from horizontal: the pass keeps the
+        /// cuts whose ball touches ground between the two. 0 and 90
+        /// (default) is every slope, every earlier file, byte for byte.
+        /// See [`crate::finishing3d::SlopeRange`].
+        slope_from: f64,
+        slope_to: f64,
     },
     /// Deburr (M2.5 E B): the cone-ruled edge break in 3D. The ONE
     /// authored number is `width` - the chamfer's chord across the

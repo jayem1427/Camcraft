@@ -246,7 +246,7 @@ pub(in super::super) fn vcarve_passes(state: &State) -> String {
 
 /// The 3D Finish's pattern, its cusp height and its stepover.
 pub(in super::super) fn finish3d_passes(state: &State) -> String {
-    let OpParams::Finish3D { pattern, tolerance, stepover, stepdown, .. } = &state.op_ui.params else { return String::new() };
+    let OpParams::Finish3D { pattern, tolerance, stepover, stepdown, slope_from, slope_to, .. } = &state.op_ui.params else { return String::new() };
     let u = state.units();
     let len = |v: f64| units::len(v, u, 3);
     let name = super::super::super::mill3d_page::pattern_row::name(*pattern);
@@ -255,7 +255,8 @@ pub(in super::super) fn finish3d_passes(state: &State) -> String {
         (_, Some(s)) => format!("stepover {}", len(*s)),
         (_, None) => "stepover automatic".to_owned(),
     };
-    format!("{name}{DOT}cusp {}{DOT}{step}", len(*tolerance))
+    let slope = if (*slope_from, *slope_to) == (0.0, 90.0) { String::new() } else { format!("{DOT}slope {slope_from}° to {slope_to}°") };
+    format!("{name}{DOT}cusp {}{DOT}{step}{slope}", len(*tolerance))
 }
 
 /// The 3D Finish's chord tolerance.

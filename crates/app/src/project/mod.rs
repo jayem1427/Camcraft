@@ -111,6 +111,8 @@ pub use area::*;
 pub mod extension;
 mod file;
 pub use file::*;
+mod finish_slope_version;
+pub use finish_slope_version::FINISH_SLOPE_PROJECT_VERSION;
 mod floor_stock_version;
 pub use floor_stock_version::FLOOR_STOCK_PROJECT_VERSION;
 mod corner_relief_dto;

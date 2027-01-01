@@ -2053,6 +2053,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 d * 0.5,
                 (fp.bottom_z, fp.clearance_z),
             )?;
+            let slope = super::finish_slope::of(&params);
+            finish_scope = super::finish_slope::scope(finish_scope, &m_gen.facets, slope)?;
             let clip = super::finish_clip::within_picks(clip_area, picked.footprint.as_ref(), d * 0.5)?;
             let clip = super::avoid::finish_centre_area(clip, &region, avoid_spec.as_ref(), &fp)?;
             // The land model (#1196): the path is PLANNED on the model
@@ -2200,7 +2202,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                         }
                     }),
                     None => Ok(whole),
-                }.map(|path| super::finish3d_boundary::certify(&link_ceil, path, drive, fp, clip.as_ref(), boundary_link.get())).map(|path| leave.lift(path))
+                }.map(|path| super::finish3d_boundary::certify(&link_ceil, path, drive, fp, clip.as_ref(), boundary_link.get())).and_then(|path| match slope {
+                    Some(range) => super::finish_slope::cut(path, drive, fp, range, leave.lowered(solid_top)),
+                    None => Ok(path),
+                }).map(|path| leave.lift(path))
             };
             let run = |fp: &Finish3DParams| run(fp).map_err(|e| leave.named(e));
             let mut path = finishing3d::center_cut_guard(tool.center_cutting, &solid, &fp_plan, run)?;
@@ -2211,8 +2216,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     &path,
                     leave.lift_ends(ends),
                     &seam,
-                    "the area controls clip the raster",
-                    "clear the area controls ('Do not touch', the machining boundary) or the picks",
+                    if slope.is_some() { "the slope range or the area controls clip the raster" } else { "the area controls clip the raster" },
+                    if slope.is_some() { "clear the slope range, the area controls or the picks" } else { "clear the area controls ('Do not touch', the machining boundary) or the picks" },
                 )?;
             }
             if clip.is_some() && let Some(spec) = &avoid_spec {

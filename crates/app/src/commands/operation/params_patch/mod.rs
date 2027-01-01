@@ -96,6 +96,10 @@ fn merged(base: &OpParams, patch: &Value) -> Result<OpParams, String> {
     if let OpParams::Probe { size, .. } = &next {
         back.insert("size".into(), json!(size));
     }
+    // So is the steep end of a 3D Finish with no slope range.
+    if let OpParams::Finish3D { slope_to, .. } = &next {
+        back.insert("slope_to".into(), json!(slope_to));
+    }
     bore_defaults::check(&next, patch)?; // #9466
     fields::restore_override_defaults(&next, &mut back);
     bore_defaults::restore(&next, &mut back);

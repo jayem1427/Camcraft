@@ -18,7 +18,7 @@
 use super::ridge::Access;
 use super::ridge_index::SegIndex;
 use super::scan_arc::{seg_dist, ScanArc};
-use crate::geo2d::Point2;
+use crate::geo2d::{Point2, Region};
 use crate::geometry::{Point3, Triangle};
 
 /// The lattice the scan reads the part on.
@@ -29,6 +29,43 @@ pub(super) struct Lattice<'a> {
     pub cell: f64,
     pub nx: usize,
     pub ny: usize,
+    /// The ground of this pass in plan view, as `hidden_rest` reads it:
+    /// a cusp on other ground is another pass's. `None` is every column.
+    pub scope: Option<&'a Region>,
+}
+
+impl Lattice<'_> {
+    /// Whether the centre of each column is in the scope; empty with none.
+    /// A row at a time by its crossings of the loops (the even-odd rule).
+    fn scoped(&self) -> Vec<bool> {
+        let Some(scope) = self.scope else { return Vec::new() };
+        let mut rows: Vec<Vec<f64>> = vec![Vec::new(); self.ny];
+        for l in scope.loops() {
+            let pts = l.points();
+            for (p, q) in pts.iter().zip(pts.iter().cycle().skip(1)) {
+                let (lo, hi) = if p.y <= q.y { (p, q) } else { (q, p) };
+                // The rows whose centre is in [lo.y, hi.y).
+                let row = |y: f64| ((y - self.y0) / self.cell - 0.5).ceil().clamp(0.0, self.ny as f64) as usize;
+                for (iy, xs) in rows.iter_mut().enumerate().take(row(hi.y)).skip(row(lo.y)) {
+                    let y = self.y0 + (iy as f64 + 0.5) * self.cell;
+                    xs.push(lo.x + (y - lo.y) / (hi.y - lo.y) * (hi.x - lo.x));
+                }
+            }
+        }
+        let mut out = Vec::with_capacity(self.nx * self.ny);
+        for xs in &mut rows {
+            xs.sort_by(f64::total_cmp);
+            let (mut k, mut inside) = (0, false);
+            for ix in 0..self.nx {
+                let x = self.x0 + (ix as f64 + 0.5) * self.cell;
+                while xs.get(k).is_some_and(|&c| c <= x) {
+                    (k, inside) = (k + 1, !inside);
+                }
+                out.push(inside);
+            }
+        }
+        out
+    }
 }
 
 /// What the ridge pass read: the band's two-contact rest and the
@@ -282,6 +319,7 @@ fn ridge_rest_by(
     let access = Access::new(facets, r);
     let mut out = RidgeRead::default();
     let mut flanked: Vec<(f64, Point3, [f64; 3])> = Vec::new();
+    let scoped = lat.scoped();
     for iy in 0..lat.ny {
         for ix in 0..lat.nx {
             let Some(&t) = lat.part.get(ix + iy * lat.nx) else {
@@ -300,7 +338,7 @@ fn ridge_rest_by(
             let q3 = if skin > 0.0 { super::scan_leave::lift(p3, { let n = normal(); Point3::new(n[0], n[1], n[2]) }, skin) } else { p3 };
             let (dmin, near) = walk(q3, &path, band);
             if near < 2 {
-                if dmin > band {
+                if dmin > band && scoped.get(ix + iy * lat.nx).is_none_or(|&s| s) {
                     let n = normal();
                     if let Some(d) = flank(q3, n, &path, &access, (band + skin, reach, slack))
                         && d > band

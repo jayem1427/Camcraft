@@ -111,7 +111,7 @@ fn finish_between(pattern: FinishPattern, stepdown: Option<f64>, top: f64, botto
         holder_tilt: None,
         picks: Default::default(),
         boundary_pass: false,
-        boundary_feed: None,
+        boundary_feed: None, slope_from: 0.0, slope_to: 90.0,
     }
 }
 
