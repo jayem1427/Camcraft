@@ -182,6 +182,9 @@ name = "operations"
 name = "parity_3d_finishing"
 
 [[test]]
+name = "path_kernel_host"
+
+[[test]]
 name = "pocket3d_hsm"
 
 [[test]]
