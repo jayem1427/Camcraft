@@ -49,9 +49,9 @@ pub(super) fn import_tool_library(env: &mut Env, a: &Map<String, Value>) -> Resu
 pub(super) fn s_library() -> Value {
     obj(
         json!({
-            "path": { "type": "string", "description": "Output path (.camtools, PathPilot .csv, or Hurco WinMax .TCM)." },
-            "format": { "type": "string", "enum": ["auto", "camtools", "pathpilot", "hurco"], "description": "File format; default auto (from extension)." },
-            "units": { "type": "string", "enum": ["mm", "inch"], "description": "Length units for PathPilot .csv and Hurco .TCM; default document units." }
+            "path": { "type": "string", "description": "Output path (.camtools, PathPilot .csv, Hurco WinMax .TCM, or LinuxCNC .tbl)." },
+            "format": { "type": "string", "enum": ["auto", "camtools", "pathpilot", "hurco", "linuxcnc"], "description": "File format; default auto (from extension)." },
+            "units": { "type": "string", "enum": ["mm", "inch"], "description": "Length units for PathPilot .csv, Hurco .TCM and LinuxCNC .tbl; default document units." }
         }),
         &["path"],
     )
@@ -60,11 +60,11 @@ pub(super) fn s_library() -> Value {
 pub(super) fn s_import_library() -> Value {
     obj(
         json!({
-            "path": { "type": "string", "description": "A tool library or controller tool table file (.camtools, .json, PathPilot .csv, or Hurco .TCM)." },
+            "path": { "type": "string", "description": "A tool library or controller tool table file (.camtools, .json, PathPilot .csv, Hurco .TCM, or LinuxCNC .tbl)." },
             "mode": { "type": "string", "enum": ["add", "update", "replace"], "description": "What to do with a tool whose name the document has; default add." },
             "holders": { "type": "boolean", "description": "Take each tool's holder body from the file (default true); false keeps only the holder cylinder for new tools and leaves existing tools' bodies as they are." },
-            "format": { "type": "string", "enum": ["auto", "camtools", "pathpilot", "hurco"], "description": "File format; default auto (from extension or file header)." },
-            "units": { "type": "string", "enum": ["mm", "inch"], "description": "Length units for PathPilot .csv and Hurco .TCM; default document units." }
+            "format": { "type": "string", "enum": ["auto", "camtools", "pathpilot", "hurco", "linuxcnc"], "description": "File format; default auto (from extension or file header)." },
+            "units": { "type": "string", "enum": ["mm", "inch"], "description": "Length units for PathPilot .csv, Hurco .TCM and LinuxCNC .tbl; default document units." }
         }),
         &["path"],
     )

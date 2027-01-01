@@ -219,3 +219,22 @@ fn a_hurco_export_refuses_a_drawn_holder_and_names_the_tool_on_the_status_line()
     assert!(!tcm.exists(), "a refused export writes no file");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// An export over the tool table of a LinuxCNC control keeps its measured
+/// length, and the status line names the tool to measure.
+#[test]
+fn a_linuxcnc_export_keeps_the_measured_length_and_names_the_changed_tool() {
+    let dir = temp_dir("linuxcnc");
+    let table = dir.join("tool.tbl");
+    std::fs::write(&table, "T3 P1 D+6.350000 Z+23.716000 ; old cutter\n").expect("write table");
+    let src = dir.join("in.tbl");
+    std::fs::write(&src, "T3 P1 D6.35 ; 3 FLUTE FLAT\n").expect("write source");
+    let mut state = State::new();
+    state.import_tool_library_from(&src);
+    state.export_tool_library_to(&table);
+    let status: String = state.status.to_string();
+    assert!(status.starts_with("tool library written to") && status.contains("T3") && status.contains("measure"), "{status}");
+    let text = std::fs::read_to_string(&table).expect("read");
+    assert_eq!(text, "T3 P1 D+6.350000 Z+23.716000 ; 3 FLUTE FLAT\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -498,14 +498,16 @@ which lists the files and the refusals. It changes no document.
 ### Tool libraries and machine tool tables
 
 `import_tool_library` and `export_tool_library` accept native
-`.camtools` files as well as Tormach PathPilot `.csv` tool tables and
-Hurco WinMax `.TCM` libraries. Pass optional `format` (`"auto"`,
-`"camtools"`, `"pathpilot"` or `"hurco"`) and `units` (`"mm"` or
+`.camtools` files as well as Tormach PathPilot `.csv` tool tables,
+Hurco WinMax `.TCM` libraries and LinuxCNC `.tbl` tool tables. Pass
+optional `format` (`"auto"`, `"camtools"`, `"pathpilot"`, `"hurco"` or
+`"linuxcnc"`) and `units` (`"mm"` or
 `"inch"`, defaulting to document units for controller tables). A Hurco
 `.TCM` export refuses a tool whose holder states no gauge length (a drawn
 profile, an imported body, a component stack): export such a tool to
-`.camtools`. See
-[Tools and tool libraries](@/guide/set-up/tools.md#machine-tool-tables-tormach-pathpilot-and-hurco-winmax)
+`.camtools`. A LinuxCNC export edits the table that exists at the path and
+keeps its measured lengths; `notes` in the reply names each tool to measure.
+See [Tools and tool libraries](@/guide/set-up/tools.md#machine-tool-tables-tormach-pathpilot-hurco-winmax-and-linuxcnc)
 for field mapping and refusals.
 
 ### Tool components and assemblies

@@ -1,6 +1,6 @@
 //! The Tool library page's Export / Import library buttons (#300, #2566): a
 //! file dialog, then `tool_table::export` to write (`.camtools`, PathPilot
-//! `.csv`, or Hurco `.TCM`), or `tool_table::parse_import` + `ImportTools`
+//! `.csv`, Hurco `.TCM` or LinuxCNC `.tbl`), or `tool_table::parse_import` + `ImportTools`
 //! (one undo unit) to read. A refusal lands on the Tool pane by name, never
 //! swallowed.
 //! #889: the page's "Import tool holders" choice is the command's
@@ -34,6 +34,7 @@ impl State {
             .add_filter("CamCraft Tool Library", &[EXTENSION])
             .add_filter("Tormach PathPilot Tool Table", &["csv"])
             .add_filter("Hurco WinMax Tool Library", &["tcm", "TCM"])
+            .add_filter("LinuxCNC Tool Table", &["tbl"])
             .set_file_name(format!("tools.{EXTENSION}"))
             .save_file()
         else {
@@ -48,10 +49,11 @@ impl State {
             return;
         }
         let picked: Option<PathBuf> = crate::file_dialog::FileDialog::new()
-            .add_filter("Tool Libraries", &[EXTENSION, "json", "csv", "tcm", "TCM"])
+            .add_filter("Tool Libraries", &[EXTENSION, "json", "csv", "tcm", "TCM", "tbl"])
             .add_filter("CamCraft Tool Library", &[EXTENSION, "json"])
             .add_filter("Tormach PathPilot Tool Table", &["csv"])
             .add_filter("Hurco WinMax Tool Library", &["tcm", "TCM"])
+            .add_filter("LinuxCNC Tool Table", &["tbl"])
             .pick_file();
         if let Some(path) = picked {
             self.import_tool_library_from(&path);
@@ -76,10 +78,15 @@ impl State {
                 let limit = camcraft_app::data_dir::MAX_LIBRARY_BYTES;
                 camcraft_app::data_dir::check_written_size(path, out.text.len(), limit)
                     .and_then(|()| std::fs::write(path, &out.text))
+                    .map(|()| out.notes)
                     .map_err(|e| e.to_string())
             });
         match written {
-            Ok(()) => *self.status = format!("tool library written to {}", path.display()),
+            // A LinuxCNC table: each tool whose length the control must measure.
+            Ok(notes) => {
+                let notes: String = notes.iter().map(|n| format!("; {n}")).collect();
+                *self.status = format!("tool library written to {}{notes}", path.display());
+            }
             Err(err) => self.refuse(ErrorScope::Tool, format!("tool library not exported: {err}")),
         }
     }

@@ -1,7 +1,7 @@
 //! PathPilot tool-description parser (#2566): extracts optional tool
 //! kind, corner radius `R:`, length of cut `loc:`, flute count `<n>FL`,
 //! tool material, and Tormach `[part]` number from a PathPilot CSV
-//! Description string.
+//! Description string (also the comment of a LinuxCNC tool table line).
 
 use camcraft_geometry::geometry::units::Unit;
 
@@ -10,7 +10,10 @@ use crate::cutting::ToolMaterial;
 use crate::tool_table::{base_tool, to_mm};
 use crate::tools::{Tool, ToolKind};
 
+/// `source` starts each refusal ("PathPilot row"): the LinuxCNC table reads
+/// its comments with the same words.
 pub(crate) fn tool_from_description(
+    source: &str,
     desc: &str,
     diameter_mm: f64,
     max_rpm: f64,
@@ -19,7 +22,7 @@ pub(crate) fn tool_from_description(
 ) -> Result<Tool, String> {
     let lower = desc.to_ascii_lowercase();
     if lower.contains("slitting saw") {
-        return Err(format!("PathPilot row {line_no} tool '{desc}': unsupported slitting saw geometry"));
+        return Err(format!("{source} {line_no} tool '{desc}': unsupported slitting saw geometry"));
     }
     let (mut kind, center_cutting) = infer_kind(&lower);
     let mut tool = base_tool(kind, diameter_mm);
@@ -43,7 +46,7 @@ pub(crate) fn tool_from_description(
     if let Some(loc_val) = parse_tagged_number(&lower, "loc:") {
         let loc_mm = to_mm(loc_val, unit);
         if loc_mm < 0.0 {
-            return Err(format!("PathPilot row {line_no} tool '{desc}': negative loc:{loc_val}"));
+            return Err(format!("{source} {line_no} tool '{desc}': negative loc:{loc_val}"));
         }
         if loc_mm > 0.0 {
             tool.flute_len = loc_mm;
@@ -53,7 +56,7 @@ pub(crate) fn tool_from_description(
     if let Some(r_val) = parse_tagged_number(&lower, "r:") {
         let r_mm = to_mm(r_val, unit);
         if r_mm < 0.0 {
-            return Err(format!("PathPilot row {line_no} tool '{desc}': negative R:{r_val}"));
+            return Err(format!("{source} {line_no} tool '{desc}': negative R:{r_val}"));
         }
         if r_mm > 0.0 {
             if kind == ToolKind::EndMill {
@@ -139,9 +142,11 @@ fn parse_tagged_number(lower: &str, tag: &str) -> Option<f64> {
 }
 
 fn parse_flutes(lower: &str) -> Option<u32> {
-    for tok in lower.split_whitespace() {
-        let clean = tok.trim_matches(|c: char| !c.is_ascii_alphanumeric());
-        if let Some(num) = clean.strip_suffix("fl")
+    let mut words = lower.split_whitespace().map(|t| t.trim_matches(|c: char| !c.is_ascii_alphanumeric())).peekable();
+    while let Some(clean) = words.next() {
+        // "3fl", or "3 flute" / "3 flutes" in two words.
+        let spelled = words.peek().is_some_and(|w| matches!(*w, "flute" | "flutes")).then_some(clean);
+        if let Some(num) = clean.strip_suffix("fl").or(spelled)
             && !num.is_empty()
             && num.chars().all(|c| c.is_ascii_digit())
             && let Ok(n) = num.parse::<u32>()

@@ -155,7 +155,7 @@ fn parse_data_row(
         .unwrap_or(0.0);
 
     let name = if desc.is_empty() { format!("Tool T{number}") } else { desc.to_owned() };
-    let tool = tool_from_description(&name, dia_mm, max_rpm, unit, line_no)?;
+    let tool = tool_from_description("PathPilot row", &name, dia_mm, max_rpm, unit, line_no)?;
     // #7153: the PathPilot format has no pitch column, so a thread-mill
     // row imports with its pitch not set; the operation that uses the
     // mill asks for the pitch. Every other rule still refuses.
@@ -211,7 +211,7 @@ pub(crate) fn export(rows: &[ToolTableExportRow<'_>], unit: Unit) -> Result<Stri
         let written_dia: f64 = format!("{dia:.7}")
             .parse()
             .map_err(|_| format!("tool '{}': invalid PathPilot diameter", row.name))?;
-        let back = tool_from_description(row.name, to_mm(written_dia, unit), 0.0, unit, 0)?;
+        let back = tool_from_description("PathPilot row", row.name, to_mm(written_dia, unit), 0.0, unit, 0)?;
         if !same_geometry(row.tool, &back) {
             return Err(format!(
                 "tool '{}': PathPilot description cannot preserve the cutter geometry; use .camtools",

@@ -42,7 +42,7 @@ that.
 
 A Tormach PathPilot tool table (`.csv`) or a Hurco WinMax table (`.TCM`)
 needs no such file: CamCraft imports it directly. See
-[Machine tool tables](@/guide/set-up/tools.md#machine-tool-tables-tormach-pathpilot-and-hurco-winmax).
+[Machine tool tables](@/guide/set-up/tools.md#machine-tool-tables-tormach-pathpilot-hurco-winmax-and-linuxcnc).
 
 ### The tool library file
 

@@ -15,6 +15,8 @@ use std::path::PathBuf;
 
 #[path = "tool_table/gauge_lengths.rs"]
 mod gauge_lengths;
+#[path = "tool_table/linuxcnc.rs"]
+mod linuxcnc;
 
 fn tmp_dir(tag: &str) -> PathBuf {
     let mut p = std::env::temp_dir();

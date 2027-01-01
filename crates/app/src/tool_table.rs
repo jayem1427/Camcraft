@@ -1,5 +1,5 @@
 //! Document bridge for machine controller tool tables (#2566): routes
-//! `.camtools`, PathPilot `.csv`, and Hurco `.TCM` imports and exports
+//! `.camtools`, PathPilot `.csv`, Hurco `.TCM` and LinuxCNC `.tbl` imports and exports
 //! through one format-dispatched interface over `camcraft_tools::tool_table`
 //! and `crate::tool_library`.
 //!
@@ -41,7 +41,7 @@ pub fn parse_import(
             let lib = tool_library::parse_tool_library(text)?;
             Ok((ToolTableFormat::CamTools, lib))
         }
-        ToolTableFormat::PathPilot | ToolTableFormat::Hurco => {
+        ToolTableFormat::PathPilot | ToolTableFormat::Hurco | ToolTableFormat::LinuxCnc => {
             let entries = camcraft_tools::tool_table::parse_controller_table(format, text, unit)?;
             let lib = entries
                 .into_iter()
@@ -67,20 +67,26 @@ pub fn parse_import(
 pub fn export_unit(format: ToolTableFormat, explicit: Option<Unit>, document: Unit) -> Unit {
     explicit.unwrap_or(match format {
         ToolTableFormat::CamTools => Unit::Millimeters,
-        ToolTableFormat::PathPilot | ToolTableFormat::Hurco => document,
+        ToolTableFormat::PathPilot | ToolTableFormat::Hurco | ToolTableFormat::LinuxCnc => document,
     })
 }
 
-/// An export: its format and the file's text.
+/// An export: its format, the file's text, and what the operator must know
+/// about it (a LinuxCNC tool whose length the control must measure).
 #[derive(Debug, Clone, PartialEq)]
 pub struct TableExport {
     pub format: ToolTableFormat,
     pub text: String,
+    pub notes: Vec<String>,
 }
 
 /// The library text of the document's tools for a file at `path`: the
 /// explicit format, else the one `path` names, else `.camtools`; the unit
 /// by [`export_unit`]. Shared by `cam.exportTools`, MCP and the UI.
+///
+/// A LinuxCNC table that exists at `path` holds the lengths the control
+/// measured, so the export edits that table and never writes a new one over
+/// it; a file there that is no such table refuses the export.
 pub fn export_for_path(
     world: &World,
     path: &Path,
@@ -91,8 +97,25 @@ pub fn export_for_path(
         .or_else(|| detect_format(path, None))
         .unwrap_or(ToolTableFormat::CamTools);
     let unit = export_unit(format, explicit_unit, crate::units::of(world));
+    if format == ToolTableFormat::LinuxCnc {
+        let existing = existing_table(path)?;
+        let merged = with_rows(world, |rows| camcraft_tools::tool_table_linuxcnc::merge(existing.as_deref(), rows, unit))?
+            .map_err(|e| if existing.is_some() { format!("{}: {e}", path.display()) } else { e })?;
+        return Ok(TableExport { format, text: merged.text, notes: merged.notes });
+    }
     let text = export(world, format, unit)?;
-    Ok(TableExport { format, text })
+    Ok(TableExport { format, text, notes: Vec::new() })
+}
+
+/// The text of the table at `path`, `None` when no file is there.
+fn existing_table(path: &Path) -> Result<Option<String>, String> {
+    let cannot = |e: &dyn std::fmt::Display| format!("cannot read the tool table {}: {e}", path.display());
+    if !path.try_exists().map_err(|e| cannot(&e))? {
+        return Ok(None);
+    }
+    crate::data_dir::read_bounded_text(path, crate::data_dir::MAX_LIBRARY_BYTES)
+        .map(Some)
+        .map_err(|e| cannot(&e))
 }
 
 /// [`parse_import`] with the document's unit when the caller names none.
@@ -108,7 +131,7 @@ pub fn parse_import_for(
     parse_import(text, explicit_format, path, unit, explicit_unit.is_some())
 }
 
-/// Export all document tools in `format` (`camtools`, `pathpilot`, or `hurco`).
+/// Export all document tools in `format` (`camtools`, `pathpilot`, `hurco` or `linuxcnc`).
 pub fn export(world: &World, format: ToolTableFormat, unit: Unit) -> Result<String, String> {
     if format == ToolTableFormat::CamTools {
         if unit != Unit::Millimeters {
@@ -116,6 +139,11 @@ pub fn export(world: &World, format: ToolTableFormat, unit: Unit) -> Result<Stri
         }
         return tool_library::export_tool_library(world);
     }
+    with_rows(world, |rows| camcraft_tools::tool_table::export_controller_table(format, rows, unit))?
+}
+
+/// Give `write` the document's tools as controller table rows, by number.
+fn with_rows<T>(world: &World, write: impl FnOnce(&[ToolTableExportRow<'_>]) -> T) -> Result<T, String> {
     let assigned = tool_numbers::numbers(world)?;
     if assigned.is_empty() {
         return Err("the document has no tools to export".into());
@@ -150,7 +178,7 @@ pub fn export(world: &World, format: ToolTableFormat, unit: Unit) -> Result<Stri
             gauge: r.gauge,
         })
         .collect();
-    camcraft_tools::tool_table::export_controller_table(format, &rows, unit)
+    Ok(write(&rows))
 }
 
 #[cfg(test)]
@@ -174,7 +202,7 @@ mod tests {
         let mut h = crate::commands::History::default();
         h.execute(&w, crate::commands::AddTool::new(&w, name, tool).expect("tool"));
         let path = Path::new("tools.camtools");
-        let TableExport { format, text } = export_for_path(&w, path, None, None).expect("camtools export");
+        let TableExport { format, text, .. } = export_for_path(&w, path, None, None).expect("camtools export");
         assert_eq!(format, CamTools);
         assert!(export_for_path(&w, path, None, Some(Unit::Inches)).is_err());
         let (format, _) = parse_import_for(&w, &text, path, None, None).expect("camtools import");

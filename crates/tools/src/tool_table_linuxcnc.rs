@@ -1,0 +1,294 @@
+//! LinuxCNC tool table (`.tbl`) reader and writer: one `T P X..W D I J Q
+//! ;comment` line for each tool, in machine units.
+//! Provenance: our own code from the public LinuxCNC documentation, "Tool
+//! Compensation", section "Tool Table Format" (docs/src/gcode/
+//! tool-compensation.adoc, 2.9); no LinuxCNC source consulted.
+//!
+//! The control owns the file: it stores the measured lengths (`Z`), the
+//! pockets and the other offsets there. So the writer edits an existing
+//! table in place. It writes only the diameter (`D`) and the comment of a
+//! tool that the document has, adds a line for a tool that the table lacks,
+//! and leaves each other word and line as it is.
+
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+use camcraft_geometry::geometry::units::{MM_PER_INCH, Unit};
+
+use crate::tool_table::{ToolTableEntry, ToolTableExportRow, from_mm, to_mm};
+use crate::tool_table_pathpilot_desc::tool_from_description;
+use crate::tools::{Tool, ToolKind};
+
+/// The words a line can have, by the public table.
+const WORDS: &str = "TPXYZABCUVWDIJQ";
+/// The highest pocket number the public table states.
+const MAX_POCKET: u32 = 1000;
+/// LinuxCNC cuts a long comment when it writes the file. A comment of at
+/// least this many characters that starts the tool's name is that name.
+const CUT_COMMENT_MIN: usize = 30;
+/// Two diameters that agree to the six decimals the table writes.
+const SAME_D: f64 = 1e-6;
+
+/// A written table and what the operator must know about it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TableMerge {
+    pub text: String,
+    /// One line for each tool whose length the control must measure.
+    pub notes: Vec<String>,
+}
+
+/// One line of the file: its words, and the comment after the first `;`.
+struct Line<'a> {
+    words: Vec<(char, f64)>,
+    comment: &'a str,
+}
+
+impl Line<'_> {
+    fn get(&self, letter: char) -> Option<f64> {
+        self.words.iter().find(|(l, _)| *l == letter).map(|(_, v)| *v)
+    }
+
+    /// A word that holds a whole number of 0 or more.
+    fn whole(&self, letter: char) -> Option<u32> {
+        let v = self.get(letter)?;
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let n = (v >= 0.0 && v <= f64::from(u32::MAX) && v.fract() == 0.0).then_some(v as u32);
+        n
+    }
+}
+
+/// Read one line. `None` for an empty line or a line with only a comment.
+fn read_line(raw: &str, no: usize) -> Result<Option<Line<'_>>, String> {
+    let (body, comment) = raw.split_once(';').unwrap_or((raw, ""));
+    if body.trim().is_empty() {
+        return Ok(None);
+    }
+    let bad = |why: String| format!("not a LinuxCNC tool table: line {no}: {why}");
+    let mut words: Vec<(char, f64)> = Vec::new();
+    for token in body.split_whitespace() {
+        let mut chars = token.chars();
+        let letter = chars.next().map_or(' ', |c| c.to_ascii_uppercase());
+        if !WORDS.contains(letter) {
+            return Err(bad(format!("'{token}' is not a tool table word")));
+        }
+        let value: f64 = chars
+            .as_str()
+            .parse()
+            .ok()
+            .filter(|v: &f64| v.is_finite())
+            .ok_or_else(|| bad(format!("'{token}' has no number")))?;
+        if words.iter().any(|(l, _)| *l == letter) {
+            return Err(bad(format!("the word {letter} appears twice")));
+        }
+        words.push((letter, value));
+    }
+    let line = Line { words, comment: comment.trim() };
+    if line.whole('T').is_none() {
+        return Err(bad("no tool number (T)".into()));
+    }
+    Ok(Some(line))
+}
+
+/// Whether the first line that holds data reads as a tool table line.
+#[must_use]
+pub(crate) fn looks_like(text: &str) -> bool {
+    text.lines()
+        .enumerate()
+        .find_map(|(i, raw)| read_line(raw, i).transpose())
+        .is_some_and(|l| l.is_ok())
+}
+
+pub(crate) fn parse(text: &str, unit: Unit) -> Result<Vec<ToolTableEntry>, String> {
+    let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+    let mut seen: HashSet<u32> = HashSet::new();
+    let mut entries: Vec<ToolTableEntry> = Vec::new();
+    let mut no_diameter: Vec<String> = Vec::new();
+    for (i, raw) in text.lines().enumerate() {
+        let no = i.saturating_add(1);
+        let Some(line) = read_line(raw, no)? else { continue };
+        let Some(number) = line.whole('T').filter(|n| *n > 0) else { continue }; // T0 is "no tool"
+        if !seen.insert(number) {
+            return Err(format!("LinuxCNC tool table line {no}: tool number T{number} appears twice"));
+        }
+        let name = if line.comment.is_empty() { format!("Tool T{number}") } else { line.comment.to_owned() };
+        if ['I', 'J', 'Q'].iter().any(|l| line.get(*l).is_some_and(|v| v != 0.0)) {
+            return Err(format!(
+                "LinuxCNC tool table line {no} tool T{number} '{name}': a lathe tool (I, J or Q) cannot be imported from a tool table"
+            ));
+        }
+        let d = line.get('D').unwrap_or(0.0);
+        if d < 0.0 {
+            return Err(format!("LinuxCNC tool table line {no} tool T{number} '{name}': negative diameter {d}"));
+        }
+        if d == 0.0 {
+            if !line.comment.is_empty() {
+                no_diameter.push(format!("T{number} '{name}'"));
+            }
+            continue;
+        }
+        let tool = tool_from_comment(&name, to_mm(d, unit), unit, no)?;
+        // #7153: the table has no pitch, so a thread mill lands with its
+        // pitch not set; the operation that uses it asks for the pitch.
+        if let Some(why) = tool.why_not_sane_with_the_pitch_unknown() {
+            return Err(format!("LinuxCNC tool table line {no} tool T{number} '{name}': {why}"));
+        }
+        entries.push(ToolTableEntry { number, name, tool });
+    }
+    if !no_diameter.is_empty() {
+        return Err(format!(
+            "the LinuxCNC tool table has no diameter (D) for {} - give each one its diameter, or remove its line",
+            no_diameter.join(", ")
+        ));
+    }
+    if entries.is_empty() {
+        return Err("the LinuxCNC tool table holds no tools".into());
+    }
+    Ok(entries)
+}
+
+/// The table states no cutter type: the comment is read as a PathPilot
+/// description is, and a spot drill by its own name.
+fn tool_from_comment(name: &str, diameter_mm: f64, unit: Unit, no: usize) -> Result<Tool, String> {
+    let mut tool = tool_from_description("LinuxCNC tool table line", name, diameter_mm, 0.0, unit, no)?;
+    let lower = name.to_ascii_lowercase();
+    if tool.kind == ToolKind::Drill && (lower.contains("spot drill") || lower.contains("spotting")) {
+        tool.kind = ToolKind::SpotDrill;
+        tool.tip_angle = 90.0;
+    }
+    Ok(tool)
+}
+
+/// Write `rows` over the table `existing` (`None`, or a file with no tool
+/// line: a new table).
+pub fn merge(
+    existing: Option<&str>,
+    rows: &[ToolTableExportRow<'_>],
+    unit: Unit,
+) -> Result<TableMerge, String> {
+    if rows.is_empty() {
+        return Err("the document has no tools to export".into());
+    }
+    let mut wanted: BTreeMap<u32, (&str, f64)> = BTreeMap::new();
+    for row in rows {
+        if !turns_in_a_mill(row.tool.kind) {
+            return Err(format!(
+                "tool '{}': {} cannot be exported to a LinuxCNC mill tool table",
+                row.name, row.tool.kind
+            ));
+        }
+        if let Some((other, _)) = wanted.insert(row.number, (row.name, from_mm(row.tool.diameter, unit))) {
+            return Err(format!(
+                "tools '{other}' and '{}' are both T{} - give one of them its own tool number",
+                row.name, row.number
+            ));
+        }
+    }
+
+    let old = existing.unwrap_or_default();
+    let old = old.strip_prefix('\u{FEFF}').unwrap_or(old);
+    let eol = if old.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut out = String::with_capacity(old.len());
+    let mut notes: Vec<String> = Vec::new();
+    let mut seen: HashSet<u32> = HashSet::new();
+    let mut pockets: BTreeSet<u32> = BTreeSet::new();
+    for (i, raw) in old.lines().enumerate() {
+        let no = i.saturating_add(1);
+        let Some(line) = read_line(raw, no)? else {
+            push_line(&mut out, raw, eol);
+            continue;
+        };
+        pockets.extend(line.whole('P'));
+        let Some(number) = line.whole('T') else { continue }; // read_line refused it
+        if !seen.insert(number) {
+            return Err(format!("LinuxCNC tool table line {no}: tool number T{number} appears twice"));
+        }
+        let Some((name, d)) = wanted.remove(&number) else {
+            push_line(&mut out, raw, eol);
+            continue;
+        };
+        let old_d = line.get('D').filter(|v| *v > 0.0);
+        if let Some(o) = old_d
+            && [o / d, d / o].iter().any(|r| (r - MM_PER_INCH).abs() < 1e-3)
+        {
+            return Err(format!(
+                "T{number} '{name}': the table has diameter {o} and the export would write {d:.6} - \
+                 the table is in the other length unit; export in the machine's unit"
+            ));
+        }
+        let same_d = old_d.is_some_and(|o| (o - d).abs() <= SAME_D);
+        let same_name = names_the_same(line.comment, name);
+        push_line(&mut out, &edited(raw, (!same_d).then_some(d), (!same_name).then_some(name)), eol);
+        let mut changes: Vec<String> = Vec::new();
+        if !same_name && !line.comment.is_empty() {
+            changes.push(format!("was '{}'", line.comment));
+        }
+        if let Some(o) = old_d.filter(|_| !same_d) {
+            changes.push(format!("diameter {o} -> {d:.6}"));
+        }
+        if !changes.is_empty() {
+            let z = if line.get('Z').is_some_and(|z| z != 0.0) { "its stored length is kept" } else { "it has no length" };
+            notes.push(format!("T{number} '{name}' changed ({}): {z} - measure it on the control", changes.join(", ")));
+        }
+    }
+    for (number, (name, d)) in wanted {
+        let pocket = free_pocket(number, &pockets)
+            .ok_or_else(|| format!("tool '{name}': no pocket of 1-{MAX_POCKET} is free in the LinuxCNC tool table"))?;
+        pockets.insert(pocket);
+        push_line(&mut out, &format!("T{number:<3} P{pocket:<3} D{d:+.6} ; {name}"), eol);
+        notes.push(format!("T{number} '{name}' is new (pocket {pocket}) and has no length - measure it on the control"));
+    }
+    Ok(TableMerge { text: out, notes })
+}
+
+fn push_line(out: &mut String, line: &str, eol: &str) {
+    out.push_str(line);
+    out.push_str(eol);
+}
+
+/// The tool's own number when that pocket is free, else the lowest free one.
+fn free_pocket(number: u32, taken: &BTreeSet<u32>) -> Option<u32> {
+    std::iter::once(number)
+        .chain(1..=MAX_POCKET)
+        .find(|p| (1..=MAX_POCKET).contains(p) && !taken.contains(p))
+}
+
+fn names_the_same(comment: &str, name: &str) -> bool {
+    comment == name.trim() || (comment.chars().count() >= CUT_COMMENT_MIN && name.trim().starts_with(comment))
+}
+
+/// `raw` with a new `D` word and a new comment; each other word keeps its
+/// text and its place.
+fn edited(raw: &str, d: Option<f64>, name: Option<&str>) -> String {
+    let (body, comment) = raw.split_once(';').map_or((raw, None), |(b, c)| (b, Some(c)));
+    let mut body = body.to_owned();
+    if let Some(d) = d {
+        let word = format!("D{d:+.6}");
+        let at = body.char_indices().find(|(_, c)| c.eq_ignore_ascii_case(&'D')).map(|(i, _)| i);
+        if let Some(start) = at {
+            let len = body[start..].find(char::is_whitespace).unwrap_or(body.len() - start);
+            body.replace_range(start..start + len, &word);
+        } else {
+            body = format!("{} {word} ", body.trim_end());
+        }
+    }
+    match (name, comment) {
+        (Some(n), _) => format!("{} ; {n}", body.trim_end()),
+        (None, Some(c)) => format!("{body};{c}"),
+        (None, None) => body,
+    }
+}
+
+/// The kinds a milling spindle turns (or carries: a probe).
+fn turns_in_a_mill(kind: ToolKind) -> bool {
+    !matches!(
+        kind,
+        ToolKind::Turning
+            | ToolKind::Groove
+            | ToolKind::Thread
+            | ToolKind::Form
+            | ToolKind::Torch
+            | ToolKind::Waterjet
+            | ToolKind::Laser
+            | ToolKind::Electrode
+            | ToolKind::Wire
+    )
+}

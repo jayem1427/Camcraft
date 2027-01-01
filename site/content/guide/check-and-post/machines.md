@@ -95,7 +95,7 @@ Tormach PathPilot, Doosan DNM, Makera Carvera and Centroid CNC12 Mill (drafted).
 `3axis-vmc`, `vmc`, `tilthead`, the Carvera pair and the Tormach mills.
 To exchange tool tables with Tormach PathPilot (`.csv`) or Hurco WinMax
 (`.TCM`), see
-[Machine tool tables](@/guide/set-up/tools.md#machine-tool-tables-tormach-pathpilot-and-hurco-winmax).
+[Machine tool tables](@/guide/set-up/tools.md#machine-tool-tables-tormach-pathpilot-hurco-winmax-and-linuxcnc).
 
 The library also has the **Makera Z1 Pro** (`makera-z1-pro.mch`), which
 posts through the Makera Carvera post. Its file states X and Y ±200 mm and

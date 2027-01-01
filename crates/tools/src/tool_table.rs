@@ -1,6 +1,6 @@
 //! Machine tool-table import and export dispatcher (#2566): one
 //! shared model over CamCraft native libraries and machine controller
-//! tables (Tormach PathPilot `.csv`, Hurco WinMax `.TCM`); clean-room
+//! tables (Tormach PathPilot `.csv`, Hurco WinMax `.TCM`, LinuxCNC `.tbl`); clean-room
 //! implementation from public documentation and user-recorded files.
 
 use std::collections::HashMap;
@@ -22,6 +22,8 @@ pub enum ToolTableFormat {
     PathPilot,
     /// Hurco WinMax tool library XML (`.TCM`).
     Hurco,
+    /// LinuxCNC tool table (`.tbl`).
+    LinuxCnc,
 }
 
 impl ToolTableFormat {
@@ -32,8 +34,9 @@ impl ToolTableFormat {
             "camtools" | "camcraft" | "json" => Ok(Some(Self::CamTools)),
             "pathpilot" | "tormach" | "csv" => Ok(Some(Self::PathPilot)),
             "hurco" | "winmax" | "tcm" => Ok(Some(Self::Hurco)),
+            "linuxcnc" | "tbl" => Ok(Some(Self::LinuxCnc)),
             other => Err(format!(
-                "unknown tool library format '{other}' (use auto, camtools, pathpilot or hurco)"
+                "unknown tool library format '{other}' (use auto, camtools, pathpilot, hurco or linuxcnc)"
             )),
         }
     }
@@ -45,6 +48,7 @@ impl ToolTableFormat {
             Self::CamTools => "camtools",
             Self::PathPilot => "pathpilot",
             Self::Hurco => "hurco",
+            Self::LinuxCnc => "linuxcnc",
         }
     }
 }
@@ -56,6 +60,7 @@ pub fn detect_format(path: &Path, content: Option<&str>) -> Option<ToolTableForm
         match ext.to_ascii_lowercase().as_str() {
             "csv" => return Some(ToolTableFormat::PathPilot),
             "tcm" => return Some(ToolTableFormat::Hurco),
+            "tbl" => return Some(ToolTableFormat::LinuxCnc),
             "camtools" | "json" => return Some(ToolTableFormat::CamTools),
             _ => {}
         }
@@ -67,6 +72,8 @@ pub fn detect_format(path: &Path, content: Option<&str>) -> Option<ToolTableForm
         Some(ToolTableFormat::Hurco)
     } else if text.starts_with('{') || text.starts_with('[') {
         Some(ToolTableFormat::CamTools)
+    } else if crate::tool_table_linuxcnc::looks_like(text) {
+        Some(ToolTableFormat::LinuxCnc)
     } else {
         None
     }
@@ -211,7 +218,7 @@ pub(crate) fn disambiguate_names(entries: &mut [ToolTableEntry]) {
     }
 }
 
-/// Parse a controller tool-table file (`PathPilot` or `Hurco`).
+/// Parse a controller tool-table file (`PathPilot`, `Hurco` or `LinuxCnc`).
 pub fn parse_controller_table(
     format: ToolTableFormat,
     text: &str,
@@ -220,6 +227,7 @@ pub fn parse_controller_table(
     let mut entries = match format {
         ToolTableFormat::PathPilot => crate::tool_table_pathpilot::parse(text, unit)?,
         ToolTableFormat::Hurco => crate::tool_table_hurco::parse(text, unit)?,
+        ToolTableFormat::LinuxCnc => crate::tool_table_linuxcnc::parse(text, unit)?,
         ToolTableFormat::CamTools => {
             return Err("internal error: camtools JSON is parsed by app::tool_library".into());
         }
@@ -228,7 +236,7 @@ pub fn parse_controller_table(
     Ok(entries)
 }
 
-/// Format document tools into a controller tool-table file (`PathPilot` or `Hurco`).
+/// Format document tools into a controller tool-table file (`PathPilot`, `Hurco` or `LinuxCnc`).
 pub fn export_controller_table(
     format: ToolTableFormat,
     rows: &[ToolTableExportRow<'_>],
@@ -237,6 +245,7 @@ pub fn export_controller_table(
     match format {
         ToolTableFormat::PathPilot => crate::tool_table_pathpilot::export(rows, unit),
         ToolTableFormat::Hurco => crate::tool_table_hurco::export(rows, unit),
+        ToolTableFormat::LinuxCnc => crate::tool_table_linuxcnc::merge(None, rows, unit).map(|m| m.text),
         ToolTableFormat::CamTools => {
             Err("internal error: camtools JSON is exported by app::tool_library".into())
         }

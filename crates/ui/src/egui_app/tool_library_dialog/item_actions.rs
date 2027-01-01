@@ -188,7 +188,7 @@ fn import_menu(ui: &mut Ui, state: &mut State) -> bool {
         tip: Some("keep the file's tool numbers when free in the document; renumber any that collide".to_owned()),
         ..Item::action(KEEP_NUMBERS, "Keep free file numbers", "")
     };
-    let file = Item { tip: Some("import tools from a CamCraft (.camtools/.json), PathPilot (.csv) or Hurco (.TCM) file (one undo step)".to_owned()), ..Item::action(FILE, CHOOSE_FILE, "") };
+    let file = Item { tip: Some("import tools from a CamCraft (.camtools/.json), PathPilot (.csv), Hurco (.TCM) or LinuxCNC (.tbl) file (one undo step)".to_owned()), ..Item::action(FILE, CHOOSE_FILE, "") };
     let items = vec![
         Item::heading("A name the document has"),
         choice(MODE_ADD, "Add (rename duplicates)", ImportMode::Add, "an identical tool is skipped, a different tool of a taken name comes in as \"Name (2)\""),
