@@ -75,6 +75,8 @@ pub struct ImportReport {
     pub components_reused: Vec<String>,
     /// #7045: per-tool old-to-new number assignments for imported tools.
     pub numbers: Vec<NumberAssignment>,
+    /// Tools the file names with no diameter, which did not come in.
+    pub left_out: Vec<String>,
 }
 
 fn list(names: &[String]) -> String {
@@ -101,6 +103,9 @@ impl ImportReport {
             .saturating_add(self.removed.len());
         if n > 0 || in_place == 0 {
             parts.push(format!("imported {n} tool{}", if n == 1 { "" } else { "s" }));
+        }
+        if !self.left_out.is_empty() {
+            parts.push(format!("{} NOT imported, no diameter in the file ({})", self.left_out.len(), list(&self.left_out)));
         }
         if !self.renamed.is_empty() {
             let l: Vec<String> = self.renamed.iter().map(|(a, b)| format!("{a} -> {b}")).collect();

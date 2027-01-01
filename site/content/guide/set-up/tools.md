@@ -625,8 +625,10 @@ the diameter and the comment (the tool's name). The table has no cutter type,
 so CamCraft reads the type and the flute count from words in the comment, such
 as `ball`, `drill`, `spot drill`, `thread mill` or `3 flute`; a tool with none
 of them is a flat end mill. Check each tool after the import. `Z` is a length
-offset and is not read as stick-out. A named tool with no diameter refuses the
-import, and the message names all of them.
+offset and is not read as stick-out. A tool with a name and no diameter stays
+out, and the status line names it: give it a diameter in the table, or add it
+by hand with the same number. **Replace library** refuses such a table,
+because it would remove those tools from the document.
 
 ## Tool numbering
 

@@ -104,3 +104,26 @@ fn an_export_writes_through_a_link_and_leaves_no_other_file() {
     assert_eq!(std::fs::read_dir(&dir).expect("folder").count(), 3);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A named line with no diameter does not stop the other tools: it is named
+/// in the reply and the summary. Its line stays at the next export. A replace
+/// refuses, because it would remove that tool from the document.
+#[test]
+fn an_import_names_the_tools_without_a_diameter_and_takes_the_others() {
+    let dir = tmp_dir("lcnc-left-out");
+    let table = dir.join("tool.tbl");
+    let text = "T3   P1   D+6.350000 Z+23.716000 ; em\nT17  P0   Z+12.428005 ; 3mm thread mill\nT101 P0   ; New Tool\n";
+    std::fs::write(&table, text).expect("write");
+    let path = table.display().to_string();
+    let mut c = Client::new();
+    let err = c.refused("import_tool_library", json!({ "path": path, "mode": "replace" }));
+    assert!(err.contains("T17") && err.contains("T101"), "{err}");
+    let got = c.ok("import_tool_library", json!({ "path": path }));
+    assert_eq!(got["added"], json!(["em"]));
+    assert_eq!(got["left_out"], json!(["T17 '3mm thread mill'", "T101 'New Tool'"]));
+    let summary = got["summary"].as_str().expect("summary");
+    assert!(summary.contains("2 NOT imported") && summary.contains("T17"), "{summary}");
+    c.ok("export_tool_library", json!({ "path": path }));
+    assert_eq!(std::fs::read_to_string(&table).expect("read"), text);
+    let _ = std::fs::remove_dir_all(&dir);
+}

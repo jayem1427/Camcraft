@@ -10,7 +10,6 @@
 
 use std::path::{Path, PathBuf};
 
-use camcraft_app::commands::ImportTools;
 use camcraft_app::tool_library::{self, EXTENSION};
 use camcraft_app::tool_table::{self, ToolTableFormat};
 
@@ -89,16 +88,8 @@ impl State {
         let planned = camcraft_app::data_dir::read_bounded_text(path, camcraft_app::data_dir::MAX_LIBRARY_BYTES)
             .map_err(|e| e.to_string())
             .and_then(|text| tool_table::parse_import_for(&self.world, &text, path, None, None))
-            .and_then(|(_, lib)| {
-                ImportTools::with_number_options(
-                    &self.world,
-                    lib,
-                    self.tool_import_mode,
-                    self.import_tool_holders,
-                    self.keep_tool_numbers,
-                    false,
-                )
-                .map_err(|e| e.to_string())
+            .and_then(|table| {
+                tool_table::plan_import(&self.world, table, self.tool_import_mode, self.import_tool_holders, self.keep_tool_numbers)
             });
         match planned {
             Ok(command) => {
