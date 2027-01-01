@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 const LINKED: &[u8] = include_bytes!("../../../testdata/models/linked_sketches.sc");
 const EDITED: &[u8] = include_bytes!("../../../testdata/models/linked_sketches_edited.sc");
+const TURNED: &[u8] = include_bytes!("../../../testdata/models/linked_sketches_turned.sc");
 const TOOL: &str = "EM-0400-2FL"; // a 4 mm end mill
 
 struct Client {
@@ -335,4 +336,61 @@ fn a_sketch_on_the_underside_is_cut_when_the_part_is_turned_over() {
     assert_eq!(c.status("Under"), "ok", "{:?}", findings(&mut c, "Under"));
     let mate = c.ok("link_sketches", json!({ "model": "plate", "sketches": ["PlateSketch"], "setup": "Top" }));
     assert_eq!(mate["profiles"][0]["setup"], "Top");
+}
+
+/// The heights in Y, from the line between the two grooves, that `op` cuts at.
+fn cut_y(c: &mut Client, op: &str) -> Vec<f64> {
+    let job = c.dir.join("read.cc");
+    c.ok("save_project", json!({ "path": job }));
+    let w = camcraft_app::world::new_world();
+    camcraft_app::project::load(&w, &job).expect("load");
+    History::default().execute(&w, GenerateOperation::new(&w, op).expect("generate"));
+    let e = camcraft_app::model::find_by_name(&w, op).expect("op");
+    let path = camcraft_app::model::toolpath_of(&w, &e).expect("path").path;
+    let low = path.moves.iter().map(|m| m.to.z).fold(f64::INFINITY, f64::min);
+    let mid = origin(&c.profile("GrooveSketch"))[1];
+    let mut ys: Vec<f64> = path.moves.iter().filter(|m| m.to.z < low + 1e-6).map(|m| m.to.y - mid).collect();
+    ys.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    ys
+}
+
+/// The line at Y -30, cut on its left: the cutter runs toward the other line.
+fn sided_groove(c: &mut Client) {
+    c.link(&["GrooveSketch"]);
+    let chains = c.chains("GrooveSketch");
+    for (id, _) in &chains {
+        c.contour("Try", "GrooveSketch", id, "left", [17.0, 15.0]);
+        if cut_y(c, "Try").iter().all(|y| (y + 28.0).abs() < 1e-6) {
+            return;
+        }
+        c.ok("undo", json!({}));
+        c.ok("undo", json!({}));
+    }
+    panic!("no line is cut at Y -28");
+}
+
+#[test]
+fn a_sketch_turned_over_in_the_design_keeps_its_cut_side_and_asks_for_a_review() {
+    let mut c = Client::new("turned");
+    sided_groove(&mut c);
+    c.ok("generate", json!({ "name": "Try" }));
+    let report = c.save(TURNED).to_string();
+    assert!(report.contains("turned over"), "{report}");
+    // The drawing is mirrored, and its cut with it: still between the lines.
+    let ys = cut_y(&mut c, "Try");
+    assert!(!ys.is_empty() && ys.iter().all(|y| (y - 28.0).abs() < 1e-6), "{ys:?}");
+    c.ok("generate", json!({ "name": "Try" }));
+    let out = c.dir.join("job.nc");
+    let why = c.refused("post", json!({ "output": out }));
+    assert!(why.contains("turned over") && !out.exists(), "the program waits for a review: {why}");
+}
+
+#[test]
+fn a_part_turned_over_in_its_setup_keeps_the_side_of_an_open_cut() {
+    let mut c = Client::new("turnpart");
+    c.ok("add_setup", json!({ "name": "Top" }));
+    sided_groove(&mut c);
+    c.ok("turn_part", json!({ "deg": [180.0, 0.0, 0.0] }));
+    let ys = cut_y(&mut c, "Try");
+    assert!(!ys.is_empty() && ys.iter().all(|y| (y - 28.0).abs() < 1e-6), "{ys:?}");
 }
