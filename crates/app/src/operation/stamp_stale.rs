@@ -12,8 +12,9 @@ use crate::geometry::{feature, feature::Features, revision};
 use crate::model;
 
 /// Lazily sorted per-entity feature ID lists reused across all picked items
-/// targeting the same entity in one `stale_reason` check.
-struct EntityIds {
+/// targeting the same entity in one `stale_reason` check, and by the
+/// re-import report of lost picks (`commands::update_model_follow`).
+pub(crate) struct PickIds {
     features: Arc<Features>,
     /// The source sides of the entity's pick graph (#6930): its chain ids.
     sides: Option<Arc<[feature::SourceSides]>>,
@@ -23,8 +24,8 @@ struct EntityIds {
     vertices: Option<Vec<u64>>,
 }
 
-impl EntityIds {
-    fn new(features: Arc<Features>, sides: Option<Arc<[feature::SourceSides]>>) -> Self {
+impl PickIds {
+    pub(crate) fn new(features: Arc<Features>, sides: Option<Arc<[feature::SourceSides]>>) -> Self {
         Self {
             features,
             sides,
@@ -35,7 +36,8 @@ impl EntityIds {
         }
     }
 
-    fn contains(&mut self, sel: &FeatureSel) -> (bool, &'static str) {
+    /// The feature is there, and its kind in words.
+    pub(crate) fn contains(&mut self, sel: &FeatureSel) -> (bool, &'static str) {
         match *sel {
             FeatureSel::Face(id) => {
                 let ids = self.faces.get_or_insert_with(|| revision::face_ids(&self.features));
@@ -88,7 +90,7 @@ pub(super) fn source_stale_reason(world: &World, setup: Option<&str>, src: &SrcR
 /// Check picked geometry items for deleted bodies or vanished features using the
 /// shared `model::features_of` cache and per-entity sorted ID lists.
 pub(super) fn selection_stale_reason(world: &World, items: &[GeoSel]) -> Option<String> {
-    let mut cache: HashMap<Entity, EntityIds> = HashMap::new();
+    let mut cache: HashMap<Entity, PickIds> = HashMap::new();
     for g in items {
         let Some(e) = model::find_by_name(world, &g.entity) else {
             return Some(format!("'{}' was deleted", g.entity));
@@ -114,7 +116,7 @@ pub(super) fn selection_stale_reason(world: &World, items: &[GeoSel]) -> Option<
                     return Some(format!("'{}' no longer carries geometry", g.entity));
                 };
                 let sides = crate::pick::chain_sides(world, &e, &features);
-                v.insert(EntityIds::new(features, sides))
+                v.insert(PickIds::new(features, sides))
             }
         };
         let (present, what) = ids.contains(&g.feature);

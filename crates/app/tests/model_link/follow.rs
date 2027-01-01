@@ -6,7 +6,7 @@
 //! `camcraft_geometry::source_follow`'s tests.
 //! Provenance: our own fixtures (`source_names`).
 
-use camcraft_app::commands::{CreateOperation, GenerateOperation, History, MarkOperationReviewed};
+use camcraft_app::commands::{CreateOperation, GenerateOperation, History, MarkOperationReviewed, UpdateModel};
 use camcraft_app::operation::{BoundaryMode, ExtraBoundary};
 use camcraft_app::posting;
 
@@ -224,7 +224,7 @@ fn a_pick_that_cannot_follow_stays_and_is_named_in_the_report() {
 }
 
 #[test]
-fn a_carried_pick_a_model_without_a_record_and_a_plain_update_behave_as_today() {
+fn a_carried_pick_is_silent_and_a_lost_pick_without_names_is_only_reported() {
     // A carried face: the x = -20 wall keeps its id, and its pick.
     let (world, mut h) = picked(LEFT);
     let left = face(&world, LEFT);
@@ -237,7 +237,7 @@ fn a_carried_pick_a_model_without_a_record_and_a_plain_update_behave_as_today() 
     assert_eq!(src_of(&world, OP), vec![on_part(left)]);
     assert!(report.is_empty() && review_of(&world, OP).is_empty());
 
-    // No record on the old model: nothing follows, the phrase is today's.
+    // No record on the old model: nothing follows, and the lost pick is named.
     let world = part_world(None);
     let front = face(&world, FRONT);
     land_op(
@@ -257,15 +257,29 @@ fn a_carried_pick_a_model_without_a_record_and_a_plain_update_behave_as_today() 
         Some(reversed(&block(50.0), None)),
     );
     assert_eq!(src_of(&world, OP), vec![on_part(front)]);
-    assert!(report.is_empty() && review_of(&world, OP).is_empty());
+    assert!(report.followed.is_empty() && review_of(&world, OP).is_empty());
+    assert_eq!(report.lost.len(), 1);
+    assert_eq!((report.lost[0].operation.as_str(), report.lost[0].kind), (OP, "face"));
+    assert!(report.lost[0].names.is_empty());
+    assert!(summary.contains("1 pick could not follow: face in '"), "{summary}");
+
+    // The pick was gone before the next import: that one does not name it.
+    let (report, summary) = reimport(&world, &mut h, block(60.0), None);
+    assert!(report.is_empty(), "{report:?}");
     assert!(!summary.contains("pick"), "{summary}");
 
-    // An update with no record (an STL, a STEP): nothing follows.
+    // An update with no record (an STL, a STEP): nothing follows either.
     let (world, mut h) = picked(FRONT);
     let front = face(&world, FRONT);
     let (report, _) = reimport(&world, &mut h, block(50.0), None);
     assert_eq!(src_of(&world, OP), vec![on_part(front)]);
-    assert!(report.is_empty() && review_of(&world, OP).is_empty());
+    assert!(report.followed.is_empty() && review_of(&world, OP).is_empty());
+    assert_eq!(report.lost.len(), 1);
+
+    // A plain update (a repair, a vise rebuild) is no import: no report.
+    let (world, _) = picked(FRONT);
+    let plain = UpdateModel::new(&world, PART, block(50.0)).expect("an update");
+    assert!(plain.follow_report().is_empty());
 }
 
 #[test]

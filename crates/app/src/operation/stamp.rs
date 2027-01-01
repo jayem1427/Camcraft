@@ -455,6 +455,7 @@ mod status;
 pub use status::{stale_reason, status_of};
 
 #[path = "stamp_stale.rs"] mod stamp_stale;
+pub(crate) use stamp_stale::PickIds;
 pub use stamp_stale::edit_state::{EditState, edit_state_of, kept_overrides};
 
 #[path = "stamp_swarf.rs"]

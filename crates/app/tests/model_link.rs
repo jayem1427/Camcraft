@@ -30,6 +30,10 @@
 //! relative link on its file, through undo, redo, a failed save, a live
 //! MCP save and a symlink; covers app::commands::model_link_rebase,
 //! app::model_source (resolve), app::mcp::live.
+//! `model_link/step_revision`: which picks and heights of a STEP model stand
+//! when its file comes back with a changed dimension, and what the import says;
+//! covers app::commands::linked_model_update, app::commands::update_model,
+//! app::operation (heights_sel, stamp_stale).
 //! Lane shape (M4.4): all tests here run in seconds.
 
 mod area_support;
@@ -49,6 +53,10 @@ mod facet_order;
 mod duplicates;
 #[path = "model_link/rebase.rs"]
 mod rebase;
+#[path = "model_link/step_part.rs"]
+mod step_part;
+#[path = "model_link/step_revision.rs"]
+mod step_revision;
 
 use std::path::{Path, PathBuf};
 
