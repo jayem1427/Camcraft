@@ -237,3 +237,6 @@ fn assert_posts(world: &World, warns: &[Warning], what: &str) {
 
 #[path = "finish3d_slope_range/cases.rs"]
 mod cases;
+
+#[path = "finish3d_slope_range/border.rs"]
+mod border;

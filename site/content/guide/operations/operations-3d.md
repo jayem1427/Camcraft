@@ -404,8 +404,11 @@ wall. The pass keeps each cut whose ball touches ground of the range, and the
 pattern keeps its own rules in the range: with Parallel and the rings on, 30
 to 90 cuts a 40° face with lines and a 55° face with rings. Use two
 operations, such as 0 to 40 and 40 to 90, to give the steep ground its own
-tool or stepover. A face at the limit is cut by both. Ground outside the
-range is not reported as uncut; give it an operation of its own. The limits
+tool or stepover. A face at the limit is cut by both, and each pass runs on by
+one line past its limit, so no strip stays at the border. Ground outside the
+range is not reported as uncut; give it an operation of its own. When two
+ranges of a setup do not meet, such as 0 to 30 and 45 to 90, and the part has
+ground between them, a note in **Issues** and with the post names those slopes. The limits
 must be 0 or more, 90 or less, and rising. The range needs a ball-nose, and
 does not run with **Boundary pass first**. The cuts outside the range are
 taken out of the finished path, so the tool can lift more often at a border.
