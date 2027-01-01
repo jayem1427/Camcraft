@@ -197,4 +197,4 @@ pub use swarf::{swarf, swarf_multi};
 pub use ring_seam::{waterline, waterline_outside_seamed, waterline_seamed, RingSeam};
 pub use morph::morph;
 pub use shadow::{contour, contour_from, project, reads_pass_start};
-pub use shaped::{shaped_waterline, ShapedWaterline, TRAVEL_MARGIN};
+pub use shaped::{shaped_raster, shaped_waterline, ShapedRaster, ShapedWaterline, TRAVEL_MARGIN};
