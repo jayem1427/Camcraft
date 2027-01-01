@@ -50,6 +50,12 @@ pub(super) fn resolve(world: &World, src: &SrcRef) -> Result<SelectionGeometry, 
         };
         let mut pts = transform_chain_pts(pose, &chain.sample(CHORD))?;
         if !chain.is_closed() {
+            // The kerf side is read along the run. A linked sketch seen from
+            // its back is mirrored, so its run goes the other way round and
+            // the kerf stays on its side of the metal.
+            if crate::part_sketch::faces_down(pose) {
+                pts.reverse();
+            }
             runs.push(pts);
             return Ok(());
         }

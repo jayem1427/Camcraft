@@ -261,6 +261,8 @@ A linked sketch is a profile of the active setup:
   a DXF profile. CamCraft also checks the cut against the part.
 - The plane must be square to the tool axis in that setup, and can look up or
   down. CamCraft draws other sketches, but refuses by name to cut them.
+- Left and Right of an open line are read on the front of the sketch, as
+  SolidCraft shows it. Seen on its back, they are the other way round.
 - You cannot move or edit it in CamCraft. Change it in SolidCraft and save.
 - To use it in another setup, activate that setup and link it again.
 
@@ -269,7 +271,8 @@ in one undo step:
 
 - A pick follows its curves by their SolidCraft ids. The operation becomes
   stale: generate it again. If its chain has a new curve, the operation also
-  asks for a review.
+  asks for a review. An open line that is cut on its Left or Right asks for one
+  too when you turn the plane of its sketch over.
 - CamCraft names each pick whose curves are gone, or no longer make one chain.
   That operation is not generated until you pick geometry again.
 - A sketch that is no longer in the design stays in the list, but nothing cuts

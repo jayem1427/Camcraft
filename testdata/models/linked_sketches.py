@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Writes linked_sketches.sc and linked_sketches_edited.sc.
+"""Writes linked_sketches.sc, linked_sketches_edited.sc and linked_sketches_turned.sc
+(the first one with the plane of GrooveSketch turned over).
 
 Provenance: our own plate (hole_on_pocket_wall.sc) with five sketches added to
 its records by this script, in the layout SolidCraft writes (tangency-labs/
@@ -29,7 +30,7 @@ def line(name, a, b, **more):
     return {"id": name, "type": "line", "a": a, "b": b, "construction": False, **more}
 
 
-def added(edited):
+def added(edited, turned=False):
     turns, n = (2.5 if edited else 2.0), 41
     spiral = []
     for i in range(n):
@@ -46,7 +47,8 @@ def added(edited):
                  {"id": "c1", "type": "circle", "c": n + 1, "r": 9.0 if edited else 8.0,
                   "construction": False},
                  line("l9", 1, n + 1, construction=True)])),
-        (102, "GrooveSketch", {"origin": [0.0, 0.0, 15.0], **flat},
+        (102, "GrooveSketch", {"origin": [0.0, 0.0, 15.0], "x_dir": flat["x_dir"],
+                               "y_dir": [0.0, -1.0 if turned else 1.0, 0.0]},
          sketch([[-60.0, 30.0 + groove], [60.0, 30.0 + groove], [-60.0, -30.0], [60.0, -30.0]],
                 grooves)),
         # On the underside, drawn as seen from below: y runs to -Y.
@@ -69,13 +71,13 @@ def added(edited):
     ]
 
 
-def write(name, edited):
+def write(name, edited, turned=False):
     with zipfile.ZipFile(HERE / "hole_on_pocket_wall.sc") as z:
         parts = {n: z.read(n) for n in z.namelist()}
     doc, man = json.loads(parts["document.json"]), json.loads(parts["cache/model.json"])
     model = man["model"]
     last = model["features"][-1]["state"]
-    for feature, title, plane, drawn in added(edited):
+    for feature, title, plane, drawn in added(edited, turned):
         doc["features"].append({"id": feature, "name": title, "type": "sketch", "sketch": drawn,
                                 "plane": {"name": "XY", "type": "origin"}, "suppressed": False})
         model["sketches"].append({"feature": feature, "name": title, "plane": plane,
@@ -102,3 +104,4 @@ def write(name, edited):
 
 write("linked_sketches.sc", False)
 write("linked_sketches_edited.sc", True)
+write("linked_sketches_turned.sc", False, turned=True)

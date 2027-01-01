@@ -14,6 +14,9 @@
 //! - **Only a level plane is cut.** A profile is read in XY, so a sketch whose
 //!   plane is not square to the tool axis in its setup has no cutting pose
 //!   ([`problem`] names it). It is drawn where it is all the same.
+//! - **Left and Right are the drawing's own** ([`faces_down`]): they are read
+//!   on the sketch's front, so turning the part over does not move a cut to
+//!   the other side of its line.
 //! - **It is SolidCraft's drawing.** CamCraft does not move or edit it. It
 //!   follows the design file with its model (`commands::UpdateModel`). When
 //!   its sketch is gone from the design it has no pose, so nothing cuts the
@@ -78,6 +81,16 @@ pub fn pose(world: &World, setup: Option<&str>, part: &PartSketch) -> Option<Loc
 pub fn is_level(at: Location) -> bool {
     let n = quat_rotate_point(at.rot, Point3::new(0.0, 0.0, 1.0));
     n.x.hypot(n.y) <= LEVEL
+}
+
+/// Does a level sketch placed at `at` show its back to the tool? Its drawing
+/// is then mirrored in plan, so a stated Left or Right, which is read on the
+/// drawing's front as SolidCraft shows it, is the other hand from above. Read
+/// so, a cut stays on its side of the metal when the part or the plane is
+/// turned over.
+#[must_use]
+pub fn faces_down(at: Location) -> bool {
+    quat_rotate_point(at.rot, Point3::new(0.0, 0.0, 1.0)).z < 0.0
 }
 
 /// Why the linked sketch `name` has no place to be cut at, in words; `None`

@@ -18,6 +18,10 @@ links the ones the user chooses. It has no sketch editor of its own.
   it. With the same curves the operation only goes stale. With a new curve it
   also asks for a review. Any other case is a lost pick: it is named, it is not
   changed, and generation refuses it.
+- **Left and Right are the drawing's own.** They are read on the sketch's front,
+  as SolidCraft shows it. So a cut stays on its side of the metal when the part
+  is turned over in the setup. When the sketch's own plane is turned over in the
+  design, the cut is mirrored with the drawing and also asks for a review.
 - **One undo step.** The body, the sketches and the picks change in the one
   `UpdateModel` of the re-import.
 - **A sketch that is gone cuts nothing.** When the design no longer gives a
