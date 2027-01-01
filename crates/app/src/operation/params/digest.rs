@@ -315,12 +315,7 @@ impl OpParams {
                 if a.equal_steps {
                     h.write_u8(0xC9);
                 }
-                // The entry ramp's own rpm changes the path and its speeds -
-                // bytes only when stated.
-                if let Some(rpm) = a.ramp_rpm {
-                    h.write_u8(0xDC);
-                    w(h, rpm);
-                }
+                crate::operation::ramp_spindle::digest(h, a.ramp_rpm);
                 // #4720: a stated feed-start height moves the plunges -
                 // bytes only when stated, so `Auto` keeps the digest.
                 match a.feed_start {

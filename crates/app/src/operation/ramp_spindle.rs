@@ -14,6 +14,14 @@ use super::*;
 use crate::cl::{Move, MoveKind, SpindleChange, Toolpath};
 use crate::geometry::Point3;
 
+/// The entry ramp's own rpm changes the path and its speeds: bytes only when stated.
+pub(super) fn digest<H: std::hash::Hasher>(h: &mut H, ramp_rpm: Option<f64>) {
+    if let Some(rpm) = ramp_rpm {
+        h.write_u8(0xDC);
+        h.write(&rpm.to_bits().to_le_bytes());
+    }
+}
+
 /// The lift off the helix's own floor before the tool moves to its axis, mm,
 /// past the height that the last turn left standing.
 const FLOOR_CLEAR: f64 = 0.5;
