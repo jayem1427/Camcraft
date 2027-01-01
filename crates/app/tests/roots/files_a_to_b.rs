@@ -9,6 +9,8 @@
 mod f0_accessory_collisions;
 #[path = "../adaptive_fig8_crossing.rs"]
 mod f0_adaptive_fig8_crossing;
+#[path = "../adaptive_full_width.rs"]
+mod f0_adaptive_full_width;
 #[path = "../adaptive_pass_start.rs"]
 mod f0_adaptive_pass_start;
 #[path = "../adaptive_pinch.rs"]
