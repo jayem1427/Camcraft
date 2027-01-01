@@ -36,3 +36,29 @@ pub(super) fn undeclared(op: &str, value: &Value) -> String {
         "{who}its setup turns a rotary to {value} degrees, and this post script does not declare setupIndex (it does not read PARAM IndexAngle), so the cut would run at another angle - use a post that reads it, or hold the part turned with no rotary angle on the setup"
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::post::engine;
+
+    const HEAD: &str = "PARAM WorkOffset G54\nPARAM ClearancePlane 50\nPARAM RetractPlane 10\nPARAM OriginX 0\nPARAM OriginY 0\nPARAM OriginZ 0\nTOOL 2 \"8MM BALL\"\nPARAM SpindleSpeed 9000\nPARAM OperationName Side\n";
+    const ANGLE: &str = "PARAM IndexRotary A\nPARAM IndexAngle 90\n";
+    const SECTION: &str = "SECTION Side\nRapid X 0 Y 0 Z 15000\nFeed X 0 Y 0 Z 0 F 400000\nENDSECTION\n";
+
+    /// What is said of the stream through a script with this manifest line.
+    fn said(flag: &str, angle: &str) -> String {
+        let cps = format!("{flag}\nfunction onSection() {{ writeln(\"(S)\"); }}\n");
+        let out = engine::run(&cps, &serde_json::json!({}), &format!("{HEAD}{angle}{SECTION}"));
+        out.expect("posts").warnings.join("\n")
+    }
+
+    #[test]
+    fn only_a_stated_true_reads_the_angle() {
+        for flag in ["", "setupIndex = false;", "setupIndex = 1;", "setupIndex = \"true\";", "setupIndex = [true];", "setupindex = true;"] {
+            let why = said(flag, ANGLE);
+            assert!(why.contains("Side: its setup turns a rotary to 90") && why.contains("does not declare setupIndex"), "{flag}: {why}");
+            assert_eq!(said(flag, ""), "", "no angle, nothing to read: {flag}");
+        }
+        assert_eq!(said("setupIndex = true;", ANGLE), "");
+    }
+}

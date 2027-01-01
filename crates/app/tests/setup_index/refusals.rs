@@ -1,8 +1,8 @@
 //! What a setup angle refuses, by name, and how the document keeps it.
 
 use camcraft_app::commands::{
-    Command, CommandError, GenerateOperation, ImportModel, LoadMachine, SetSetupIndex, SetSetupMachine, SetSetupPost,
-    SetSetupRelative, SetSetupWorkOffset, SetSetupWcsFromPivot, SetWcsOrigin, TagFixture,
+    Command, CommandError, GenerateOperation, History, ImportModel, LoadMachine, SetSetupIndex, SetSetupMachine, SetSetupPost,
+    SetSetupRelative, SetSetupWorkOffset, SetSetupWcsFromPivot, SetWcsOrigin, TagFixture, TurnFixture,
 };
 use camcraft_app::geometry::{Mesh, Point3, Triangle};
 use camcraft_app::operation::OpType;
@@ -25,7 +25,7 @@ fn def(world: &World, name: &str) -> SetupDef {
 }
 
 /// Posts the drilled hole of Setup2 after `change`, and gives the refusal.
-fn held_after(change: impl Fn(&World, &mut camcraft_app::commands::History)) -> String {
+fn held_after(change: impl Fn(&World, &mut History)) -> String {
     let (world, mut h) = document(Opening::Round, TURNED);
     make(&world, &mut h, "Setup2", "Hole", OpType::Drill).expect("the hole");
     cut(&world, "Hole").expect("it posts before the change");
@@ -101,18 +101,45 @@ fn a_change_under_a_turned_setup_holds_the_program() {
     assert!(said.contains("4.000 mm from the line of A"), "{said}");
 }
 
+/// A block `size` times the part, `dx` along X, as a fixture of `side`.
+fn clamp(world: &World, h: &mut History, name: &str, side: &str, dx: f64, size: f64) {
+    let at = |p: Point3| Point3::new(size * p.x + dx, size * p.y, size * p.z);
+    let far = cube_with(Opening::Round).into_iter().map(|t| Triangle::new(at(t.a), at(t.b), at(t.c))).collect();
+    run(world, h, ImportModel::from_mesh(name, Mesh::from_facets(far)));
+    run(world, h, TagFixture::new(world, name, Some(side)).expect("a fixture"));
+}
+
+/// Each fixture, not only the first: a clamp that is not in the turned
+/// setup is steel that no check sees.
 #[test]
-fn a_fixture_of_the_clamping_must_stand_in_the_turned_setup_too() {
+fn each_fixture_of_the_clamping_must_stand_in_the_turned_setup() {
+    let both = |w: &World, h: &mut History| {
+        clamp(w, h, "left", "Setup1", -40.0, 1.0);
+        clamp(w, h, "right", "Setup1", 40.0, 1.0);
+    };
+    let said = held_after(both);
+    assert!(said.contains("'Setup2' has no copy of 'left', 'right'"), "{said}");
     let said = held_after(|w, h| {
-        let box_ = cube_with(Opening::Round);
-        let far = box_.iter().map(|t| {
-            let at = |p: Point3| Point3::new(p.x + 40.0, p.y, p.z);
-            Triangle::new(at(t.a), at(t.b), at(t.c))
-        });
-        run(w, h, ImportModel::from_mesh("clamp", Mesh::from_facets(far.collect())));
-        run(w, h, TagFixture::new(w, "clamp", Some("Setup1")).expect("a fixture"));
+        both(w, h);
+        clamp(w, h, "left2", "Setup2", -40.0, 1.0);
     });
-    assert!(said.contains("hold the part there too, but 'Setup2' has none"), "{said}");
+    assert!(said.contains("has no copy of 'right'"), "one of two equal clamps: {said}");
+    let said = held_after(|w, h| {
+        both(w, h);
+        clamp(w, h, "left2", "Setup2", -40.0, 1.0);
+        clamp(w, h, "other", "Setup2", 40.0, 0.9);
+    });
+    assert!(said.contains("has no copy of 'right'"), "a clamp of another size: {said}");
+
+    // Both there, one turned with the part: the program posts.
+    let (world, mut h) = document(Opening::Round, TURNED);
+    make(&world, &mut h, "Setup2", "Hole", OpType::Drill).expect("the hole");
+    both(&world, &mut h);
+    clamp(&world, &mut h, "left2", "Setup2", -40.0, 1.0);
+    clamp(&world, &mut h, "right2", "Setup2", 40.0, 1.0);
+    run(&world, &mut h, TurnFixture::new(&world, "right2", 0, -90.0).expect("the turn"));
+    h.execute(&world, GenerateOperation::new(&world, "Hole").expect("a path"));
+    cut(&world, "Hole").expect("it posts with both clamps");
 }
 
 /// A post that does not read the angle would cut the turned part at zero.
@@ -176,7 +203,7 @@ fn a_project_file_keeps_the_angle() {
     let back = new_world();
     project::load(&back, &path).expect("load");
     assert_eq!(def(&back, "Setup2"), def(&world, "Setup2"));
-    let mut again = camcraft_app::commands::History::default();
+    let mut again = History::default();
     again.execute(&back, GenerateOperation::new(&back, "Hole").expect("generate"));
     let cuts = |t: &str| t.lines().filter(|l| !l.starts_with('(')).map(str::to_owned).collect::<Vec<_>>();
     assert_eq!(cuts(&cut(&back, "Hole").expect("the loaded program").nc), cuts(&nc));
