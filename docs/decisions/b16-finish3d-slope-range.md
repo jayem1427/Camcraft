@@ -17,7 +17,16 @@
    ball diameter between them gave a scallop on that ground. This also holds for an operation with
    picked faces or an area. Before, a cusp outside those could be named. The note never holds a post.
 6. The boundary pass, and a flat or bull-nose Waterline, refuse a range by name. Neither reads it.
-7. The project file has a conditional step, 122, and the cut recipe library version 7. An older reader
+7. The pass runs on past each limit by one line spacing on ground of that slope, at most the radius of
+   the ball (`SlopeRange::overlap`). A pattern whose lines run along the border ends up to one spacing
+   short of it, so two passes that only met there could leave a strip two spacings wide. Dropped: a
+   field for the overlap. It would be one more number that a user can set too small.
+8. `slope_gap` is a note, in Issues and with the post. Two passes of a setup on the same ground have
+   limits that do not meet, and the part has ground between them. It holds nothing, because another
+   kind of operation can cut that ground. Ground under the lowest or over the highest limit gives no
+   note: a Face or a Contour often cuts it. Passes on two different lists of picked faces are not
+   compared, and a pass that leaves more stock does not count.
+9. The project file has a conditional step, 122, and the cut recipe library version 7. An older reader
    drops the keys and the pass then cuts every slope.
 
 **What it costs.** The whole pattern is planned first, so a narrow range takes the time of the full

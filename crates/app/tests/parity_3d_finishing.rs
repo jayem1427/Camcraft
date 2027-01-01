@@ -1,4 +1,4 @@
-//! Fusion parity gaps A7 and B16, closed: what each asked for, measured on the
+//! 3D Finish: flat and bull-nose tools (A7), and the slope range (B16), measured on the
 //! path (`want_*`), and what stays as it was (`today_*`).
 //!
 //! A7 (upstream #9751): 3D Finish takes a flat or bull-nose end mill in the
@@ -354,3 +354,6 @@ fn today_a7_waterline_leaves_steps_on_a_shallow_plane() {
 
 #[path = "parity_3d_finishing/slope.rs"]
 mod slope;
+
+#[path = "parity_3d_finishing/border.rs"]
+mod border;

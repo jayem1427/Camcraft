@@ -1,7 +1,8 @@
 //! The Issues rows of an operation that goes under or into the stock block of an
 //! earlier setup with no operation (#9357). The post is not held, so each row is a
 //! note. The words are those of the post
-//! (`camcraft_app::operation::empty_block`).
+//! (`camcraft_app::operation::empty_block`). The slopes that no finishing pass
+//! cuts (B16, `slope_gap`) have the same rows from the same slot.
 //!
 //! The read can walk the stock, so it runs once for each change of the document
 //! (the #2238 frame-cost rule in `crates/ui/AGENTS.md`).
@@ -9,7 +10,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use camcraft_app::operation::empty_block;
+use camcraft_app::operation::{empty_block, slope_gap};
 use camcraft_app::posting::GateWarning;
 
 use super::rows::{Fix, IssueRow, Level};
@@ -33,7 +34,7 @@ fn found(state: &State) -> Arc<Vec<GateWarning>> {
         return Arc::clone(found);
     }
     let _span = crate::frame_cost::span("issues_block_rows");
-    let found = Arc::new(empty_block::warnings(&state.world));
+    let found = Arc::new(empty_block::warnings(&state.world).into_iter().chain(slope_gap::warnings(&state.world)).collect::<Vec<_>>());
     *slot = Some((key.0, key.1, Arc::clone(&found)));
     found
 }

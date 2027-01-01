@@ -31,7 +31,9 @@ fn the_scope_is_the_plan_view_of_the_ground_in_the_range() {
     let flat = Triangle::new(p(0.0, 0.0, 0.0), p(10.0, 0.0, 0.0), p(0.0, 10.0, 0.0));
     let steep = Triangle::new(p(10.0, 0.0, 0.0), p(20.0, 0.0, 20.0), p(10.0, 10.0, 0.0));
     let wall = Triangle::new(p(0.0, 0.0, 0.0), p(0.0, 10.0, 0.0), p(0.0, 0.0, -5.0));
-    let all = [flat, steep, wall];
+    // The underside of a closed part, under all of it.
+    let under = Triangle::new(p(0.0, 0.0, -5.0), p(0.0, 20.0, -5.0), p(20.0, 0.0, -5.0));
+    let all = [flat, steep, wall, under];
     let of = |from: f64, to: f64| scope(None, &all, Some(SlopeRange { from, to })).expect("scope");
     let low = of(0.0, 30.0).expect("the flat");
     assert!(low.contains(Point2::new(2.0, 2.0)) && !low.contains(Point2::new(12.0, 2.0)));
