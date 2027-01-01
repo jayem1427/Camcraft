@@ -98,10 +98,16 @@ fn begin(state: &mut State, name: Option<String>) {
             crate::axis_pick::disarm_all(state);
             state.sim = None;
             state.cam = looking_at(state, &d);
+            // The lines are read on the plain stock, not on a selected one.
+            state.select(None);
             state.hand_draw = Some(Box::new(d));
             *state.status = status;
         }
-        Err(why) => state.refuse(ErrorScope::Setup, why),
+        // It stands on the Stock page, beside what mends it.
+        Err(why) => {
+            crate::actions::target(state, crate::state::UiTarget::Stock);
+            state.refuse(ErrorScope::Setup, why);
+        }
     }
 }
 
@@ -186,6 +192,7 @@ pub(crate) fn finish(state: &mut State) -> bool {
         Ok((name, lost)) => {
             state.cam = d.view;
             state.doc_version += 1;
+            state.select(Some(&name));
             *state.status = words(state, &name, d.name.is_none(), &lost);
             true
         }

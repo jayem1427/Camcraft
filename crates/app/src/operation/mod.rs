@@ -77,7 +77,7 @@ mod pick_kinds;
 pub use pick_kinds::*;
 mod pick_refusals;
 mod seed; pub mod recipe;
-pub use seed::{free_name, free_name_avoiding, seed_condition, seed_face_plane, seed_for_tool, seed_params, seed_source};
+pub use seed::{free_name, free_name_avoiding, seed_condition, seed_face_plane, seed_for_tool, seed_on_profile, seed_params, seed_source};
 // #6888: the seed behind every Auto row, one home for the pages and MCP.
 mod auto_seed;
 mod auto_seed_field;

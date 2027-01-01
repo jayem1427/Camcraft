@@ -63,6 +63,40 @@ pub fn seed_face_plane(world: &World, setup: Option<&str>, params: &mut OpParams
     }
 }
 
+/// A setup that holds a profile and no part has no model top or bottom to
+/// measure from. A new 2D cut there starts on the top of the stock and goes one
+/// step down, so it stands from the first moment and never starts out as deep
+/// as the block. A height that is measured from something else stays. True when
+/// the setup is such a one and `params` cuts a profile.
+pub fn seed_on_profile(world: &World, setup: Option<&str>, params: &mut OpParams) -> bool {
+    use HeightReference::{BottomOfModel, TopOfModel, TopOfStock};
+    if crate::sketch_model::of(world, setup).is_none() || !crate::sketch_model::admits(params) {
+        return false;
+    }
+    let of_model = |h: &Height| matches!(h.reference, TopOfModel | BottomOfModel);
+    match params {
+        OpParams::Contour { top_z, bottom_z, stepdown, .. }
+        | OpParams::Pocket { top_z, bottom_z, stepdown, .. }
+        | OpParams::Adaptive2D { top_z, bottom_z, stepdown, .. }
+        | OpParams::Offset2D { top_z, bottom_z, stepdown, .. }
+        | OpParams::Slot { top_z, bottom_z, stepdown, .. }
+        | OpParams::TrochoidalSlot { top_z, bottom_z, stepdown, .. }
+        | OpParams::Engrave { top_z, bottom_z, stepdown, .. }
+        | OpParams::Trace { top_z, bottom_z, stepdown, .. } => {
+            if of_model(bottom_z) {
+                let down = if bottom_z.reference == BottomOfModel { -stepdown.abs() } else { bottom_z.offset };
+                *bottom_z = Height::of(TopOfStock, down);
+            }
+            if of_model(top_z) {
+                *top_z = Height::of(TopOfStock, top_z.offset);
+            }
+        }
+        OpParams::Chamfer2D { top_z, .. } if of_model(top_z) => *top_z = Height::of(TopOfStock, top_z.offset),
+        _ => {}
+    }
+    true
+}
+
 /// The one seed chain of a NEW operation made for its tool (#6882): the
 /// finish plane of a Face (#7910, from the active setup, where a new
 /// operation lands), the helix radius (M11.3), the slot width (#3475), the

@@ -43,10 +43,8 @@ pub(in crate::egui_app) fn run_cmd(c: Cmd, state: &mut State) {
             }
         }
         Cmd::Stock => actions::target(state, UiTarget::Stock),
-        // A refusal (no stock) stands on the Stock page, beside what mends it.
         Cmd::Sketch => {
             if state.hand_draw.is_none() {
-                actions::target(state, UiTarget::Stock);
                 state.run(crate::state::CommandKind::HandDraw(crate::hand_draw::HandDrawDoor::New));
             }
         }

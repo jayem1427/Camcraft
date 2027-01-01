@@ -215,7 +215,7 @@ fn slots_arcs_offsets_fillets_and_trims_are_clicked_with_typed_sizes() {
     let n = shapes(&s).len();
     s.hover(v(10.0, -8.0), PX);
     assert_eq!(s.preview().len(), 1);
-    click(&mut s, 4.0, -12.0);
+    click(&mut s, 10.0, -8.0);
     assert!(shapes(&s).len() == n && corners(&s).0.y > -3.0, "{:?} {:?}", corners(&s), s.note());
 }
 

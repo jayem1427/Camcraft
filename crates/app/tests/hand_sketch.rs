@@ -72,6 +72,8 @@ impl Client {
     #[track_caller]
     fn cuts_clean(&mut self, op: &str) -> String {
         self.ok("generate", json!({ "name": op }));
+        // The cuts after it stand on what it leaves.
+        self.ok("generate", json!({}));
         let v = self.ok("verify", json!({ "name": op }));
         assert_eq!(v["ok"], json!(true), "{v}");
         let out = self.dir.join("out.nc");
@@ -136,7 +138,6 @@ fn picks_follow_the_curves_through_an_edit_and_lost_ones_are_named() {
     let ids = c.chains("Sketch");
     c.contour("Outside", "Sketch", &ids[0]);
     c.contour("Hole", "Sketch", &ids[1]);
-    c.ok("generate", json!({ "name": "Hole" }));
     c.cuts_clean("Outside");
 
     // A new radius, and one more corner rounded: the outline is still that outline.
@@ -146,14 +147,17 @@ fn picks_follow_the_curves_through_an_edit_and_lost_ones_are_named() {
     assert_eq!(out["lost"], json!([]), "{out}");
     assert_ne!(c.chains("Sketch")[0], ids[0]);
     assert_ne!(c.row("operations", "name", "Outside")["status"], json!("ok"), "the old path is not current");
-    c.ok("generate", json!({ "name": "Hole" }));
     c.cuts_clean("Outside");
 
     // The circle goes: its operation is named, and refused until it has a new pick.
     let out = c.ok("draw_sketch", json!({ "sketch": "Sketch", "remove": [circle] }));
     assert_eq!(out["lost"], json!(["Hole"]), "{out}");
     c.refused("generate", json!({ "name": "Hole" }));
+    let gone = c.chains("Sketch").len();
+    // The refused run is a step of its own, as for any operation.
     c.ok("undo", json!({}));
+    c.ok("undo", json!({}));
+    assert_eq!(c.chains("Sketch").len(), gone + 1, "the circle is back");
     c.ok("generate", json!({ "name": "Hole" }));
 }
 

@@ -930,7 +930,9 @@ fn viewport_panel(
         // the same kind of thing one pane over).
         let empty = {
             use camcraft_app::model;
-            model::model_entities(&state.world).is_empty()
+            state.hand_draw.is_none()
+                && camcraft_app::sketch::sketches(&state.world).is_empty()
+                && model::model_entities(&state.world).is_empty()
                 && !model::named_entities(&state.world)
                     .iter()
                     .any(|(_, e)| model::is_operation(&state.world, e))

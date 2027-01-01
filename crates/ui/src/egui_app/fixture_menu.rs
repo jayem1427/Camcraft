@@ -95,6 +95,17 @@ pub(crate) fn menu_rows(state: &State, target: &TreeMenuTarget) -> Vec<(String, 
             }
             rows
         }
+        TreeMenuTarget::Profile(name) => {
+            let Some((_, profile)) = camcraft_app::sketch::find(w, name) else {
+                return Vec::new();
+            };
+            let mut rows = vec![("Profile".to_owned(), None)];
+            if profile.hand.is_some() && state.hand_draw.is_none() {
+                rows.push((super::stock_profiles::EDIT_SKETCH.to_owned(), Some(CommandKind::HandDraw(crate::hand_draw::HandDrawDoor::Edit(name.clone())))));
+            }
+            rows.push(("Delete".to_owned(), Some(CommandKind::DeleteByName(name.clone()))));
+            rows
+        }
         TreeMenuTarget::ModelGroup { name, row } => {
             let Some(entity) = model::find_by_name(w, name) else {
                 return Vec::new();

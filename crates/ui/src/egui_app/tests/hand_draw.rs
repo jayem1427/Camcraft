@@ -74,8 +74,7 @@ fn type_text(h: &mut H, text: &str) {
 
 fn bounds(h: &H, name: &str) -> (Point2, Point2) {
     let (_, s) = sketch::find(&h.state().state.world, name).unwrap_or_else(|| panic!("{name}: {}", h.state().state.status));
-    let b = s.data.bounds();
-    (b.min, b.max)
+    s.data.bounds().expect("lines")
 }
 
 #[test]
@@ -99,6 +98,8 @@ fn a_rectangle_is_drawn_sized_finished_undone_and_edited() {
     let (lo, hi) = bounds(&h, "Sketch");
     assert!((hi.x - lo.x - 12.0).abs() < 1e-6 && (hi.y - lo.y - 8.0).abs() < 1e-6, "{lo:?} {hi:?}");
     assert!(h.state().state.hand_draw.is_none());
+
+    assert_eq!(h.state().state.selected_names(), ["Sketch"], "the new sketch is the selected thing");
 
     // The width is changed on its size; the page shows the door.
     press(&mut h, "Edit sketch");
@@ -143,4 +144,26 @@ fn escape_and_cancel_leave_and_the_view_picks_nothing_else() {
     h.run();
     press(&mut h, "Finish sketch");
     assert!(sketch::find(&h.state().state.world, "Sketch").is_none());
+}
+
+/// A cut made beside a drawing stands at once, on the stock, and takes lines.
+#[test]
+fn a_new_cut_beside_a_drawing_is_measured_from_the_stock() {
+    use camcraft_app::operation::{HeightReference, OpParams};
+    let mut h = page();
+    h.state_mut().state.pending.push_back(CommandKind::AddTool { name: "Mill".into(), tool: camcraft_app::tools::catalog().into_iter().next().expect("a tool").1 });
+    press(&mut h, "New sketch");
+    key(&mut h, Key::C);
+    click(&mut h, 0.0, 0.0);
+    click(&mut h, 8.0, 0.0);
+    press(&mut h, "Finish sketch");
+    let pocket = camcraft_app::operation::OpType::Pocket.ordinal();
+    crate::actions::add_operation(&mut h.state_mut().state, pocket);
+    h.run();
+    let st = &h.state().state;
+    let op = camcraft_app::model::named_entities(&st.world).into_iter().find_map(|(_, e)| camcraft_app::model::operation_of(&st.world, &e)).expect("a pocket");
+    let OpParams::Pocket { top_z: top, bottom_z: bottom, .. } = op.params else { panic!("a pocket") };
+    assert_eq!((top.reference, bottom.reference), (HeightReference::TopOfStock, HeightReference::TopOfStock));
+    assert!(top.offset == 0.0 && bottom.offset < 0.0, "{top:?} {bottom:?}");
+    assert_eq!(st.geo_pick, crate::state::GeoPick::Edge);
 }

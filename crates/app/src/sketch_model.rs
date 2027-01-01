@@ -237,10 +237,11 @@ pub fn checked_against(world: &World, op: &Operation) -> Option<String> {
     }
     if profile.hand.is_some() {
         return Some(format!(
-            "checked against the stock '{}' and the chains of the sketch '{name}' ({} closed, {} open) - the part is not read here: Verify compares the cut with it",
+            "checked against the stock '{}' and the chains of the sketch '{name}' ({} closed, {} open){}",
             crate::setup::stock_entity_name(world, op.setup.as_deref()),
             chains.closed.len(),
             chains.open.len(),
+            if has_part(world) { " - the part is not read here: Verify compares the cut with it" } else { "" },
         ));
     }
     Some(format!(

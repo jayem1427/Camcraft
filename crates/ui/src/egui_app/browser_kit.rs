@@ -48,6 +48,8 @@ pub(crate) enum Act {
     Move { source: usize, target: usize, after: bool },
     /// F2 or a slower second click on a renamable row's name.
     Rename(usize),
+    /// A double click on a profile's row: the door into a sketch drawn here.
+    Open(usize),
     ShowIssues(usize),
     /// #6955: Cancel on a row in work.
     CancelGeneration(usize),
@@ -123,7 +125,7 @@ pub(crate) fn node_id(key: &str) -> NodeId {
 fn has_menu(leaf: &Leaf) -> bool {
     matches!(
         leaf,
-        Leaf::Op(_) | Leaf::Entry(_) | Leaf::Setup(_) | Leaf::Model(_) | Leaf::ModelGroup(_)
+        Leaf::Op(_) | Leaf::Entry(_) | Leaf::Setup(_) | Leaf::Model(_) | Leaf::Sketch(..) | Leaf::ModelGroup(_)
     )
 }
 
@@ -275,6 +277,9 @@ pub(crate) fn show_with_menus(
                 && let Some(response) = &out.response
             {
                 let _ = solidcraft_ui_kit::Menu::button_items_triggered(response, &menus(ix), true);
+            }
+            if matches!(leaf, Leaf::Sketch(..)) && out.response.as_ref().is_some_and(egui::Response::double_clicked) {
+                opened.push(Act::Open(ix));
             }
             if has_menu(leaf)
                 && out.response.as_ref().is_some_and(|r| {
