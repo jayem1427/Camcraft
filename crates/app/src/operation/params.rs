@@ -238,6 +238,7 @@ impl OpParams {
             // pins which ladder runs, and a field that cannot move
             // has nothing to say about staleness.
             OpParams::Adaptive2D {
+                floor_stock: _, // `floor_stock::write_stamp`
                 blend_turns,
                 blend_radius,
                 corner_relief,

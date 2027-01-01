@@ -182,6 +182,8 @@ pub enum OpParams {
     /// Adaptive. `machining2d::pocket` does the work; the kind is the
     /// name, the seed, and the golden.
     Adaptive2D {
+        /// Signed axial allowance above Bottom Z, in mm; see [`OpParams::Pocket`].
+        floor_stock: f64,
         stepover: f64,
         stock_to_leave: f64,
         clearance_z: Height,

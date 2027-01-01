@@ -9,7 +9,8 @@
 //! any recipe has a nonzero floor allowance (version 2), a spindle speed
 //! override (version 3, #7206), open feeds on a non-Face operation
 //! (version 4), or any of the seven other `ParamsDto` keys with a project
-//! step (version 5, #10006), so an older reader refuses the file rather
+//! step (version 5, #10006), or a nonzero floor allowance on a 2D Adaptive
+//! (version 6), so an older reader refuses the file rather
 //! than drop the value. An invalid entry causes the reader to refuse the whole file
 //! by entry name. Save -> load -> save is byte-stable. Parameters are
 //! written in the same form as in a `.camproj` (`project::ParamsDto`).
@@ -45,6 +46,9 @@ const OPEN_FEEDS_VERSION: u64 = 4;
 /// `edge`, `picks.tabs`, `deep_peck`). Older releases ignore these keys and
 /// drop them on the next save.
 pub const PARAMS_STEP_VERSION: u64 = 5;
+/// A recipe of a 2D Adaptive has a nonzero floor stock. The releases that read versions 2 to 5
+/// know the key on Face, 2D Contour and 2D Pocket only and drop it here.
+pub const ADAPTIVE_FLOOR_VERSION: u64 = 6;
 
 /// One saved recipe.
 #[derive(Clone, Debug, PartialEq)]
@@ -188,10 +192,10 @@ pub fn parse(text: &str) -> Result<Vec<CutRecipe>, String> {
     }
     let version = doc.get("version").and_then(Value::as_u64);
     match version {
-        Some(VERSION | FLOOR_STOCK_VERSION | SPINDLE_RPM_VERSION | OPEN_FEEDS_VERSION | PARAMS_STEP_VERSION) => {}
+        Some(VERSION | FLOOR_STOCK_VERSION | SPINDLE_RPM_VERSION | OPEN_FEEDS_VERSION | PARAMS_STEP_VERSION | ADAPTIVE_FLOOR_VERSION) => {}
         other => {
             return Err(format!(
-                "cut recipe library version {other:?} is not {VERSION}, {FLOOR_STOCK_VERSION}, {SPINDLE_RPM_VERSION}, {OPEN_FEEDS_VERSION} or {PARAMS_STEP_VERSION}"
+                "cut recipe library version {other:?} is not {VERSION}, {FLOOR_STOCK_VERSION}, {SPINDLE_RPM_VERSION}, {OPEN_FEEDS_VERSION}, {PARAMS_STEP_VERSION} or {ADAPTIVE_FLOOR_VERSION}"
             ));
         }
     }

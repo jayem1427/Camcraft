@@ -61,7 +61,7 @@ fn of_params(params: &OpParams, d: f64, links: Links, heights: (f64, Option<f64>
         // The `troch` controls belong to the Trochoidal method, which V2
         // refuses; `stepover` is not read by 2D Adaptive on either planner.
         OpParams::Adaptive2D {
-            stepover, stock_to_leave, clearance_z: _, retract_z: _, top_z: _, bottom_z: _, stepdown, feed, plunge_feed, climb,
+            floor_stock: _, stepover, stock_to_leave, clearance_z: _, retract_z: _, top_z: _, bottom_z: _, stepdown, feed, plunge_feed, climb,
             entry, helix_radius, links: _, optimal_load, method, troch: _, blend_turns, blend_radius, rest, corner_relief, tilt, pass_start, picks,
         } => Inputs {
             params: PocketParams {

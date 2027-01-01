@@ -1,4 +1,4 @@
-//! Fusion parity gaps A7, B16 and B3, each as two kinds of test:
+//! Fusion parity gaps A7 and B16, each as two kinds of test:
 //!
 //! - `today_*` tests pass now. They pin what the program does about the gap:
 //!   the refusal, the fixed rule or the workaround.
@@ -10,8 +10,6 @@
 //! A7 (upstream #9751): 3D Finish takes a flat or bull-nose end mill in the
 //! Waterline pattern only. B16: 3D Finish has no slope range; the want tests
 //! name the fields `slope_from` and `slope_to`, degrees from horizontal.
-//! B3: 2D Adaptive has no `floor_stock`, the field that Face, 2D Contour and
-//! 2D Pocket have.
 //!
 //! Every operation is made and edited by JSON patch, so the file compiles
 //! with and without the new fields.
@@ -19,8 +17,8 @@
 //! Provenance: our own prism of planes at known slopes; the drop-cutter
 //! measure is textbook geometry. No vendor material consulted.
 //!
-//! Gate map: covers app::operation (finish3d_tool, floor_stock, generate's
-//! Finish3D and Adaptive2D arms), app::commands::operation::params_patch.
+//! Gate map: covers app::operation (finish3d_tool, generate's
+//! Finish3D arm), app::commands::operation::params_patch.
 
 use flecs_ecs::prelude::World;
 use serde_json::{Value, json};
@@ -438,85 +436,4 @@ fn today_b16_picked_faces_hold_a_shallow_pass_and_spill_on_a_steep_one() {
         println!("picked planes {of:?}: {least:.3} mm is left on plane {spilled}, which was not picked");
         assert!(least < UNCUT, "{of:?}: {least}");
     }
-}
-
-// ---- B3: a floor allowance on 2D Adaptive ----
-
-const FLOOR: f64 = 4.0;
-const FLOOR_STOCK: f64 = 0.5;
-const WALL_STOCK: f64 = 0.3;
-
-fn block_world() -> (World, History) {
-    let (world, mut h) = world_with(FLAT);
-    h.execute(&world, SetStock::new(&world, StockShape::Box { dx: 40.0, dy: 40.0, dz: 10.0 }, Default::default()).expect("stock"));
-    (world, h)
-}
-
-fn clearing(bottom: f64) -> Value {
-    json!({
-        "stock_to_leave": WALL_STOCK, "stepdown": 3.0,
-        "clearance_z": fixed(15.0), "retract_z": fixed(12.0), "top_z": fixed(10.0), "bottom_z": fixed(bottom),
-    })
-}
-
-/// The lowest Z and the widest |X| that the cutting moves reach.
-fn reach(path: &Toolpath) -> (f64, f64) {
-    tips(path).iter().fold((f64::INFINITY, 0.0), |(z, x), t| (t.z.min(z), t.x.abs().max(x)))
-}
-
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() < 1e-3
-}
-
-/// `method` with a floor allowance: the last level stands on it, the walls
-/// keep their own allowance, and a saved project keeps both.
-fn assert_floor_stock(method: &str) {
-    let (world, mut h) = block_world();
-    let mut patch = clearing(FLOOR);
-    patch["method"] = json!(method);
-    create(&world, &mut h, OpType::Adaptive2D, FLAT, SrcRef::Stock, &patch).expect("2D Adaptive");
-    let (z0, x0) = reach(&generate(&world, &mut h).0);
-    assert!(close(z0, FLOOR), "{method}: with no allowance the last level is at {z0}");
-    let edited = edit(&world, &mut h, &json!({ "floor_stock": FLOOR_STOCK }));
-    assert!(edited.is_ok(), "B3 floor stock on 2D Adaptive, {method}: {edited:?}");
-    let (z, x) = reach(&generate(&world, &mut h).0);
-    assert!(close(z, FLOOR + FLOOR_STOCK), "{method}: the last level is at {z}");
-    assert!((x - x0).abs() < 0.05, "{method}: the walls moved from {x0} to {x}");
-    let why = edit(&world, &mut h, &json!({ "floor_stock": 7.0 })).expect_err("the allowance is over Top Z");
-    assert!(why.contains("Floor stock"), "{why}");
-    let text = project::save_text(&world).expect("save");
-    let file: Value = serde_json::from_str(&text).expect("project JSON");
-    assert!(file["version"].as_u64() >= Some(u64::from(project::FLOOR_STOCK_PROJECT_VERSION)), "an older reader must refuse the file");
-    assert!(text.contains("\"floor_stock\""), "the file keeps the allowance");
-}
-
-#[test]
-#[ignore = "parity gap B3, no upstream issue: 2D Adaptive has no floor stock"]
-fn want_b3_floor_stock_on_2d_adaptive_spiral() {
-    assert_floor_stock("spiral");
-}
-
-#[test]
-#[ignore = "parity gap B3, no upstream issue: 2D Adaptive has no floor stock"]
-fn want_b3_floor_stock_on_2d_adaptive_trochoidal() {
-    assert_floor_stock("trochoidal");
-}
-
-/// 2D Pocket takes the field and 2D Adaptive does not know it. Until it does,
-/// a Bottom Z raised by the allowance cuts to the same level.
-#[test]
-fn today_b3_pocket_has_floor_stock_and_adaptive_needs_a_raised_bottom() {
-    let (world, mut h) = block_world();
-    let mut pocket = clearing(FLOOR);
-    pocket["floor_stock"] = json!(FLOOR_STOCK);
-    create(&world, &mut h, OpType::Pocket, FLAT, SrcRef::Stock, &pocket).expect("2D Pocket takes floor stock");
-    assert!(close(reach(&generate(&world, &mut h).0).0, FLOOR + FLOOR_STOCK));
-
-    let (world, mut h) = block_world();
-    create(&world, &mut h, OpType::Adaptive2D, FLAT, SrcRef::Stock, &clearing(FLOOR + FLOOR_STOCK)).expect("2D Adaptive");
-    let (z, x) = reach(&generate(&world, &mut h).0);
-    assert!(close(z, FLOOR + FLOOR_STOCK), "{z}");
-    assert!(x <= 20.0 - R - WALL_STOCK + 1e-3, "the wall keeps its own allowance: {x}");
-    let why = edit(&world, &mut h, &json!({ "floor_stock": FLOOR_STOCK })).expect_err("no such field today");
-    assert!(why.contains("unknown field floor_stock"), "{why}");
 }

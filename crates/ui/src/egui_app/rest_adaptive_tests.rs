@@ -46,7 +46,7 @@ fn sec_index(name: &str) -> usize {
 /// A 2D Adaptive with the given rest group (the literal of
 /// `rest_adaptive_op.rs`, in page-fixture values).
 fn adaptive(rest: Option<RestParams>) -> OpParams {
-    OpParams::Adaptive2D {
+    OpParams::Adaptive2D { floor_stock: 0.0,
         rest,
         blend_radius: None,
         blend_turns: false,

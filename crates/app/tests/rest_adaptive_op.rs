@@ -103,7 +103,7 @@ fn adaptive_with(
     corner_relief: CornerRelief,
     tilt: Option<Tilt>,
 ) -> OpParams {
-    OpParams::Adaptive2D {
+    OpParams::Adaptive2D { floor_stock: 0.0,
         rest,
         blend_radius: None,
         blend_turns,

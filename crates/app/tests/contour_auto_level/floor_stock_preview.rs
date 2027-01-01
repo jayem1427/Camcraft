@@ -1,4 +1,4 @@
-//! Gate map (#4718): covers camcraft_app::operation (stock Pocket preview).
+//! Gate map (#4718): covers camcraft_app::operation (the preview of a stock Pocket and a stock 2D Adaptive).
 //! Provenance: a synthetic box and an internal rectangular part.
 
 use std::f64::consts::{FRAC_1_SQRT_2, SQRT_2};
@@ -16,7 +16,9 @@ use serde_json::{Value, json};
 
 use super::common::solid_part::{plate, rect};
 
-fn stock_pocket(bottom: f64) -> World {
+const KINDS: [OpType; 2] = [OpType::Pocket, OpType::Adaptive2D];
+
+fn stock_pocket(kind: OpType, bottom: f64) -> World {
     let world = new_world();
     let mut history = History::default();
     let mut facets = Vec::new();
@@ -28,8 +30,10 @@ fn stock_pocket(bottom: f64) -> World {
     history.execute(&world, SetStock::new(&world, stock, at).expect("stock"));
     let tool = catalog().into_iter().find(|(name, _)| *name == "EM-0600-4FL").expect("catalog tool").1;
     history.execute(&world, AddTool::new(&world, "Mill", tool).expect("tool"));
-    let mut params = operation::seed_params(OpType::Pocket.ordinal());
-    let OpParams::Pocket { top_z, bottom_z, clearance_z, tilt, .. } = &mut params else { panic!("pocket seed") };
+    let mut params = operation::seed_params(kind.ordinal());
+    let (OpParams::Pocket { top_z, bottom_z, clearance_z, tilt, .. } | OpParams::Adaptive2D { top_z, bottom_z, clearance_z, tilt, .. }) = &mut params else {
+        panic!("pocket seed")
+    };
     *top_z = Height::of(HeightReference::TopOfStock, -2.0);
     *bottom_z = Height::fixed(bottom);
     *clearance_z = Height::fixed(40.0);
@@ -46,7 +50,7 @@ fn with_allowance(world: &World, allowance: f64) -> World {
     let mut document: Value = serde_json::from_str(&saved).expect("project JSON");
     let operation = document["entities"].as_array_mut().expect("entities")
         .iter_mut().find(|entity| entity["name"] == "Cut").expect("saved operation");
-    let pocket = operation["operation"]["params"]["pocket"].as_object_mut().expect("saved Pocket params");
+    let pocket = operation["operation"]["params"].as_object_mut().expect("saved params").values_mut().next().expect("one kind").as_object_mut().expect("saved Pocket params");
     pocket.insert("floor_stock".into(), json!(allowance));
     if allowance != 0.0 {
         document["version"] = json!(98);
@@ -68,9 +72,9 @@ fn assert_near(actual: f64, expected: f64) {
 
 #[test]
 fn zero_allowance_keeps_the_stock_pocket_preview() {
-    let world = stock_pocket(27.0);
-    let negative_zero = with_allowance(&world, -0.0);
-    for world in [&world, &negative_zero] {
+    let [pocket, adaptive] = KINDS.map(|kind| stock_pocket(kind, 27.0));
+    let negative_zero = with_allowance(&pocket, -0.0);
+    for world in [&pocket, &adaptive, &negative_zero] {
         let drawn = preview(world);
         let (min, max) = drawn.bounds().expect("preview bounds");
         let area = drawn.area();
@@ -89,8 +93,8 @@ fn zero_allowance_keeps_the_stock_pocket_preview() {
 
 #[test]
 fn nonzero_allowance_shows_the_island_on_the_base_plane() {
-    for (nominal, allowance) in [(30.0, -3.0), (27.0, -0.25)] {
-        let world = with_allowance(&stock_pocket(nominal), allowance);
+    for (kind, nominal, allowance) in KINDS.into_iter().flat_map(|k| [(k, 30.0, -3.0), (k, 27.0, -0.25)]) {
+        let world = with_allowance(&stock_pocket(kind, nominal), allowance);
         let drawn = preview(&world);
         let (min, max) = drawn.bounds().expect("preview bounds");
         let offset = 8.0 * FRAC_1_SQRT_2;

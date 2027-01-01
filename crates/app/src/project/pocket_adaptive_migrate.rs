@@ -59,9 +59,6 @@ pub(super) fn settle(entities: &mut [EntityDto], from: u32) -> Vec<String> {
         };
 
         let mut dropped = Vec::new();
-        if floor_stock != 0.0 {
-            dropped.push("floor stock (2D Adaptive does not support this setting)".to_owned());
-        }
         let mut next_links = links;
         if let Some(l) = next_links.as_mut()
             && let Some(a) = l.approach.as_mut()
@@ -98,6 +95,7 @@ pub(super) fn settle(entities: &mut [EntityDto], from: u32) -> Vec<String> {
         }
 
         op.params = ParamsDto::Adaptive2D {
+            floor_stock,
             links: next_links,
             stepover,
             stock_to_leave,

@@ -170,9 +170,9 @@ not a guarantee that every true touch or nested curve will generate.
 
 ## Floor stock
 
-On **Heights** in **Face**, **2D Contour** or **2D Pocket**, set **Floor
-stock** to adjust the last cutting level. A positive value leaves material
-above **Bottom Z** or **Cut Z**. A negative value cuts below that height
+On **Heights** in **Face**, **2D Contour**, **2D Pocket** or **2D
+Adaptive**, set **Floor stock** to adjust the last cutting level. A
+positive value leaves material above **Bottom Z** or **Cut Z**. A negative value cuts below that height
 where the part, stock and fixture checks permit it. Zero keeps the usual
 cutting levels. **Stock to leave** still sets the radial wall allowance.
 CamCraft refuses a last level at or above the operation's **Top Z**.
@@ -184,7 +184,9 @@ stock** at zero.
 Older projects and cut recipes with no saved **Floor stock** load with
 zero. A library containing any nonzero allowance uses cut recipe version
 2. An older CamCraft refuses the whole library while any recipe in it has
-a nonzero allowance. A library with only zero allowances uses version 1.
+a nonzero allowance. A nonzero allowance on a **2D Adaptive** uses
+version 6, for the same reason. A library with only zero allowances uses
+version 1.
 
 ## Face
 
@@ -893,6 +895,7 @@ Pocket apply.
 | Passes | Optimal load (% of D) | about 14.6 |
 | Passes | Stock to leave | 0 |
 | Heights | Stepdown | 5 |
+| Heights | Floor stock | 0 |
 | Lead in / Lead out | Entry | Helix, radius 1 |
 
 Adaptive and Offset rings space their passes by **Optimal load** x the tool

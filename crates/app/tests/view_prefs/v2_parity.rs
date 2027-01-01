@@ -86,6 +86,7 @@ fn field_kinds() -> [(OpType, &'static [&'static str]); 8] {
         (
             OpType::Adaptive2D,
             fields!(Adaptive2D {
+                floor_stock,
                 stepover,
                 stock_to_leave,
                 clearance_z,
