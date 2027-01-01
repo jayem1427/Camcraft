@@ -1,7 +1,7 @@
 //! Linked SolidCraft sketches: a profile that lies on the part, in the plane
 //! it was drawn in, instead of on the top of the stock.
 //!
-//! Provenance: our own design (docs/decisions/linked-sketches.md) over this
+//! Provenance: our own design (docs/decisions/9234-linked-sketches.md) over this
 //! repo's profile entities (#1862) and `geometry::design_sketches`. No
 //! HSMWorks material consulted.
 //!
@@ -146,5 +146,7 @@ pub fn read(world: &World, name: &str, project: Option<&std::path::Path>) -> Res
 /// Is `path` a SolidCraft design by its extension?
 #[must_use]
 pub fn is_design(path: &str) -> bool {
-    std::path::Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case("sc"))
+    std::path::Path::new(path).extension().is_some_and(|e| {
+        e.eq_ignore_ascii_case("sc") || e.eq_ignore_ascii_case("solidcraft")
+    })
 }

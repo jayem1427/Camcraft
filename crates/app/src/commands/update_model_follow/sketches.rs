@@ -3,7 +3,7 @@
 //! chain follows its curves by their SolidCraft ids, in the model update's own
 //! undo step.
 //!
-//! Provenance: our own design (docs/decisions/linked-sketches.md). SolidCraft
+//! Provenance: our own design (docs/decisions/9234-linked-sketches.md). SolidCraft
 //! never uses a curve id of a sketch twice (crates/sketch/src/model.rs,
 //! Apache-2.0), so an id names one curve for the sketch's whole life. No
 //! HSMWorks material consulted.
