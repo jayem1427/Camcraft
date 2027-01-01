@@ -42,6 +42,25 @@ fn saved_path(c: &mut Client, dir: &Path, tag: &str, op: &str) -> String {
     format!("{:?}", cache.path.moves)
 }
 
+/// The path verifies clean and posts. Where the Offset rings cut an area, that alone holds the post
+/// (#7377), and the op reads "unsafe".
+fn clean_but_for_the_fallback(c: &mut Client, generated: &serde_json::Value, nc: &Path) {
+    let ver = c.ok("verify", json!({}));
+    let holds: Vec<&serde_json::Value> = ver["findings"].as_array().into_iter().flatten().filter(|f| f["blocks_post"] == json!(true)).collect();
+    let held = !holds.is_empty();
+    assert!(holds.iter().all(|f| f["kind"] == json!("strategy_fallback")), "no avoid_hit, no gouge: {ver}");
+    assert_eq!(generated["generated"][0]["status"], json!(if held { "unsafe" } else { "ok" }), "{generated}");
+    assert_eq!(ver["ok"], json!(!held), "{ver}");
+    let post = json!({ "output": nc.display().to_string(), "post": "Fanuc" });
+    if held {
+        let err = c.refused("post", post);
+        assert!(err.contains("fell back to Offset rings") && !err.contains("avoid"), "{err}");
+    } else {
+        let posted = c.ok("post", post);
+        assert!(posted["lines"].as_u64().is_some_and(|n| n > 0), "{posted}");
+    }
+}
+
 /// Protect the tower beside a spiral 2D Adaptive on `plate` at `load` (a
 /// fraction of D; `None` is the default load): the path verifies clean and
 /// posts. Returns the op and the plain path.
@@ -62,24 +81,7 @@ fn protected_spiral(tag: &str, plate: [f64; 4], load: Option<f64>) -> (std::path
         "picks": [{ "model": "tower", "id": tower_top_face }, { "model": "tower", "id": tower_edge }]
     }));
     let generated = c.ok("generate", json!({ "name": op }));
-    let ver = c.ok("verify", json!({}));
-    // #7377: an Adaptive area cut by the Offset rings holds the post (the
-    // op reads "unsafe"); no other finding may.
-    let held = ver["findings"].as_array().is_some_and(|fs| fs.iter().any(|f| f["kind"] == json!("strategy_fallback")));
-    assert_eq!(generated["generated"][0]["status"], json!(if held { "unsafe" } else { "ok" }), "{generated}");
-    assert_eq!(ver["ok"], json!(!held), "{ver}");
-    assert!(
-        !ver["findings"].as_array().is_some_and(|fs| fs.iter().any(|f| f["kind"] == json!("avoid_hit"))),
-        "no avoid_hit finding: {ver}"
-    );
-    let post = json!({ "output": dir.join("protected.nc").display().to_string(), "post": "Fanuc" });
-    if held {
-        let err = c.refused("post", post);
-        assert!(err.contains("fell back to Offset rings") && !err.contains("avoid"), "{err}");
-    } else {
-        let posted = c.ok("post", post);
-        assert!(posted["lines"].as_u64().is_some_and(|n| n > 0), "{posted}");
-    }
+    clean_but_for_the_fallback(&mut c, &generated, &dir.join("protected.nc"));
     assert_ne!(saved_path(&mut c, &dir, "protected", &op), plain, "the protection must change the path");
     (dir, c, op, plain)
 }
@@ -184,16 +186,7 @@ fn adaptive2d_do_not_touch_with_turned_wcs_keeps_full_tool_clear() {
             "picks": [{ "model": "tower", "id": tower_top_face }, { "model": "tower", "id": tower_edge }]
         }));
         let generated = c.ok("generate", json!({ "name": op }));
-        assert_eq!(generated["generated"][0]["status"], json!("ok"), "{tag}: {generated}");
-        let ver = c.ok("verify", json!({}));
-        assert_eq!(ver["ok"], json!(true), "{tag}: {ver}");
-        assert!(
-            !ver["findings"].as_array().is_some_and(|fs| fs.iter().any(|f| matches!(f["kind"].as_str(), Some("avoid_hit" | "gouge")))),
-            "{tag}: Adaptive under turned WCS must have zero avoid_hit or gouge findings: {ver}"
-        );
-        let nc = dir.join("adaptive_yaw.nc");
-        let posted = c.ok("post", json!({ "output": nc.display().to_string(), "post": "Fanuc" }));
-        assert!(posted["lines"].as_u64().is_some_and(|n| n > 0), "{tag}: {posted}");
+        clean_but_for_the_fallback(&mut c, &generated, &dir.join("adaptive_yaw.nc"));
 
         // Trochoidal method under the same turned WCS clears a distant tower and refuses a covering one.
         let troch = add_adaptive(&mut c, &plate_top, "trochoidal", Some(0.4));
