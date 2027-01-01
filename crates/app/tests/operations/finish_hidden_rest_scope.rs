@@ -82,7 +82,7 @@ fn finish_op(src: SrcRef, top_z: f64, bottom_z: f64) -> Operation {
             pass_start: Default::default(),
             picks: Default::default(),
             boundary_pass: false,
-            boundary_feed: None, slope_from: 0.0, slope_to: 90.0,
+            boundary_feed: None, boundary_rpm: None, slope_from: 0.0, slope_to: 90.0,
             holder_tilt: None,
         },
         stamp: None,

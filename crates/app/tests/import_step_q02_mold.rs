@@ -124,7 +124,7 @@ fn the_recorded_q02_mould_generates_a_3d_flat_finish() {
         stepdown: None,
         picks: Default::default(),
         boundary_pass: false,
-        boundary_feed: None, slope_from: 0.0, slope_to: 90.0,
+        boundary_feed: None, boundary_rpm: None, slope_from: 0.0, slope_to: 90.0,
     };
     history.execute(
         &world,

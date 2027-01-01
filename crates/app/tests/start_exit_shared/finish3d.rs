@@ -59,7 +59,7 @@ fn finish3d(start: Pick, exit: Pick, waterlines: bool) -> camcraft_app::schema::
         holder_tilt: None,
         picks: camcraft_app::path_picks::PathPicks { start: start.map(pick).into_iter().collect(), exit: exit.map(pick).into_iter().collect(), tabs: Vec::new() },
         boundary_pass: false,
-        boundary_feed: None, slope_from: 0.0, slope_to: 90.0,
+        boundary_feed: None, boundary_rpm: None, slope_from: 0.0, slope_to: 90.0,
     };
     camcraft_app::schema::Operation {
         tool: BALL.into(),

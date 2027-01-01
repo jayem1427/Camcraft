@@ -163,7 +163,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             fill_openings,
             gap_link,
             waterlines,
-            chord_tolerance, stock_to_leave, stepdown, pass_start, picks: _, boundary_pass, boundary_feed, holder_tilt, slope_from, slope_to,
+            chord_tolerance, stock_to_leave, stepdown, pass_start, picks: _, boundary_pass, boundary_feed, boundary_rpm: _, holder_tilt, slope_from, slope_to,
         } => {
             if tab == SEC_HEIGHTS {
                 height_editor(

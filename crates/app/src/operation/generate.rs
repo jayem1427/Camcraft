@@ -2111,6 +2111,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             // path, byte for byte.
             let seam = finishing3d::RasterSeam::of(&params.path_picks());
             let (seamed_ends, boundary_link) = (std::cell::Cell::new(None), std::cell::Cell::new(None));
+            let boundary_rpm = super::finish3d_boundary::rpm(&params);
             let link_ceil = super::finish_links::LinkCeiling::of(&mut verify_prior, d * 0.5, stock_top_z).under(verify::wide_bands(&geom, Some(cutter), material.excess), material.excess);
             let seam_plan = leave.lowered_seam(seam);
             let run = |fp: &Finish3DParams| -> Result<Toolpath, GenError> {
@@ -2205,7 +2206,7 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                         }
                     }),
                     None => Ok(whole),
-                }.map(|path| super::finish3d_boundary::certify(&link_ceil, path, drive, fp, clip.as_ref(), boundary_link.get())).and_then(|path| match slope {
+                }.and_then(|path| super::finish3d_boundary::certify(&link_ceil, path, drive, fp, clip.as_ref(), boundary_link.get(), boundary_rpm)).and_then(|path| match slope {
                     Some(range) => super::finish_slope::cut(path, drive, fp, range, leave.lowered(solid_top)),
                     None => Ok(path),
                 }).map(|path| leave.lift(path))

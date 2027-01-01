@@ -129,7 +129,7 @@ fn run_finish() -> Vec<Warning> {
         holder_tilt: None,
         picks: Default::default(),
         boundary_pass: false,
-        boundary_feed: None, slope_from: 0.0, slope_to: 90.0,
+        boundary_feed: None, boundary_rpm: None, slope_from: 0.0, slope_to: 90.0,
     };
     let op = Operation {
         tool: TOOL.into(),

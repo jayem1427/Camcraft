@@ -63,7 +63,7 @@ fn finish(pattern: FinishPattern, leave: f64) -> OpParams {
         chord_tolerance: None,
         holder_tilt: None,
         boundary_pass: false,
-        boundary_feed: None, slope_from: 0.0, slope_to: 90.0,
+        boundary_feed: None, boundary_rpm: None, slope_from: 0.0, slope_to: 90.0,
         stock_to_leave: leave,
         clearance_z: Height::fixed(40.0),
         retract_z: Some(Height::fixed(25.0)),

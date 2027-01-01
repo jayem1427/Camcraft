@@ -86,6 +86,10 @@ fn kept(pieces: &[Piece]) -> Vec<bool> {
 /// `path` cut to the ground of `range`. `facets` is the surface that `fp`
 /// (the ball as planned) rode; `ramp_top` is [`super::finish_clip::clip_path`]'s.
 pub(super) fn cut(path: Toolpath, facets: &[crate::geometry::Triangle], fp: &Finish3DParams, range: SlopeRange, ramp_top: f64) -> Result<Toolpath, GenError> {
+    // The cut can take away the moves that the speed changes stand on (#6684).
+    if !path.spindle.is_empty() {
+        return Err(GenError::Invalid("3D Finish: a slope range and a boundary pass rpm do not go together - clear the boundary rpm, or cut the boundary pass in an operation of its own".into()));
+    }
     let ground = SlopeGround::new(facets, fp, range);
     // The chord of the ball that is the cusp height deep: a narrower face shows no cusp of its own.
     let step = (fp.tool_diameter * fp.tolerance).sqrt().clamp(0.05, 0.25);

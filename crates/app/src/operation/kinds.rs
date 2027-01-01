@@ -1244,6 +1244,7 @@ fn seed_finish3d(c: &Carried) -> OpParams {
         boundary_pass: false,
         boundary_feed: None,
         slope_from: 0.0, slope_to: 90.0,
+        boundary_rpm: None,
     }
 }
 

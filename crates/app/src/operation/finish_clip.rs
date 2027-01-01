@@ -244,7 +244,7 @@ pub(super) fn relink(path: Toolpath, runs: Vec<Vec<Move>>, fp: &Finish3DParams, 
     {
         out.push(Move { rotary: None, kind: MoveKind::Rapid, from: p, to: Point3::new(p.x, p.y, clearance), feed: None, arc: None, axis: None });
     }
-    Some(Toolpath { moves: out, cycles: path.cycles, notes: path.notes, comps: path.comps, threads: Vec::new(), probes: path.probes, breaks: path.breaks, plasma: path.plasma, skipped: path.skipped, lost: path.lost })
+    Some(Toolpath { moves: out, cycles: path.cycles, notes: path.notes, comps: path.comps, threads: Vec::new(), probes: path.probes, breaks: path.breaks, plasma: path.plasma, skipped: path.skipped, lost: path.lost, spindle: path.spindle })
 }
 
 #[cfg(test)]
