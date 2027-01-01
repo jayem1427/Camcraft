@@ -25,6 +25,9 @@ mod sketch_area_mcp;
 // #4581: move sketch chains between layers, split a multi-part profile.
 #[path = "contour_dxf_sketch/sketch_edit.rs"]
 mod sketch_edit;
+// A changed drawing: what a placed profile and its picks keep today.
+#[path = "contour_dxf_sketch/sketch_revision.rs"]
+mod sketch_revision;
 
 #[path = "contour_dxf_sketch/closed_chamfer.rs"]
 mod closed_chamfer;
