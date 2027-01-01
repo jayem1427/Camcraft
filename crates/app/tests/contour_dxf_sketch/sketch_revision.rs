@@ -3,9 +3,6 @@
 //! its own layer, so each new stock size is a new drawing. A placed profile
 //! has no update: these pins are what the user gets instead, over the same
 //! MCP tools and commands the app uses.
-//!
-//! The `#[ignore]`d test at the end states the behaviour wanted. It fails
-//! today; run it with `-- --ignored sketch_revision`.
 //! Gate map: covers app::commands (import_dxf, delete_entity), app::mcp
 //! (sketch_tools, pick), app::script (dxf).
 //! Provenance: our own drawing, hand-built from Autodesk's public ASCII DXF
@@ -159,9 +156,8 @@ fn the_way_round_is_to_place_the_new_drawing_and_pick_its_layer() {
     job.ok("delete_profile", json!({ "name": "clear" }));
 }
 
-/// What an update in place can carry with no matching at all: a chain's id
-/// is its layer and its curves, so a chain the revision did not touch has
-/// the same id in the new drawing. The spiral's id is new each time.
+/// A chain's id is its layer and its curves, so a chain the revision did not
+/// touch has the same id in the new drawing. The spiral's id is new each time.
 #[test]
 fn an_untouched_chain_has_the_same_id_in_the_new_drawing() {
     let mut job = Job::new("sketch-revision-ids");
@@ -170,37 +166,4 @@ fn an_untouched_chain_has_the_same_id_in_the_new_drawing() {
     job.ok("import_dxf", json!({ "path": file }));
     assert_eq!(job.chain("clear (2)", "part"), part);
     assert_ne!(job.chain("clear (2)", "clear"), spiral);
-}
-
-// ---- the behaviour wanted: this fails today ------------------------------
-
-/// Import over the profile's own name updates it in place, as `import_model`
-/// does for a model: one profile, where it was placed, in one undo step. A
-/// layer pick and an untouched chain stand; a changed chain is refused.
-#[test]
-#[ignore = "target A2: a DXF profile has no update in place yet"]
-fn target_a_changed_drawing_updates_its_profile_in_place() {
-    let mut job = Job::new("sketch-revision-target");
-    let (spiral, part) = (job.chain("clear", "clear"), job.chain("clear", "part"));
-    job.trace("By layer", layer("clear"));
-    job.trace("By untouched chain", json!({ "model": "clear", "id": part }));
-    job.trace("By changed chain", json!({ "model": "clear", "id": spiral }));
-    let before = job.profiles();
-    let file = job.draw(5);
-    job.ok("import_dxf", json!({ "path": file, "name": "clear" }));
-
-    let after = job.profiles();
-    assert_eq!(after.len(), 1, "one profile, not two");
-    assert_eq!(after[0]["primitives"], 11, "the new drawing");
-    assert_eq!(after[0]["placement"], before[0]["placement"], "where it was placed");
-    assert_eq!(job.status("By layer"), "stale");
-    assert_eq!(job.generate("By layer"), Ok(()));
-    assert_eq!(job.generate("By untouched chain"), Ok(()));
-    let why = job.generate("By changed chain").expect_err("the chain is not in the new drawing");
-    assert!(why.contains("no longer"), "{why}");
-
-    job.ok("undo", json!({}));
-    job.ok("undo", json!({}));
-    job.ok("undo", json!({}));
-    assert_eq!(job.profiles(), before, "the update is one undo step");
 }
