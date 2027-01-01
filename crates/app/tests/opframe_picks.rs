@@ -377,14 +377,15 @@ fn an_aligned_tilt_and_unverified_stay_refused_and_area_passes_in_phase_two() {
     let top = face_by_normal_and_offset(&world, "block", [0.0, 0.0, 1.0], 10.0);
     let sel = SrcRef::Selection(vec![top]);
 
-    let mut tilted_face = face_params(Height::fixed(9.0), 25.0);
-    if let OpParams::Face { tilt, .. } = &mut tilted_face {
-        *tilt = Some(Tilt { basis_version: 1, a_deg: 60.0, b_deg: 0.0, origin: [0.0; 3] });
-    }
-    h.execute(&world, CreateOperation::new(&world, "TiltedPick", TOOL, sel.clone(), tilted_face).expect("create"));
-    // #5797: the pick is read along the tool axis, and this face leans 60 degrees from it.
-    let err = generate(&world, &op_of(&world, "TiltedPick"), "TiltedPick").expect_err("a leaning face refuses");
+    let tilted_face = |a_deg| {
+        let mut p = face_params(Height::fixed(9.0), 25.0);
+        *p.tilt_slot().expect("a Face tilts") = Some(Tilt { basis_version: 1, a_deg, b_deg: 0.0, origin: [0.0; 3] });
+        p
+    };
+    // #5797: the pick is read along the tool axis, which leans 70 degrees from this face.
+    let err = CreateOperation::new(&world, "Steep", TOOL, sel.clone(), tilted_face(70.0)).err().expect("a leaning face refuses");
     assert!(err.to_string().contains("is not horizontal - a facing pass needs a floor"), "{err}");
+    h.execute(&world, CreateOperation::new(&world, "TiltedPick", TOOL, sel.clone(), tilted_face(30.0)).expect("create"));
 
     h.execute(&world, AlignPartToSetup::preset(&world, "Setup1", AlignPreset::FlipX).expect("flip"));
     let err = generate(&world, &op_of(&world, "TiltedPick"), "TiltedPick").expect_err("aligned tilt x picks refuses");
