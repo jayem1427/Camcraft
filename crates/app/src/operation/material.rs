@@ -186,9 +186,7 @@ pub(super) fn named_material(world: &World, setup: Option<&str>, name: &str, gon
     };
     if crate::sketch::is_sketch(world, &entity) {
         let Some(pose) = crate::sketch::world_pose(world, &entity) else {
-            return Err(GenError::Invalid(format!(
-                "DXF profile '{name}' has no stock to lie on - set up stock first"
-            )));
+            return Err(GenError::Invalid(crate::sketch::no_pose(world, name)));
         };
         return Ok(Material { facets: Vec::new(), top: pose.pos.z, bodies: Vec::new(), excess: 0.0, file_tolerance: false });
     }

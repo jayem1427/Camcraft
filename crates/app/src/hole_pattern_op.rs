@@ -276,7 +276,7 @@ pub fn advice(world: &World, name: &str) -> Vec<String> {
 /// one diameter (both named in `unit`).
 pub fn sketch_circles(world: &World, name: &str, unit: Unit) -> Result<(Vec<Point2>, f64), String> {
     let (entity, sketch) = crate::sketch::find(world, name).ok_or_else(|| format!("no profile named '{name}'"))?;
-    let pose = crate::sketch::world_pose(world, &entity).ok_or_else(|| format!("profile '{name}' lies on no stock"))?;
+    let pose = crate::sketch::world_pose(world, &entity).ok_or_else(|| crate::sketch::no_pose(world, name))?;
     let mut centres = Vec::new();
     let mut diameter: Option<f64> = None;
     for item in sketch.data.primitives() {

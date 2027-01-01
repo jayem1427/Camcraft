@@ -193,6 +193,9 @@ pub fn off_stock_mm(world: &World, declared: Option<&str>, data: &SketchData, at
 #[must_use]
 pub fn profile_off_stock_mm(world: &World, name: &str) -> Option<f64> {
     let (entity, sketch) = sketch::find(world, name)?;
+    if sketch.part.is_some() {
+        return None; // it lies on the part, not on the stock's face
+    }
     let at = model::transform_of(world, &entity).unwrap_or_default();
     off_stock_mm(world, sketch.setup.as_deref(), &sketch.data, at)
 }

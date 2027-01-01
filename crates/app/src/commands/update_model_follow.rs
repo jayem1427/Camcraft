@@ -37,6 +37,7 @@ use crate::schema::{Operation, OperationMeta};
 
 mod chains;
 mod report;
+mod sketches;
 mod stores;
 
 pub use report::{FollowReport, PickNote};
@@ -62,6 +63,12 @@ type Held = (String, String, Operation, OperationMeta);
 /// then what [`Follow::plan`] decided once the new record arrived.
 #[derive(Default)]
 pub(crate) struct Follow {
+    /// The model's name.
+    name: String,
+    /// The linked SolidCraft sketches of the model, as they stood.
+    links: Vec<(String, crate::schema::Sketch)>,
+    /// What [`Follow::plan_sketches`] makes of them.
+    sketches: Vec<sketches::SketchChange>,
     old: Option<Arc<SourceFaces>>,
     held: Vec<Held>,
     changes: Vec<OpChange>,
@@ -70,21 +77,25 @@ pub(crate) struct Follow {
 
 impl Follow {
     /// Snapshot the old record of model `name` and every operation that
-    /// holds a `Face`, `Patch` or `Chain` pick on it. A model with no record
-    /// snapshots nothing: no follow can come of it.
+    /// holds a `Face`, `Patch` or `Chain` pick on it, and its linked sketches
+    /// with every operation that reads one. A model with neither snapshots
+    /// nothing: no follow can come of it.
     pub(crate) fn snapshot(world: &World, name: &str) -> Self {
         let Some(entity) = model::find_by_name(world, name) else {
             return Self::default();
         };
-        let Some(old) = crate::source_faces::of(world, &entity) else {
+        let old = crate::source_faces::of(world, &entity);
+        let links = crate::part_sketch::of_model(world, name);
+        if old.is_none() && links.is_empty() {
             return Self::default();
-        };
+        }
         let held = crate::setup::operation_order(world)
             .into_iter()
             .filter_map(|(key, e)| {
                 let op = model::stored_operation_of(world, &e)?;
-                let holds =
-                    stores::holds_face_pick(&op, name) || chains::holds_chain_pick(&op, name);
+                let holds = stores::holds_face_pick(&op, name)
+                    || chains::holds_chain_pick(&op, name)
+                    || links.iter().any(|(sketch, _)| sketches::reads(&op, sketch));
                 holds.then(|| {
                     let label = model::operation_label(world, &key, &e);
                     (key, label, op, model::operation_meta_of(world, &e))
@@ -92,7 +103,9 @@ impl Follow {
             })
             .collect();
         Follow {
-            old: Some(old),
+            name: name.to_owned(),
+            links,
+            old,
             held,
             ..Self::default()
         }
@@ -215,12 +228,19 @@ impl Follow {
         self.report = FollowReport {
             followed: followed_all,
             lost,
+            ..FollowReport::default()
         };
     }
 
     /// `true`: land the followed picks and the review lines (apply);
     /// `false`: put the operations back as they stood (invert).
     pub(crate) fn write(&self, world: &World, forward: bool) {
+        for c in &self.sketches {
+            if let Some((e, _)) = crate::sketch::find(world, &c.name) {
+                let sketch = if forward { &c.next } else { &c.prev };
+                e.entity_view(world).set(sketch.clone());
+            }
+        }
         for c in &self.changes {
             if let Some(e) = model::find_by_name(world, &c.key) {
                 let (op, meta) = if forward {

@@ -128,6 +128,7 @@ pub(super) fn all(headless: bool) -> impl Iterator<Item = &'static Tool> {
         .chain(super::sketch_tools::TOOLS)
         .chain(super::sketch_recipe_tools::TOOLS)
         .chain(super::svg_tools::TOOLS)
+        .chain(super::linked_sketch_tools::TOOLS)
         .chain(super::outline_text_tools::TOOLS)
         .chain(super::holder_dxf_tools::TOOLS)
         .chain(super::recipe_tools::TOOLS)

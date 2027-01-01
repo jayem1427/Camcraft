@@ -210,9 +210,7 @@ pub(super) fn collect_chains(
     let mut auto = super::dxf_outline::AutoSides::default();
     visit_src_chains(world, src, |entity_name, pose_opt, chain, label| {
         let Some(pose) = pose_opt else {
-            return Err(GenError::Invalid(format!(
-                "DXF profile '{entity_name}' has no stock to lie on - set up stock first"
-            )));
+            return Err(GenError::Invalid(crate::sketch::no_pose(world, entity_name)));
         };
         let chain_id = chain.id();
         let closed = chain.is_closed();
@@ -244,6 +242,8 @@ pub(super) fn collect_chains(
         if !closed {
             if let Some(s) = ov.and_then(|o| o.side) {
                 match s {
+                    ChainSide::Left if crate::part_sketch::faces_down(pose) => open_side = Some(ChainSide::Right),
+                    ChainSide::Right if crate::part_sketch::faces_down(pose) => open_side = Some(ChainSide::Left),
                     ChainSide::Left | ChainSide::Right => open_side = Some(s),
                     ChainSide::Inside | ChainSide::Outside => {
                         open_side_err = Some(format!(

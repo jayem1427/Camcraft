@@ -25,6 +25,8 @@ pub enum ModelUser {
     Operation(String),
     /// A from-model stock (the document's or a setup's), by its name.
     Stock(String),
+    /// A linked SolidCraft sketch that lies on the model, by its name.
+    Sketch(String),
 }
 
 impl fmt::Display for ModelUser {
@@ -32,6 +34,7 @@ impl fmt::Display for ModelUser {
         match self {
             ModelUser::Operation(label) => write!(f, "operation '{label}'"),
             ModelUser::Stock(key) => write!(f, "stock '{key}'"),
+            ModelUser::Sketch(name) => write!(f, "its linked sketch '{name}'"),
         }
     }
 }
@@ -47,6 +50,9 @@ impl ModelUser {
             ModelUser::Stock(_) => {
                 format!("model '{name}' is used by {self} - change that stock's source first; nothing deleted")
             }
+            ModelUser::Sketch(_) => {
+                format!("model '{name}' is used by {self} - delete that sketch first; nothing deleted")
+            }
         }
     }
 
@@ -57,7 +63,7 @@ impl ModelUser {
             ModelUser::Operation(_) => {
                 format!("profile '{name}' is used by {self} - remove its profile references first; nothing deleted")
             }
-            ModelUser::Stock(_) => {
+            ModelUser::Stock(_) | ModelUser::Sketch(_) => {
                 format!("profile '{name}' is used by {self} - change that stock's source first; nothing deleted")
             }
         }
@@ -112,7 +118,7 @@ pub fn user_of(world: &World, name: &str) -> Option<ModelUser> {
             return Some(ModelUser::Stock(key));
         }
     }
-    None
+    crate::part_sketch::of_model(world, name).into_iter().next().map(|(sketch, _)| ModelUser::Sketch(sketch))
 }
 
 /// The first from-model stock that is a copy of `name`: it changes with that model.

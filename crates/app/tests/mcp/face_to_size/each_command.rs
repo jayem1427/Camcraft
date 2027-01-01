@@ -252,7 +252,7 @@ const BESIDE: &[&str] = &[
     "get_tool_assembly", "get_tool_body", "get_tool_cutter_profile", "import_dxf", "import_dxf_fixture",
     "import_holders", "import_probe_results", "import_svg", "import_tool_holder_dxf", "import_tool_library",
     "insert_outline_text", "insert_text", "lay_part_on_face", "lay_part_on_points", "list_cut_recipes",
-    "list_documents", "list_holder_library", "list_operation_types", "list_posts", "list_shared_geometries",
+    "link_sketches", "list_design_sketches", "list_documents", "list_holder_library", "list_operation_types", "list_posts", "list_shared_geometries",
     "list_sheet_tabs", "list_threads", "list_tips", "list_tool_catalog", "list_tool_components", "locate_part",
     "mark_operation_reviewed", "measure", "model_brep", "move_dxf_profile", "move_fixture", "move_model_group",
     "move_model_to_group", "move_profile_chains", "nest_sheet", "new_document", "open_project", "pick_in_box",

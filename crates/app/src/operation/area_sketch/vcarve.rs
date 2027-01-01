@@ -55,10 +55,11 @@ pub(crate) fn resolve_region(world: &World, src: &SrcRef, params: &OpParams) -> 
     // The carve is laid out in XY from the top of the profile: a profile on a side or a
     // tilted face would be carved as its shadow, not where it lies.
     let Some(pose) = crate::sketch::world_pose(world, &entity) else {
-        return Err(GenError::Invalid(format!("DXF profile '{name}' has no stock to lie on - set up stock first")));
+        return Err(GenError::Invalid(crate::sketch::no_pose(world, name)));
     };
     let up = quat_rotate_point(pose.rot, Point3::new(0.0, 0.0, 1.0));
-    if !up.is_finite() || up.x.hypot(up.y) > 1e-9 || up.z <= 0.0 {
+    // A linked sketch has a pose only on a level plane, and may face down.
+    if sketch.part.is_none() && (!up.is_finite() || up.x.hypot(up.y) > 1e-9 || up.z <= 0.0) {
         return Err(GenError::Invalid(format!("DXF profile '{name}' must lie on a horizontal stock face to be V-carved")));
     }
     refuse_heights(world, sketch.setup.as_deref(), src, params, name, pose.pos.z)?;

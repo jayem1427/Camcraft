@@ -57,6 +57,9 @@ pub(crate) fn gate(world: &World, setup: Option<&str>, src: &SrcRef, params: &Op
         if !matches!(g.feature, FeatureSel::SketchChain(_) | FeatureSel::SketchLayer(_)) {
             return Err(format!("'{}' is a DXF profile - pick a closed sketch chain or layer as the boundary", g.entity));
         }
+        if let Some(why) = crate::part_sketch::problem(world, &g.entity, &sketch) {
+            return Err(why);
+        }
         let home = crate::setup::effective(world, sketch.setup.as_deref());
         if home != crate::setup::effective(world, setup) {
             return Err(format!(

@@ -88,6 +88,7 @@ mod kit_rows_surfaces;
 mod fixture_dialog_rows;
 mod stock_size;
 mod dxf_profile;
+mod linked_sketches;
 mod dxf_profile_off_stock_frame;
 mod svg_profile;
 mod stock_text;

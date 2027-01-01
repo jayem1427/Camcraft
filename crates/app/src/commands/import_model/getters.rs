@@ -80,4 +80,10 @@ impl ImportModel {
     pub fn threads(&self) -> Option<std::sync::Arc<crate::modeled_threads::ThreadRecord>> {
         self.threads.clone()
     }
+
+    /// The sketches of a `.sc` design, read from the same bytes as the mesh;
+    /// `None` for every other file.
+    pub fn design_sketches(&self) -> Option<&crate::geometry::design_sketches::DesignSketches> {
+        self.design_sketches.as_deref()
+    }
 }

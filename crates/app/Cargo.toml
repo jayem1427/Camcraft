@@ -176,6 +176,9 @@ name = "mcp_provider"
 name = "offset_pass_start"
 
 [[test]]
+name = "linked_sketches"
+
+[[test]]
 name = "operations"
 
 [[test]]

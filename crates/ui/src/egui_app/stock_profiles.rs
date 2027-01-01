@@ -65,6 +65,10 @@ fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
     if let Some(recipe) = profile.recipe {
         super::stock_quick_op::recipe_fields(ui, state, name, entity.0, recipe);
     }
+    if let Some(part) = profile.part.as_deref() {
+        linked_row(ui, state, name, &profile, part);
+        return;
+    }
     prop_grid(ui, &format!("stock_profile_grid_{name}"), |ui| {
         let x = ui.label("Profile X");
         named_by(ui, x.id, |ui| num(ui, u, &mut draft[0]));
@@ -102,6 +106,30 @@ fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
         super::stock_quick_op::hole_pattern_run::fill_from_sketch(ui.ctx(), state, name);
     }
     chain_edit(ui, state, name, &profile);
+}
+
+/// A linked SolidCraft sketch: where it comes from, and why it cannot be cut
+/// when that is so. It lies on the part, so it has no placement to edit here.
+fn linked_row(ui: &mut Ui, state: &mut State, name: &str, profile: &camcraft_app::schema::Sketch, part: &camcraft_app::schema::PartSketch) {
+    note(ui, format!("SolidCraft sketch {} of {}. It lies on the part; change it in SolidCraft.", part.source_name, part.model));
+    if let Some(why) = camcraft_app::part_sketch::problem(&state.world, name, profile) {
+        ui.colored_label(super::colorvision::text_inks(ui, &state.session_prefs).warn, why);
+    }
+    let hidden = state.hidden_models.iter().any(|n| n == name);
+    ui.horizontal(|ui| {
+        if ui.button(if hidden { "Show profile" } else { "Hide profile" }).clicked() {
+            State::toggle_visibility(&mut state.hidden_models, name);
+        }
+        if ui.button("Delete profile").clicked() {
+            state.queue(CommandKind::DeleteByName(name.to_owned()));
+        }
+    });
+    let fill = ui
+        .button("Use circle centres")
+        .on_hover_text("Fill the Hole pattern form with the centres and the diameter of this profile's circles");
+    if fill.clicked() {
+        super::stock_quick_op::hole_pattern_run::fill_from_sketch(ui.ctx(), state, name);
+    }
 }
 
 /// The most chain rows one profile row lists (a big drawing stays usable).

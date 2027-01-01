@@ -103,8 +103,9 @@ saving. Keep the native model cache enabled when saving `.sc`.
 Do not treat a tool's success message as proof of the shape.
 
 CamCraft reads `.sc` and `.solidcraft` containers, but only their cached
-final geometry. It does not replay SolidCraft's parameters, sketches or
-feature history. The current reader requires:
+final geometry: the body, and the solved sketches (see "Cut from the
+design's sketches"). It does not replay SolidCraft's parameters or feature
+history. The current reader requires:
 
 - one final B-rep body, not multiple bodies, a mesh body or an assembly instance;
 - a body of the design's root, not a body in a component. CamCraft refuses a
@@ -244,6 +245,41 @@ cannot follow is named in the re-import message and in the `picks` key of
 the `import_model` result. Pick those faces again. The project file saves
 the source face record of the model under the optional key
 `source_faces`.
+
+## Cut from the design's sketches
+
+When you import a `.sc` design that has sketches, the CamCraft window lists
+them. Tick the sketches that you want to cut and select **Link sketches**.
+To open the list again, right-click the model in the Browser and select
+**Link sketches…**. An agent uses `list_design_sketches` and `link_sketches`.
+
+A linked sketch is a profile of the active setup:
+
+- It lies on the part, in the plane and at the height where you drew it. It
+  moves with the part. The stock does not move it.
+- A 2D operation cuts it, and an include or exclude boundary uses it, as with
+  a DXF profile. CamCraft also checks the cut against the part.
+- The plane must be square to the tool axis in that setup, and can look up or
+  down. CamCraft draws other sketches, but refuses by name to cut them.
+- Left and Right of an open line are read on the front of the sketch, as
+  SolidCraft shows it. Seen on its back, they are the other way round.
+- You cannot move or edit it in CamCraft. Change it in SolidCraft and save.
+- To use it in another setup, activate that setup and link it again.
+
+When you save the design, the body, the sketches and the picks on them change
+in one undo step:
+
+- A pick follows its curves by their SolidCraft ids. The operation becomes
+  stale: generate it again. If its chain has a new curve, the operation also
+  asks for a review. An open line that is cut on its Left or Right asks for one
+  too when you turn the plane of its sketch over.
+- CamCraft names each pick whose curves are gone, or no longer make one chain.
+  That operation is not generated until you pick geometry again.
+- A sketch that is no longer in the design stays in the list, but nothing cuts
+  it.
+
+CamCraft does not read sketch text, 3D curves or dimensions. It lays splines,
+ellipses and conics as arcs within 0.001 mm.
 
 ## Undo, approval and privacy boundaries
 

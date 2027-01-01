@@ -235,6 +235,7 @@ pub(crate) fn shell_layout(
     super::guided_setup::window(ui.ctx(), state);
     super::step_units_prompt::window(ui.ctx(), state); // #1874: the length unit of a STEP file that states none.
     super::dxf_units_dialog::window(ui.ctx(), state); // #1863: the DXF units prompt (None on a fresh State).
+    super::sketch_chooser::window(ui.ctx(), state); // the sketches of a SolidCraft design (None on a fresh State).
     super::fields::owner::say_left_behind(ui.ctx(), state); // #8935
     // #3608: the changed-on-disk prompt of a held Save (None on a fresh State).
     super::overwrite_prompt::window(ui.ctx(), state);

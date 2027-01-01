@@ -88,6 +88,9 @@ pub(crate) fn menu_rows(state: &State, target: &TreeMenuTarget) -> Vec<(String, 
             if let Some(src) = camcraft_app::model_source::of(w, &e) {
                 let file = std::path::Path::new(&src.path).file_name().map_or(src.path.clone(), |f| f.to_string_lossy().into_owned());
                 rows.push(("Source".to_owned(), None));
+                if camcraft_app::part_sketch::is_design(&src.path) {
+                    rows.push(("Link sketches…".to_owned(), Some(CommandKind::ChooseSketches(name.clone()))));
+                }
                 rows.push((format!("Unlink from {file}"), Some(CommandKind::UnlinkModel(name.clone()))));
             }
             rows

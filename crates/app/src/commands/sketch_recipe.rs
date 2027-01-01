@@ -88,7 +88,7 @@ impl CreateSketchRecipe {
         let name = recipe_name(world, recipe, place.name.as_deref())?;
         // One turn is every turn: keep the angle in (-180, 180], as `MoveSketch` does.
         let angle = 180.0 - (180.0 - angle_deg).rem_euclid(360.0);
-        let sketch = Sketch { setup, data: Arc::new(data), recipe: Some(recipe) };
+        let sketch = Sketch { setup, data: Arc::new(data), recipe: Some(recipe), part: None };
         Ok(CreateSketchRecipe { name, at: sketch::on_face(x, y, angle), sketch })
     }
 
@@ -160,7 +160,7 @@ impl EditSketchRecipe {
             )));
         }
         let data = recipe.sketch().map_err(|e| CommandError::Invalid(e.to_string()))?;
-        let next = Sketch { setup: prev.setup.clone(), data: Arc::new(data), recipe: Some(recipe) };
+        let next = Sketch { setup: prev.setup.clone(), data: Arc::new(data), recipe: Some(recipe), part: None };
         Ok(EditSketchRecipe { name: name.to_owned(), prev, next })
     }
 

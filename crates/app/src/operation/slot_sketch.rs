@@ -55,7 +55,7 @@ fn resolve(world: &World, items: &[GeoSel]) -> Result<SlotBound, GenError> {
     let mut chains: Vec<Chain> = Vec::new();
     visit_src_chains(world, &SrcRef::Selection(items.to_vec()), |entity, pose, chain, label| {
         let Some(pose) = pose else {
-            return Err(GenError::Invalid(format!("DXF profile '{entity}' has no stock to lie on - set up stock first")));
+            return Err(GenError::Invalid(crate::sketch::no_pose(world, entity)));
         };
         let pieces = super::slot_sketch_path::pieces_of(pose, chain);
         chains.push((label, chain.is_closed(), transform_chain_pts(pose, &chain.sample(SAMPLE_TOL))?, pieces));

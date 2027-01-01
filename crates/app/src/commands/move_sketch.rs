@@ -34,6 +34,9 @@ impl MoveSketch {
         let Some(sketch) = sketch::sketch_of(world, &entity) else {
             return Err(CommandError::Invalid(format!("'{name}' is not a DXF profile")));
         };
+        if let Some(why) = crate::part_sketch::edit_refusal(name, &sketch) {
+            return Err(CommandError::Needs(why));
+        }
         if !(x.is_finite() && y.is_finite() && angle_deg.is_finite()) {
             return Err(CommandError::Invalid(format!("'{name}' placement must be finite")));
         }

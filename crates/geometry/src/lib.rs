@@ -24,6 +24,7 @@ pub mod hole_pattern;
 
 pub mod boundary_chains;
 pub mod drawing;
+pub mod design_sketches;
 pub mod dxf;
 pub mod dxf_profile;
 mod dxf_profile_units;

@@ -49,6 +49,9 @@ pub struct ImportModel {
     /// The modeled threads of a STEP file (#6374, `import::Graded::threads`),
     /// matched to the tables at landing. A record only. `None` otherwise.
     threads: Option<std::sync::Arc<crate::modeled_threads::ThreadRecord>>,
+    /// The sketches of a `.sc` design, for the linked profiles of a model this
+    /// import updates. Not part of the document. `None` otherwise.
+    design_sketches: Option<std::sync::Arc<crate::geometry::design_sketches::DesignSketches>>,
 }
 
 impl ImportModel {
@@ -173,6 +176,7 @@ impl ImportModel {
         cmd.step_source = graded.step_source;
         cmd.source_faces = graded.source_faces;
         cmd.brep_faces = graded.brep_faces;
+        cmd.design_sketches = graded.sketches;
         cmd.threads = graded.threads.map(|scan| std::sync::Arc::new(crate::modeled_threads::ThreadRecord::of_scan(&scan)));
         cmd
     }
@@ -192,6 +196,7 @@ impl ImportModel {
             source_faces: None,
             brep_faces: None,
             threads: None,
+            design_sketches: None,
         }
     }
 

@@ -196,6 +196,9 @@ mod fixture_profile_ui;
 mod sketch_ui;
 pub use sketch_ui::{DxfSource, DxfUnitsPrompt, SketchUi};
 pub(crate) use sketch_ui::off_stock_warning;
+#[path = "state_link_sketches.rs"]
+mod link_sketches_ui;
+pub use link_sketches_ui::{SketchChoice, SketchChooser};
 #[path = "state_text.rs"]
 mod text_ui;
 pub(crate) use text_ui::{TextDraft, TypedText};
@@ -843,6 +846,10 @@ pub enum CommandKind {
     /// #2463: the Browser's Unlink on a linked model, one undo step: its
     /// file is no longer checked.
     UnlinkModel(String),
+    /// "Link sketches…" on a model of a SolidCraft design: open the chooser.
+    ChooseSketches(String),
+    /// The chooser's answer: link the ticked sketches, or none.
+    ResolveSketchChooser(bool),
     /// Whether the steel stands still while a rotary turns the part
     /// (M13.8 (2)): the fixtures page's check row, one undo unit.
     SetFixtureFixed {
@@ -1203,6 +1210,8 @@ pub struct State {
     pub model_groups: ModelGroupViewState,
     /// #1863: a DXF drawing that states no unit, held for the units prompt.
     pub dxf_units_prompt: Option<DxfUnitsPrompt>,
+    /// The open chooser of a SolidCraft design's sketches.
+    pub sketch_chooser: Option<SketchChooser>,
     /// #1863: the Stock page's DXF profile placement drafts.
     pub sketch_ui: SketchUi,
     /// Stock entities hidden from the viewport by the browser eye.
@@ -2570,6 +2579,8 @@ impl State {
                     self.refuse(ErrorScope::Setup, format!("fixture not unmarked: {err}"));
                 }
             },
+            CommandKind::ChooseSketches(name) => self.open_sketch_chooser(&name, true),
+            CommandKind::ResolveSketchChooser(link) => self.resolve_sketch_chooser(link),
             CommandKind::UnlinkModel(name) => match camcraft_app::commands::SetModelSource::unlink(&self.world, &name) {
                 Ok(command) => {
                     self.history.execute(&self.world, command);
