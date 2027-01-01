@@ -109,7 +109,7 @@ pub(super) fn render_stock(env: &mut Env, a: &Map<String, Value>) -> Result<Valu
 /// The setup whose Z the picture looks down, when the program has more than
 /// one: the sheet has one height for each column, so a hole that another
 /// setup cut in from the side is in the stock and not in the picture.
-fn seen_from(world: &World) -> Result<Option<String>, String> {
+fn seen_from(world: &flecs_ecs::prelude::World) -> Result<Option<String>, String> {
     let mut of: Vec<_> = crate::posting::program_ops(world)?
         .iter()
         .map(|(_, op)| crate::program_entry::effective_setup(world, op))
