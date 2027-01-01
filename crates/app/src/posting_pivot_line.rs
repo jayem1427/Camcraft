@@ -90,6 +90,15 @@ fn distance(v: [f64; 3], line: [f64; 3], stacked: bool) -> f64 {
     across[0].hypot(across[1]).hypot(across[2])
 }
 
+/// How far the setup of `declared` states its WCS origin from the line of
+/// the rotary that turns its work, mm, when that is off the line.
+#[must_use]
+pub fn off_line(world: &World, declared: Option<&str>) -> Option<f64> {
+    let v = stated(world, declared)?;
+    let t = turn_of(&machine::of_setup(world, declared).1?)?;
+    Some(distance(v, t.line.unwrap_or_default(), t.stacked)).filter(|d| *d > ON_LINE_MM)
+}
+
 /// The clause: one problem for each tilted operation whose setup states
 /// its WCS origin off the rotary's line, in program order. `tip_control`
 /// says whether the script that posts a setup declares tool tip control.

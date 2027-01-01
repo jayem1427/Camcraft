@@ -311,7 +311,9 @@ fn flat_cut_z(t: &Triangle, p: &Pocket3DParams, first: f64) -> Option<f64> {
         z > first || (z >= p.bottom_z && z <= p.bottom_z + NEAR_BOTTOM)
     };
     // These finite bounds also exclude NaN and overflowing sums.
-    if in_band && z < p.top_z {
+    // The top of the part itself is no floor: the same rounding can put one
+    // corner of it over the others, and Top Z on that corner.
+    if in_band && z < p.top_z - FLAT_SPREAD {
         Some(z)
     } else {
         None

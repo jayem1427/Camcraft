@@ -216,9 +216,9 @@ impl OpFrame {
     /// geometry: Top/BottomOfModel read the local solid bounds,
     /// Top/BottomOfStock the furniture's local bounds, WorkOffset the
     /// WCS origin's [`Self::z_local`], Fixed passes through as spoken
-    /// along the tool axis. A Selection reference stays `None` here —
-    /// a tilted op refuses picked selections until Phase 3, and a height
-    /// is never guessed.
+    /// along the tool axis. A Selection reference stays `None` here: this
+    /// door holds no picks, and a height is never guessed ([`fold_height`]
+    /// reads them).
     #[must_use]
     pub fn height_z_local(&self, world: &World, h: Height) -> Option<f64> {
         let base = match h.reference {

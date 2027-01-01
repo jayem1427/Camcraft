@@ -1,4 +1,4 @@
-//! Conditional project-file version (v98) and round-trip tests for #4718 floor stock.
+//! Conditional project-file version (v98; v121 on a 2D Adaptive) and round-trip tests for #4718 floor stock.
 
 use camcraft_app::commands::{AddTool, CreateOperation, History, SetStock};
 use camcraft_app::model;
@@ -21,7 +21,8 @@ fn catalog_tool(name: &str) -> Tool {
 fn floor_stock_project_version_is_conditional_and_round_trips() {
     const TOOL: &str = "EM-0400-2FL";
     assert_eq!(project::FLOOR_STOCK_PROJECT_VERSION, 98);
-    for kind in [OpType::Face, OpType::Contour, OpType::Pocket] {
+    assert_eq!(project::ADAPTIVE_FLOOR_PROJECT_VERSION, 121);
+    for kind in [OpType::Face, OpType::Contour, OpType::Pocket, OpType::Adaptive2D] {
         for allowance in [0.0, -0.0, 0.5, -0.5] {
             let world = new_world();
             let mut history = History::default();
@@ -40,7 +41,8 @@ fn floor_stock_project_version_is_conditional_and_round_trips() {
                     *stepdown = Some(2.0);
                 }
                 OpParams::Contour { floor_stock, bottom_z, top_z, .. }
-                | OpParams::Pocket { floor_stock, bottom_z, top_z, .. } => {
+                | OpParams::Pocket { floor_stock, bottom_z, top_z, .. }
+                | OpParams::Adaptive2D { floor_stock, bottom_z, top_z, .. } => {
                     *floor_stock = allowance;
                     *bottom_z = Height::fixed(5.0);
                     *top_z = Height::fixed(10.0);
@@ -53,6 +55,9 @@ fn floor_stock_project_version_is_conditional_and_round_trips() {
             );
             let version = if allowance == 0.0 {
                 project::PROJECT_VERSION
+            } else if kind == OpType::Adaptive2D {
+                // The readers of v98 to v118 drop the key from a 2D Adaptive.
+                project::ADAPTIVE_FLOOR_PROJECT_VERSION
             } else {
                 project::FLOOR_STOCK_PROJECT_VERSION
             };

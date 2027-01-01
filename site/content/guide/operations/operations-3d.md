@@ -109,6 +109,40 @@ ladder at half the step for what the levels leave standing. **Feed
 optimization** slows heavier bites below the programmed feed (never
 above it).
 
+**Ramp with no ramp angle.** A **Ramp** entry with no ramp angle set goes
+down as in [2D Pocket](@/guide/operations/operations-2d.md): at 3 degrees or less, at the ramp
+feed, or at the cutting feed when no ramp feed is set. This applies to each
+level and to each pass that starts again inside a level, with each strategy,
+in 3D Pocket and in Multi-Axis Rough. One straight ramp from the position of
+the tool is used only where it is that shallow. Elsewhere the ramp goes back
+and forth along the first cut. Where that ramp does not fit, a helix replaces
+it, and the path note names the helix. Where a helix does not fit either, the
+operation is refused by name ("entry refused: no ramp at the default ramp
+angle and no helix fits"), and the text names the place. Try the **Waterline**
+strategy or a smaller helix radius: these keep the ramp at 3 degrees or less,
+or the operation is refused again. With **Offset shells** on, neither the
+straight ramp nor a ramp along the cut is available, so a helix or the refusal
+is the usual result: turn **Offset shells** off. On a shell the helix must end
+at the start of the pass. Where it ends above it, and the feed behind it goes
+down into stock steeper than 3 degrees, the operation is refused too ("the
+helix ends over the pass start"). The other entries keep that motion, and the
+path note gives its depth, angle and place. The dialog shows **Helix radius**
+for a **Ramp** with no ramp angle, because the helix can replace it. With another entry or a set
+ramp angle, the tool can go straight down or steeply into the stock at that
+place, so look at the path first. The last levels of **Rest roughing** keep
+their own straight dive, and the path note says so where the stock is not
+proved clear. When you set a ramp angle, the ramp uses it, also when it is
+steeper than 3 degrees.
+
+With **Offset shells**, a cut that crosses an earlier cut lifts over it and
+goes straight down again, with each entry. The path note names the first such
+place where the stock is not proved clear.
+
+With **Offset shells**, a **Ramp** with no ramp angle and a tool with **Centre
+cutting** off, a helix must reach the pass. Where only a steep straight ramp
+or a plunge would take the tool down, the operation is refused by name: turn
+**Offset shells** off.
+
 **The widest stepover.** A wider stepover than the tip of the tool clears
 leaves ridges between the rows of Zigzag and Auto, or a post in the middle of
 the rings of Waterline. Thus the limit depends on the tip, and rings take half
@@ -134,10 +168,11 @@ fallback level (and area).
 The operation page's status lists each fallback note under the warning:
 the notes name each area and why the adaptive planner could not cut it. For example, an offset
 shell keeps Offset rings because the adaptive plan's lifted returns are
-proved on a plane. The fallback warning is advisory: **the post is not
-held**, because the rings still undergo verification. A collision or
-gouge warning still blocks posting. To change the plan, inspect the named
-area and adjust its strategy or parameters, then regenerate.
+proved on a plane. The fallback warning **holds the post**: the rings do
+not keep the optimal load and open with a cut at the full tool width. To
+post, inspect the named area and change the tool or the parameters until
+the Adaptive plan cuts it, or cut the area with an Offset rings strategy
+and a feed for a full-width cut, then regenerate.
 
 **Links beside leftover stock.** Where an earlier operation left stock on a
 wall (for example a stock to leave, or a tool too wide for a corner), a
@@ -191,6 +226,10 @@ or **Arc**) from the cut plane above; a zig-zag ramp along the pass (note
 `entry: a pass start inside the level has no room for the entry - ramp along the pass instead`);
 or a straight plunge (note
 `entry: a pass start inside the level has no room for the entry or a ramp - plunged there`).
+A **Ramp** with no ramp angle does not take that last plunge into stock: the
+operation is refused by name (see **Ramp with no ramp angle** above). Only the
+closing levels of **Rest roughing** keep it, through at most one stepdown of
+stock.
 When **Entry** is **Plunge** with a centre-cutting tool, or when the full disc
 is proved clear, the restart plunges without a note.
 
@@ -205,6 +244,10 @@ When earlier cuts cleared the core, CamCraft still tries a clean **Helix** or
 **Ramp** first; if neither fits, it does not refuse the operation and plunges
 over the cleared core with the note
 `entry: a pass start inside the level has no room for a helix or ramp - the tool is not centre-cutting, plunged over its cleared core`.
+This plunge can take stock beside the core, so read the path there. With a
+**Ramp** with no ramp angle and **Offset shells** off, a path with this plunge
+is refused by name where one straight ramp to each level, at any angle, would
+be refused too or would need no such plunge. Pick a centre-cutting tool there.
 
 **Picked faces limit the clearing.** A 3D Pocket with a face selection
 clears only the footprint of the picked faces, found as 3D Finish finds
@@ -286,6 +329,7 @@ Protected items stay highlighted while the operation is selected.
 | Passes | Ramp angle (when ramping) | 45° |
 | Passes | Steep stepover (Steep and shallow only) | Auto |
 | Passes | Reference ball (Pencil only) | None: every concave corner |
+| Passes | Slope from / Slope to | 0° / 90°: every slope |
 | Feeds | Boundary pass first (Parallel only) | off |
 | Feeds | Boundary feed (with the boundary pass) | Auto: the operation's feed |
 
@@ -341,6 +385,30 @@ The operation warns that the steep flanks remain uncut. Check the
 remaining stock before the next operation. Generation refuses the
 operation if there is no shallow cut. Waterline, Blend and Morph
 require the rings.
+
+**Flat end mills and bull-noses** run in two patterns. **Waterline** cuts
+level rings at a stated **Stepdown**, for walls. **Parallel** cuts lines at a
+stated **Stepover**, for flat and shallow ground: each line rides the model
+with the tool's own shape, so the flat bottom leaves no cusp on level ground.
+Set **Steep flanks** to **Leave uncut**; these lines cut the steep ground too.
+Put the lines up and down the slope with **Direction angle**. Lines across a
+slope leave a step at each stepover, and the operation shows it as a scallop
+note. A bull-nose cannot form an inside corner tighter than its corner radius:
+the stock left there is named and holds the post, as with Waterline. Boundary
+settings, picked faces, start and exit points, ramps and **Stock to leave**
+need a ball-nose.
+
+**Slope from** and **Slope to** limit the pass to ground between the two
+slopes, in degrees from horizontal: 0 is flat ground and 90 is a vertical
+wall. The pass keeps each cut whose ball touches ground of the range, and the
+pattern keeps its own rules in the range: with Parallel and the rings on, 30
+to 90 cuts a 40° face with lines and a 55° face with rings. Use two
+operations, such as 0 to 40 and 40 to 90, to give the steep ground its own
+tool or stepover. A face at the limit is cut by both. Ground outside the
+range is not reported as uncut; give it an operation of its own. The limits
+must be 0 or more, 90 or less, and rising. The range needs a ball-nose, and
+does not run with **Boundary pass first**. The cuts outside the range are
+taken out of the finished path, so the tool can lift more often at a border.
 
 **Fill openings** is **Off** by default: the path follows the model,
 holes and all. Give it a width, and closed holes and pockets that a disk of
@@ -426,9 +494,11 @@ The patterns, in the Pattern list's order:
   they become the straight raster.
 
 **Common refusals:** "3D Finish needs a ball-nose tool, '<tool>' is a
-..."; "'<tool>' is a flat end mill: the Parallel pattern of 3D Finish cuts
-with a ball-nose - pick the Waterline pattern and state its stepdown, or
-use a ball-nose"; "3D Finish Waterline with the flat end mill '<tool>'
+..."; "'<tool>' is a flat end mill: the Scallop pattern of 3D Finish cuts
+with a ball-nose - pick the Parallel pattern and state its stepover, or the
+Waterline pattern and state its stepdown, or use a ball-nose"; "3D Finish
+Parallel with the flat end mill '<tool>' cuts lines a stated distance apart -
+set the stepover"; "3D Finish Waterline with the flat end mill '<tool>'
 steps down by a stated amount - set the stepdown"; "3D finish tolerance ... mm reaches the scallop ceiling"; "no surface
 reaches within one ball radius of the requested depths"; "... needs ...
 levels (cap ...): refine the spacing or the tolerance"; "raster needs ...

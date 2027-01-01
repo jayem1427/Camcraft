@@ -71,20 +71,20 @@ fn the_job_of_7469_is_refused_before_it_posts() {
 /// refused by this law - a centre-cutting mill may feed down into the
 /// stock it is cutting (#7469 scope: air, pre-drilled and already-cut
 /// plunges stay permitted; a centre-cutting tool's plunge is legal).
-/// The control asserts the positive: the job posts (exit 0) and the
-/// program is written (#7469 review NIT: absence of one text alone
-/// would also hold for a run that failed for another reason).
+/// The control asserts the whole refusal (#7469 review NIT: absence of one
+/// text alone would also hold for a run that failed for another reason). The
+/// plan of this job falls back to Offset rings, and that holds the post since
+/// #7377. It is the one warning that is left.
 #[test]
 fn the_same_job_under_a_centre_cutting_tool_is_not_refused_by_the_law() {
     let cc = fixture_text().replace("\"center_cutting\":false", "\"center_cutting\":true");
     assert!(cc.contains("\"center_cutting\":true"), "the control really swaps the tool property");
     let (o, proj, out) = process(&cc, "centre-cut");
     let _ = std::fs::remove_file(&proj);
-    assert_eq!(code(&o), 0, "the centre-cutting job posts, got:\n{}", String::from_utf8_lossy(&o.stderr));
-    let written = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
-    assert!(written > 0, "the post wrote a program to {}", out.display());
     let _ = std::fs::remove_file(&out);
     // The law adds no CenterCutPlunge refusal for a centre-cutting tool.
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(!err.contains("not centre-cutting"), "a centre-cutting tool feeds down legally: {err}");
+    assert_eq!(code(&o), 1, "the ring fallback holds the post: {err}");
+    assert!(err.contains("post blocked - 1 warning(s): P: Adaptive fell back to Offset rings on 1 area"), "only the fallback is left: {err}");
 }

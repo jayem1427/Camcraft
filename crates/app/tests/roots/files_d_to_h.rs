@@ -37,6 +37,8 @@ mod f0_docs_troubleshooting;
 mod f0_document_copy;
 #[path = "../doosan_dnm_a_state.rs"]
 mod f0_doosan_dnm_a_state;
+#[path = "../drill_opening_rapid.rs"]
+mod f0_drill_opening_rapid;
 #[path = "../drill_prior_kinds.rs"]
 mod f0_drill_prior_kinds;
 #[path = "../drill_reach.rs"]
@@ -45,6 +47,8 @@ mod f0_drill_reach;
 mod f0_drill_reach_fit;
 #[path = "../drill_rplane.rs"]
 mod f0_drill_rplane;
+#[path = "../drill_saved_before_9651.rs"]
+mod f0_drill_saved_before_9651;
 #[path = "../drill_undersize.rs"]
 mod f0_drill_undersize;
 #[path = "../drilling_axial.rs"]
@@ -159,6 +163,8 @@ mod f0_first_traverse_trunnion;
 mod f0_fixture_clearance_7223;
 #[path = "../fixture_clearance_pattern_7223.rs"]
 mod f0_fixture_clearance_pattern_7223;
+#[path = "../fixture_in_turned_block.rs"]
+mod f0_fixture_in_turned_block;
 #[path = "../fixture_keys_lenient.rs"]
 mod f0_fixture_keys_lenient;
 #[path = "../fixture_law_gaps.rs"]
@@ -253,3 +259,5 @@ mod f0_hole_kind_pick_door;
 mod f0_hole_wall_flats;
 #[path = "../hole_wall_pins.rs"]
 mod f0_hole_wall_pins;
+#[path = "../hole_angles.rs"]
+mod f0_hole_angles;

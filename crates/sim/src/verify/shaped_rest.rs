@@ -43,12 +43,18 @@
 //! - A sample facing down (no upright cutter reaches under it), or more
 //!   samples than [`MAX_SAMPLES`]: [`Warning::RestUnjudged`], held.
 //!
+//! The parallel lines of the same tools ([`ShapedStep::Lines`]) are read by
+//! the same law with their stepover for the stepdown: two neighbour lines
+//! stand at most a stepover apart, so the step that they leave on ground
+//! that falls across them is at most that, plus the corner radius. They cut
+//! the ground at every height, so the band has no top.
+//!
 //! The rest is measured against this operation's own cuts only, on the
 //! mesh the operation read (the planner's mesh limit applies).
 
 use super::probe::{Atom, Cutter, Frame};
 use super::solid_index::SolidIndex;
-use super::types::{VerifyContext, Warning};
+use super::types::{ShapedStep, VerifyContext, Warning};
 
 use crate::cl::{Move, MoveKind, Toolpath};
 use crate::geometry::{Point3, Triangle};
@@ -315,9 +321,10 @@ fn keep(w: &mut Worst, r: f64, at: usize) {
     }
 }
 
-/// The rest verdicts of an upright flat or bull-nose Waterline cut at
-/// `stepdown`, whose cutting moves are straight and gouge-free.
-pub(super) fn judge(path: &Toolpath, cx: &VerifyContext, cutter: Cutter, tol: f64, stepdown: f64, first_cut: usize) -> Vec<Warning> {
+/// The rest verdicts of an upright flat or bull-nose Waterline or Parallel
+/// cut at `step`, whose cutting moves are straight and gouge-free.
+pub(super) fn judge(path: &Toolpath, cx: &VerifyContext, cutter: Cutter, tol: f64, step: ShapedStep, first_cut: usize) -> Vec<Warning> {
+    let (ShapedStep::Levels(stepdown) | ShapedStep::Lines(stepdown)) = step;
     let unjudged = vec![Warning::RestUnjudged { at: first_cut, cells: 0, claims: 0 }];
     let Some(facets) = cx.model.filter(|f| !f.is_empty()) else { return unjudged };
     let judged = Cutter::judged(cx.tool, Some(cutter));
@@ -333,8 +340,8 @@ pub(super) fn judge(path: &Toolpath, cx: &VerifyContext, cutter: Cutter, tol: f6
     if !(z_lo.is_finite() && z_hi.is_finite()) {
         return unjudged;
     }
-    let band = (z_lo - 1e-9, path.moves.iter().filter(|m| m.kind != MoveKind::Rapid && m.from.z == m.to.z)
-        .map(|m| m.to.z).fold(f64::NEG_INFINITY, f64::max) + stepdown);
+    let level_top = || path.moves.iter().filter(|m| m.kind != MoveKind::Rapid && m.from.z == m.to.z).map(|m| m.to.z).fold(f64::NEG_INFINITY, f64::max);
+    let band = (z_lo - 1e-9, if matches!(step, ShapedStep::Lines(_)) { f64::INFINITY } else { level_top() + stepdown });
     let h = (0.5 * stepdown).clamp(0.05, 0.25 * sec.r);
     let (cap, eps, allow) = (sec.r + stepdown, 0.05 * tol, cx.tightened(tol));
     let mut cuts = Cuts::new(path, sec, 0.25 * tol);

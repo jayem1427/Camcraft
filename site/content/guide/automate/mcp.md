@@ -288,7 +288,7 @@ time. The current, authoritative tool list is whatever the client's
 | Shapes drawn from the part (clearing spiral, outline) | `draw_on_part`, `redraw_on_part`, `add_spiral_cut` |
 | Quick ops (shapes by dimensions) | `add_sketch_recipe`, `edit_sketch_recipe`, `add_quick_op` |
 | Outline-font text (closed shapes) | `insert_outline_text` |
-| Setups and work offsets | `add_setup`, `finish_setup_guide`, `activate_setup`, `set_wcs`, `set_wcs_from_features`, `set_wcs_circle_centre`, `place_setup_origin`, `set_work_offset`, `set_setup_probe_work_offset`, `load_machine`, `set_workholding_max_rpm`, `set_sheet_job`, `set_part_in_spindle`, `set_table_station`, `get_setup_trunnion`, `set_setup_trunnion`, `set_stock`, `fit_stock`, `set_raw_stock_only`, `set_setup_stock_source`, `get_setup_incoming_stock`, `set_operation_setup`, `reorder_setup`, `delete_setup`, `set_program`, `set_setup_post`, `set_wcs_flip`, `edit_machine`, `get_rotary_stack`, `set_setup_nose_to_axis`, `set_setup_wcs_from_pivot` |
+| Setups and work offsets | `add_setup`, `finish_setup_guide`, `activate_setup`, `set_wcs`, `set_wcs_from_features`, `set_wcs_circle_centre`, `place_setup_origin`, `set_work_offset`, `set_setup_probe_work_offset`, `load_machine`, `set_workholding_max_rpm`, `set_sheet_job`, `set_part_in_spindle`, `set_table_station`, `get_setup_trunnion`, `set_setup_trunnion`, `set_stock`, `fit_stock`, `set_raw_stock_only`, `set_setup_stock_source`, `get_setup_incoming_stock`, `set_operation_setup`, `reorder_setup`, `delete_setup`, `set_program`, `set_setup_post`, `set_wcs_flip`, `edit_machine`, `get_rotary_stack`, `set_setup_nose_to_axis`, `set_setup_wcs_from_pivot`, `set_setup_index`, `drill_other_angles` |
 | Fixtures and workholding | `add_fixture`, `remove_fixture`, `move_fixture`, `locate_part`, `get_fixture_findings`, `confirm_fixture_gap`, `get_fixture_clearance`, `set_fixture_clearance_threshold`, `set_fixture_fixed`, `add_builtin_vise`, `set_vise`, `seat_fixture`, `add_mod_vise_pair`, `set_mod_jaw`, `refit_mod_vise`, `add_accessory`, `set_accessory`, `add_fixture_plate`, `set_fixture_plate`, `place_on_plate`, `detect_plate_grid`, `get_plate_grid`, `turn_fixture`, `import_dxf_fixture`, `set_fixture_profile`, `derive_fixture_profile`, `get_fixture_profile`, `export_fixture_dxf` |
 | Tools and holders | `list_tool_catalog`, `add_tool`, `set_tool`, `import_tool_library`, `export_tool_library`, `list_holder_library`, `set_tool_holder`, `get_tool_cutter_profile`, `set_tool_cutter_profile`, `set_tool_cutter_params`, `edit_tool`, `delete_tool`, `duplicate_tool`, `rename_tool`, `import_tool_holder_dxf`, `export_tool_holder_dxf`, `convert_tool_step_to_profile` |
 | Materials and cutting data | `set_work_material`, `set_stock_material`, `suggest_cutting_data`, `apply_cutting_data` |
@@ -500,14 +500,16 @@ which lists the files and the refusals. It changes no document.
 ### Tool libraries and machine tool tables
 
 `import_tool_library` and `export_tool_library` accept native
-`.camtools` files as well as Tormach PathPilot `.csv` tool tables and
-Hurco WinMax `.TCM` libraries. Pass optional `format` (`"auto"`,
-`"camtools"`, `"pathpilot"` or `"hurco"`) and `units` (`"mm"` or
+`.camtools` files as well as Tormach PathPilot `.csv` tool tables,
+Hurco WinMax `.TCM` libraries and LinuxCNC `.tbl` tool tables. Pass
+optional `format` (`"auto"`, `"camtools"`, `"pathpilot"`, `"hurco"` or
+`"linuxcnc"`) and `units` (`"mm"` or
 `"inch"`, defaulting to document units for controller tables). A Hurco
 `.TCM` export refuses a tool whose holder states no gauge length (a drawn
 profile, an imported body, a component stack): export such a tool to
-`.camtools`. See
-[Tools and tool libraries](@/guide/set-up/tools.md#machine-tool-tables-tormach-pathpilot-and-hurco-winmax)
+`.camtools`. A LinuxCNC export edits the table that exists at the path and
+keeps its measured lengths; `notes` in the reply names each tool to measure.
+See [Tools and tool libraries](@/guide/set-up/tools.md#machine-tool-tables-tormach-pathpilot-hurco-winmax-and-linuxcnc)
 for field mapping and refusals.
 
 ### Tool components and assemblies
@@ -629,7 +631,7 @@ Each call is a `tools/call`; the answers below are shortened.
 ## The AI Chat panel
 
 The window has a dock pane for talking to an AI model without leaving the
-app. Open it from **View > Panels > AI Chat**; it opens beside Properties.
+app. Open it from **View > AI Chat**; it opens beside Properties.
 It calls the same MCP tools as an outside agent, so every edit is an
 undoable command with the same checks.
 

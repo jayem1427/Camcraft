@@ -32,6 +32,7 @@ coolantModes = true;    // reads PARAM Coolant (#112/#150)
 afterModes = true;      // reads PARAM AfterOperation (stop / optional stop) and PARAM SetupChange; a trip home is refused by name
 palletChange = true;    // reads PARAM Pallet (#5556); M60 only after a retract, and only between the two named pallets of a shuttle
 floatingTapping = true; // a floating-holder tap posts as G84 (LinuxCNC: not spindle-synchronized)
+setupIndex = true;      // reads PARAM IndexRotary / IndexAngle: a setup that a rotary turns (setupTurn)
 uprightReturn = true;   // #6743: on an A machine each section lifts Z and writes its A (A0 upright) before its first X/Y traverse (indexFor); pinned by upright_after_tilt.rs
 manualToolChange = ["manual"]; // #4548: on a manual machine it writes its own stop after each T<n> M6 (manualStop)
 manualLoadTools = true;   // #7144: a tool loaded by hand gets a load and an unload stop (MSG + M0), never T M6
@@ -600,6 +601,8 @@ function onParameter(name, value) {
   if (name === "Coolant") { coolantAsk = String(value || "flood"); return; }
   if (name === "AfterOperation") { afterAsk = String(value || ""); return; }
   if (name === "SetupChange") { setupNext = clean(value); return; }
+  if (name === "IndexRotary") { idxName = String(value || "").toUpperCase(); return; }
+  if (name === "IndexAngle") { idxWord = has(value) ? Number(value) : null; return; }
   if (name === "WorkOffset" && value) wcsWord = offsetWord(value);
   else if (name === "OriginX" && has(value)) orgX = Number(value);
   else if (name === "OriginY" && has(value)) orgY = Number(value);
@@ -682,6 +685,7 @@ function startPreamble() {
   sectionOpen = true;
   var secIdx = secStarted;
   secStarted += 1;
+  offsetSeen();              // #9963
   var tlo = optBool("writeToolLength", true);
   if (optStr("showSequenceNumbers", "off") === "op-start") seqNextForce = true;
   // #574: a touch probe (a stated speed of 0) states its spindle
@@ -691,6 +695,17 @@ function startPreamble() {
   opNotes();
   // #1649: the operator reads why every sign on a flipped axis is the other one.
   if (wcsFlip) note("WCS " + wcsFlip.split("").join(" AND ") + " FLIPPED - PROGRAM MIRRORED");
+  if (wcsAt && wcsAt !== wcsWord) {
+    var mode = retractMode();
+    var m = typeof machine !== "undefined" ? machine : null;
+    if (!(mode === "g28" || mode === "g30" || (mode === "g53" && m && has(m.safeRetractZ)))) {
+      var how = mode === "none"
+        ? "choose a retract mode with a machine safe-Z lift, or post with \"One file per setup\""
+        : "state the Z axis's safe_retract in the machine file, or post with \"One file per setup\"";
+      msg("work offset changed from " + wcsAt + " to " + wcsWord + " inside one program with no lift to a machine safe Z - " + how);
+    }
+  }
+  wcsAt = wcsWord;
   block(["G17", "G90", wcsWord, "G40", tlo ? "G49" : "", "G80"]);
   planeG = 17;              // the preamble states the plane
   if (toolWait) {
@@ -731,7 +746,7 @@ function startPreamble() {
     if (tlo || toolManual) block(["G43", "H" + ni(tNo)]);
     // #1596: Z up again before the section's first X/Y move - M6 (a
     // manual change, an ATC remap) may leave Z anywhere.
-    liftZ();
+    wcsLifted = liftZ() && retractMode() !== "none";  // #9963
     toolWait = false;
   }
   var touchProbe = spindleWait && !(sRpm > 0);
@@ -756,6 +771,7 @@ function endPreamble() {
   sectionMode = null;
   missingEntryA = false;
   aSection = null;           // #6743: the next section indexes afresh
+  idxName = ""; idxWord = null; idxDone = false;  // ... and states its setup's angle afresh
   aNow = null;               // ... and restates A: an operator may stop and jog between sections
   smoothOff();
   if (inCycle) block(["G80"]);
@@ -929,7 +945,7 @@ function upright(p) {
   if (!has(p.A) && !has(p.B) && !has(p.C)) return true;
   if (!tiltRefused) {
     tiltRefused = true;
-    msg("tilted move" + inOp() + " - the LinuxCNC post is 3-axis and writes no rotary words");
+    msg(headTilt(p, "LinuxCNC", inOp()) || "tilted move" + inOp() + " - the LinuxCNC post is 3-axis and writes no rotary words");
   }
   return false;
 }
@@ -956,6 +972,8 @@ var aNext = null;
 function indexFor(p, what) {
   aNext = null;
   if (missingEntryA) return false;
+  var head = headTilt(p, "LinuxCNC", inOp());  // #9864: tip() turns the positions with the part
+  if (head) return aRefuse(head);
   var ax = aRotary();
   var tilted = has(p.A) || has(p.B) || has(p.C);
   if (ax.wrapped) {
@@ -1001,7 +1019,11 @@ function indexFor(p, what) {
     aNext = { a: to, word: tw };
     return true;
   }
-  var word = ax.sign * a;
+  // A setup that the rotary turns: its moves are upright in the turned
+  // position, and only the word is the setup's.
+  var ofSetup = !tilted && idxWord !== null;
+  if (ofSetup && idxName !== "A") return aRefuse("setup angle " + idxName + fa(idxWord) + inOp() + " - the one rotary of " + mName() + " is A");
+  var word = ofSetup ? idxWord : ax.sign * a;
   if (ax.travel && (word < ax.travel[0] - A_EPS || word > ax.travel[1] + A_EPS)) {
     return aRefuse("A" + fa(word) + inOp() + " is beyond the A axis travel " + fa(ax.travel[0]) + ".." + fa(ax.travel[1]) + " degrees");
   }
@@ -1018,6 +1040,7 @@ function indexFor(p, what) {
     block(["G0", "A" + fa(word)]);
     aNow = word;
     xyUnknown = true;                    // the next move restates X Y first
+    if (ofSetup) acrossHigh();
   }
   aSection = a;
   return true;
@@ -1065,9 +1088,47 @@ var TURN_TOL = 0.005;    // mm (0.0002 in)
 var TURN_MAX = 256;
 var g93 = false;         // the control is in G93 (inverse time)
 function g94() { if (g93) { block(["G94"]); g93 = false; } }
+// ---- a setup that a rotary turns (PARAM IndexRotary, IndexAngle)
+// The setup holds the part turned, and its moves are written as they are:
+// arcs, canned cycles and probing need no other frame. An A about X turns in
+// indexFor. This is any other lone rotary that the machine file states (a B
+// about Y, a C platter): Z up in the chosen retract form, then the word
+// alone. The angle is the control's own word, so no sign is applied here.
+var idxName = "";        // the rotary this section's setup names
+var idxWord = null;      // the angle its setup states; null: none
+var idxDone = false;     // the section has its angle
+// The tool stands at the height of the lift over a part that has turned: it
+// goes across there, and only then comes down (as at a new work offset).
+function acrossHigh() { wcsNew = true; wcsLifted = true; }
+function setupTurn(what) {
+  if (idxWord === null || idxDone) return true;
+  var rs = (typeof machine !== "undefined" && machine && machine.rotaries) || [];
+  var r = rs.length === 1 && String(rs[0].name || "").toUpperCase() === idxName ? rs[0] : null;
+  var word = idxName + fa(idxWord);
+  if (!r || !/^[ABC]$/.test(idxName)) return aRefuse("setup angle " + word + inOp() + " - " + mName() + " does not state that rotary alone");
+  if (r.rollover === true) return aRefuse("setup angle " + word + inOp() + " - " + mName() + " states a rotary that rolls over (WRAPPED_ROTARY), which reads the angle as another move; state rollover false");
+  var inv = (machine && machine.invertedAxes) || [];
+  if (inv.length > 0 || wcsFlip) return aRefuse((what || "move") + inOp() + " on " + mName() + " with an inverted axis or a flipped WCS - a setup angle is not verified on a mirrored program");
+  var t = r.travel;
+  if (t && t.length === 2 && has(t[0]) && has(t[1]) && (idxWord < t[0] - A_EPS || idxWord > t[1] + A_EPS)) {
+    return aRefuse("setup angle " + word + inOp() + " is beyond the travel " + fa(t[0]) + ".." + fa(t[1]) + " degrees");
+  }
+  if (retractMode() === "none") return aRefuse("setup angle " + word + inOp() + " - the post turns a rotary only after Z goes up, and the Retract option None states no height; choose G53, G28 or G30");
+  if (!aNoted) {
+    aNoted = true;
+    note(idxName + " TURNS THE PART - " + wcsWord + " ZERO ON ITS CENTERLINE");
+    note("NO CLAMP CODE - RELEASE ANY MANUAL ROTARY CLAMP");
+  }
+  if (!liftZ()) return false;            // refused by name already (safeZ)
+  block(["G0", word]);
+  xyUnknown = true;
+  acrossHigh();
+  idxDone = true;
+  return true;
+}
 // The motion gate every motion hook calls.
 function motionFor(p, what) {
-  if (!aRotary()) return upright(p);
+  if (!aRotary()) return upright(p) && setupTurn(what);
   if (!indexFor(p, what)) return false;
   if (!aNext) g94();
   return true;
@@ -1191,6 +1252,23 @@ function turnMove(p, rapid) {
 // verified height to traverse at: refused by name, and the move (with
 // every later one while X/Y stay unknown) is not written.
 var xyUnknown = true;
+var wcsAt = "";
+// #9963: the work offset changed since the last traverse. The clearance
+// height is a height of the new datum, and the tool still stands over the
+// part of the old one: down first can drive it into that part. So the
+// section lifts Z by the user's retract choice (liftZ), goes across at that
+// height and only then comes down (xyFirst). The option None writes no
+// lift: the program cannot know how the two datums lie to each other
+// (#10000).
+var wcsLast = "";             // the offset word of the section before
+var wcsNew = false;           // true until the first traverse in the new offset
+var wcsLifted = false;        // this section's preamble wrote the lift, after its last stop
+function offsetSeen() {
+  wcsLifted = false;
+  if (wcsLast !== "" && wcsLast !== wcsWord) wcsNew = true;
+  wcsLast = wcsWord;
+  if (wcsNew && retractMode() !== "none" && (retractMode() !== "g53" || safeZ() !== null)) xyUnknown = true;  // also with no TOOL record
+}
 function traverseZ(z) {
   var c = has(clearZ) ? clearZ : (has(hopZ) ? hopZ : null);
   if (c === null) return null;
@@ -1205,6 +1283,7 @@ function xyFirst(x, y, z) {
     if (!has(z)) return true;
     var q = tip(x, y, z);
     block(["G0", "X" + fu(q[0]), "Y" + fu(q[1])]);
+    wcsNew = false;
     xyUnknown = false;
     return true;
   }
@@ -1216,9 +1295,17 @@ function xyFirst(x, y, z) {
     }
     return false;
   }
-  block(["G0", wo("Z", tz, orgZ)]);
+  // #9963: across at the lift height, then down. A lift that is refused
+  // (it named itself) or that the option leaves out keeps the old order.
+  if (wcsNew && (wcsLifted || (retractMode() !== "none" && liftZ()))) {
+    block(["G0", wo("X", x, orgX), wo("Y", y, orgY)]);
+    block(["G0", wo("Z", tz, orgZ)]);
+  } else {
+    block(["G0", wo("Z", tz, orgZ)]);
+    block(["G0", wo("X", x, orgX), wo("Y", y, orgY)]);
+  }
   traversedAt = tz;
-  block(["G0", wo("X", x, orgX), wo("Y", y, orgY)]);
+  wcsNew = false;
   xyUnknown = false;
   return true;
 }

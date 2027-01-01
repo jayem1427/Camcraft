@@ -339,17 +339,29 @@ pub fn tool_number_of(world: &World, entity: &Entity) -> Option<u32> {
 /// the operation back starts from [`stored_operation_of`].
 #[must_use]
 pub fn operation_of(world: &World, entity: &Entity) -> Option<Operation> {
-    let (op, open) = entity.entity_view(world).try_get::<(&Operation, Option<&OpenFeeds>)>(|(o, open)| (o.clone(), open.copied()))?;
+    let (op, mut open) = entity.entity_view(world).try_get::<(&Operation, Option<&OpenFeeds>)>(|(o, open)| (o.clone(), open.copied()))?;
+    let op = match crate::hole_angles::leader_of(world, entity) {
+        Some((_, first)) => {
+            open = Some(crate::open_feeds::of(world, &first));
+            crate::hole_angles::with_settings(world, op, &first)
+        }
+        None => op,
+    };
     Some(match open {
         Some(open) => crate::open_feeds::running(world, op, open),
         None => op,
     })
 }
 
-/// The operation as the document stores it (`open_feeds`).
+/// The operation as the document stores it (`open_feeds`). One that drills
+/// another angle has the settings of its first operation (`hole_angles`).
 #[must_use]
 pub fn stored_operation_of(world: &World, entity: &Entity) -> Option<Operation> {
-    entity.entity_view(world).try_get::<&Operation>(|o| o.clone())
+    let op = entity.entity_view(world).try_get::<&Operation>(|o| o.clone())?;
+    Some(match crate::hole_angles::leader_of(world, entity) {
+        Some((_, first)) => crate::hole_angles::with_settings(world, op, &first),
+        None => op,
+    })
 }
 
 /// The entity's name, if it wears one. The cheap inverse of

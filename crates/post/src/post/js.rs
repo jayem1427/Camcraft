@@ -15,7 +15,7 @@
 //! (#4417, `tilt_chain`), JSON in and out, so that the post and the
 //! machine check share one tilt-chain rule.
 
-use super::{rotary_a::ROTARY_A_JS, PostError};
+use super::{head_tilt::HEAD_TILT_JS, rotary_a::ROTARY_A_JS, PostError};
 use boa_engine::context::ContextBuilder;
 use boa_engine::{Context, JsString, JsValue, NativeFunction, Source};
 use serde_json::Value;
@@ -44,6 +44,9 @@ pub struct Script {
     /// `PARAM AfterOperation`. Without it a section asking a stop or a
     /// trip home is refused by name - the script would run straight on.
     after_modes: bool,
+    /// The `setupIndex = true` manifest flag: the script turns the rotary
+    /// that `PARAM IndexAngle` states (`setup_index`).
+    setup_index: bool,
     /// Explicit floating-holder tapping, rather than legacy rigid TAP (#51).
     floating_tapping: bool,
     /// The `fineBoring = true` manifest flag (#1445): the script writes
@@ -122,7 +125,7 @@ impl Script {
         // #4417: the one tilt-chain rule, shared with the machine check.
         ctx.register_global_callable(JsString::from(super::tilt_chain::HOST_CALL), 1, NativeFunction::from_fn_ptr(super::tilt_chain::host_call)).map_err(|e| PostError::Script(format!("{e}")))?;
         let host = format!(
-            "var _maxOutputLines = {}; var _maxLineBytes = {}; var _maxOutputBytes = {}; var _maxMessages = {}; var _maxMessageBytes = {}; var _maxMessageTotalBytes = {}; var _outputOperation = {};\n{PRELUDE}\n{guards}\n{cb_guards}\n{}\n{tilt_chain}\n{}\n{}\n{}\n{cut_resume}\n{program_lines}\n{ROTARY_A_JS}\n{}",
+            "var _maxOutputLines = {}; var _maxLineBytes = {}; var _maxOutputBytes = {}; var _maxMessages = {}; var _maxMessageBytes = {}; var _maxMessageTotalBytes = {}; var _outputOperation = {};\n{PRELUDE}\n{guards}\n{cb_guards}\n{}\n{tilt_chain}\n{}\n{}\n{}\n{cut_resume}\n{program_lines}\n{ROTARY_A_JS}\n{HEAD_TILT_JS}\n{}",
             output_budget.max, super::js_host::MAX_LINE_BYTES, output_budget.max_bytes, super::js_host::MAX_MESSAGES, super::js_host::MAX_MESSAGE_BYTES, super::js_host::MAX_MESSAGE_TOTAL_BYTES, serde_json::to_string(operation)?,
             super::rotary_cap::ROTARY_CAP, super::arc_guard::ARC_GUARD_JS, super::arc_fit::ARC_FIT_JS, super::wire_offset::WIRE_OFFSET_JS, super::explain::EXPLAIN_JS,
             guards = limits::BUILTIN_GUARDS_JS, cb_guards = limits::CALLBACK_GUARDS_JS, tilt_chain = super::tilt_chain::TILT_CHAIN_JS, cut_resume = super::cut_resume::CUT_RESUME_JS, program_lines = super::program_lines::PROGRAM_LINES_JS,
@@ -131,7 +134,7 @@ impl Script {
         // A separate source keeps user diagnostics exactly 1-based, without offsets.
         limits::eval_top_level(&mut ctx, cps, limits::TOP_LEVEL_STEPS, spent)?;
         let mut s = Self {
-            ctx, present: Vec::new(), coolant_modes: false, live_tooling: false, after_modes: false,
+            ctx, present: Vec::new(), coolant_modes: false, live_tooling: false, after_modes: false, setup_index: false,
             floating_tapping: false, fine_boring: false, axis_inversion: false, probe_axis_inversion: false,
             thread_hands: false, continuous_threading: false, mill_spindle_reverse: false, left_hand_tapping: false,
             wire_edm: false, output_budget, wcs_rotation: false,
@@ -148,6 +151,7 @@ impl Script {
         s.coolant_modes = s.flag("coolantModes");
         s.live_tooling = s.flag("liveTooling");
         s.after_modes = s.flag("afterModes");
+        s.setup_index = s.flag("setupIndex");
         s.floating_tapping = s.flag("floatingTapping");
         s.fine_boring = s.flag("fineBoring");
         s.mill_spindle_reverse = s.flag("millSpindleReverse");
@@ -329,6 +333,12 @@ impl Script {
     /// `PARAM AfterOperation` and writes the stop or home (#110).
     pub fn reads_after_operation(&self) -> bool {
         self.after_modes
+    }
+
+    /// True when the script declares `setupIndex = true` - it turns the
+    /// rotary that `PARAM IndexAngle` states.
+    pub fn reads_setup_index(&self) -> bool {
+        self.setup_index
     }
 
     pub fn voices_floating_tapping(&self) -> bool {

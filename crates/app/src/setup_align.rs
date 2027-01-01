@@ -325,9 +325,17 @@ pub fn axis_quat(axis: usize, deg: f64) -> Option<[f64; 4]> {
     if !deg.is_finite() || axis > 2 {
         return None;
     }
+    let (s, c) = half_turn(deg);
+    let mut q = [0.0, 0.0, 0.0, c];
+    q[axis] = s;
+    Some(q)
+}
+
+/// Sine and cosine of half of `deg`, exact for the quarter turns.
+pub(crate) fn half_turn(deg: f64) -> (f64, f64) {
     let turn = deg.rem_euclid(360.0);
     let h = std::f64::consts::FRAC_1_SQRT_2;
-    let (s, c) = if turn == 0.0 {
+    if turn == 0.0 {
         (0.0, 1.0)
     } else if turn == 90.0 {
         (h, h)
@@ -337,10 +345,7 @@ pub fn axis_quat(axis: usize, deg: f64) -> Option<[f64; 4]> {
         (h, -h)
     } else {
         (0.5 * turn.to_radians()).sin_cos()
-    };
-    let mut q = [0.0, 0.0, 0.0, c];
-    q[axis] = s;
-    Some(q)
+    }
 }
 
 /// The rotation for (about X, about Y, about Z) degrees, applied X first,
@@ -482,6 +487,9 @@ fn verified_for_machine(kind: crate::machine::Kind, params: &crate::operation::O
 #[must_use]
 pub fn generation_problem(world: &World, op: &crate::schema::Operation) -> Option<String> {
     let setup = crate::setup::effective(world, op.setup.as_deref())?;
+    if let Some(why) = crate::setup_index::problem(world, Some(&setup)) {
+        return Some(why);
+    }
     stored(world, &setup)?;
     let head = format!("setup '{setup}' holds the part turned (part alignment)");
     let kind = crate::machine::kind_of_setup(world, Some(&setup));

@@ -11,7 +11,7 @@ use crate::state::{State, UiTarget};
 use super::super::issues_card::{rows::Fix, setup_refusals::MODEL_ORIGIN_RIGHT};
 use super::super::layout::{self, group, group_open};
 use super::super::{
-    fixtures_page, machine_grid, setup_orient_pick, setup_part_in_spindle_row, setup_relative_pick, setup_settings_page, setup_sheet_job_row,
+    fixtures_page, machine_grid, setup_index_row, setup_orient_pick, setup_part_in_spindle_row, setup_relative_pick, setup_settings_page, setup_sheet_job_row,
     setup_stock_pick, setup_wcs_pick, setup_workholding_row, stock_page, tool_list_page, wcs_footer, wcs_page, wcs_pick_row,
 };
 
@@ -94,7 +94,10 @@ pub(super) fn work_zero_more(ui: &mut Ui, state: &mut State, ctx: Option<&str>) 
             layout::note(ui, setup_settings_page::ORIENT_HELP);
             // #771: plane orientation and orientation point.
             setup_orient_pick::section(ui, state, name);
-            setup_relative_pick::picker(ui, state, name);
+            // While a rotary angle states how the part sits, no other row can.
+            if !setup_index_row::row(ui, state, name) {
+                setup_relative_pick::picker(ui, state, name);
+            }
         });
         // #1926: the feature picks that set the origin and the axes.
         group(ui, wcs_pick_row::GROUP, None, |ui| wcs_pick_row::row(ui, state, name));

@@ -20,21 +20,9 @@ use crate::geometry::source_faces::SourceFaces;
 use crate::operation::FeatureSel;
 use crate::pick::SourcePartition;
 use crate::pick::feature_graph::feature_edges_in;
-use crate::schema::Operation;
-
-use super::stores;
 
 /// The pick's kind, as the report and the review line name it.
 pub(super) const NOUN: &str = "edge";
-
-/// `op` holds a `Chain` pick on the model named `model`.
-pub(super) fn holds_chain_pick(op: &Operation, model: &str) -> bool {
-    let mut found = false;
-    stores::for_each_pick(op, |g| {
-        found |= g.entity == model && matches!(g.feature, FeatureSel::Chain(_));
-    });
-    found
-}
 
 /// One side of the follow: the features, the facets they were built from,
 /// and the record over those facets.

@@ -63,6 +63,7 @@ pub mod step_units;
 pub mod sketch_data;
 // #4581: move chains between layers, split a drawing of several parts.
 pub mod sketch_edit;
+pub mod sketch_hatch;
 // #3194: shapes stated by their dimensions, compiled to sketch outlines.
 pub mod part_paths;
 pub mod sketch_recipe;
@@ -76,6 +77,8 @@ pub mod outline_text;
 pub mod source_follow;
 // #4215: chain picks follow the SolidCraft faces they join at a re-import.
 pub mod source_chains;
+// The same B-rep face in two revisions of a STEP model, for that follow.
+pub mod surface_match;
 // #6374: a modeled through thread replaced by a plain bore (pure facets).
 pub mod thread_plug;
 // #6374: the modeled threads a STEP import found (plain data).

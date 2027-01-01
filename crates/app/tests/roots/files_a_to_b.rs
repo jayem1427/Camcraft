@@ -9,6 +9,10 @@
 mod f0_accessory_collisions;
 #[path = "../adaptive_fig8_crossing.rs"]
 mod f0_adaptive_fig8_crossing;
+#[path = "../adaptive_floor_stock.rs"]
+mod f0_adaptive_floor_stock;
+#[path = "../adaptive_full_width.rs"]
+mod f0_adaptive_full_width;
 #[path = "../adaptive_pass_start.rs"]
 mod f0_adaptive_pass_start;
 #[path = "../adaptive_pinch.rs"]
@@ -73,8 +77,12 @@ mod f0_block_in_an_empty_vise;
 mod f0_block_in_plain_vise;
 #[path = "../block_in_soft_jaw.rs"]
 mod f0_block_in_soft_jaw;
+#[path = "../block_in_mod_vise.rs"]
+mod f0_block_in_mod_vise;
 #[path = "../block_in_the_bed.rs"]
 mod f0_block_in_the_bed;
+#[path = "../block_in_the_screw_housing.rs"]
+mod f0_block_in_the_screw_housing;
 #[path = "../block_under_a_grip_step.rs"]
 mod f0_block_under_a_grip_step;
 #[path = "../bore_core.rs"]

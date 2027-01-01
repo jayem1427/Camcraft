@@ -255,6 +255,10 @@ path in the label. Check this path when two scripts have similar names.
 - **LinuxCNC:** the header clears G92 offsets and states G97. In preview
   mode the probe measure check is guarded. The comment guard also finds
   active comment keywords written with spaces, and PYRELOAD.
+- **LinuxCNC, a setup turned by a rotary:** each section starts with
+  `G53 G0 Z`, then the angle of its setup, for example `G0 A90` or `G0 B90`,
+  and then the move across. Drill cycles and arcs stay as they are. See
+  [A setup turned by a rotary](@/guide/set-up/setups.md#a-setup-turned-by-a-rotary).
 - **LinuxCNC, manual tool change:** on a machine that states
   `tooling.tool_change: "manual"`, the post writes `M5`, a message that
   names the tool, and `M0` after each `T<n> M6`. The program continues
@@ -407,7 +411,7 @@ path in the label. Check this path when two scripts have similar names.
   A program near a pole, or one with a limited stroke, can therefore post
   different rotary words than before.
 - **AC trunnion datum:** a setup can state where its AC trunnion A pivot
-  stands and the point its work offset is set on (Setup > Machine; MCP
+  stands and the point its work offset is set on (Library > Machines…; MCP
   `set_setup_trunnion`). The Mach4 post writes the program from that datum,
   and a post that cannot read it is refused by name. One file refuses setups
   that share one work offset with different resolved datum shifts. The
@@ -611,12 +615,15 @@ The post is a gate. It writes the program only when all of these hold:
   the part, no move strikes a fixture, and no move exceeds a limit the
   mounted machine states, such as axis travel or spindle speed.
 
-An Adaptive fallback to **Offset rings** raises a visible advisory
-warning with the number of affected areas. For example, one area the
-planner could not cut adaptively appears as "Adaptive fell back to
-Offset rings on 1 area". Read the toolpath notes for each area and its
-reason. This warning does not hold the post because the rings are
-verified; collision and gouge warnings still block it.
+An Adaptive fallback to **Offset rings** raises a warning with the
+number of affected areas, and it holds the post. For example, one area
+the planner could not cut adaptively appears as "Adaptive fell back to
+Offset rings on 1 area". The rings do not keep the optimal load: they
+open with a cut at the full tool width, at the feed set for the Adaptive
+load. Read the toolpath notes for each area and its reason. To post,
+change the area or the tool until the Adaptive plan cuts it, or cut the
+area with a Pocket operation on the Offset rings strategy and a feed for a full-width cut. A
+"Pass starts at" fallback on a Pocket or Offset operation stays advisory.
 
 For part-source Engrave and Trace, simulation accepts the intended mark
 only on the selected part or parts. Neighbouring parts remain subject to

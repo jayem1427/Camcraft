@@ -369,6 +369,9 @@ impl DeleteOperation {
         };
         let operation = model::stored_operation_of(world, &entity)
             .ok_or_else(|| CommandError::Invalid(format!("'{name}' is not an operation")))?;
+        if let Some(why) = crate::hole_angles::hold_refusal(world, name) {
+            return Err(CommandError::Invalid(why));
+        }
         let cache = model::toolpath_of(world, &entity);
         Ok(DeleteOperation {
             name: name.to_string(),

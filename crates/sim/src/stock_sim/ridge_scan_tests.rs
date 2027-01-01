@@ -137,7 +137,7 @@ fn agree(case: &Case, seen: &mut Seen) {
     let ny = (((by1 - by0 + 2.0 * margin) / cell).ceil() as usize).max(1);
     let part = part_surface(&case.facets, x0, y0, cell, nx, ny);
     let floor = cell * cell / (2.0 * (r - skin));
-    let lat = Lattice { part: &part, x0, y0, cell, nx, ny };
+    let lat = Lattice { part: &part, x0, y0, cell, nx, ny, scope: None };
     let (rr, params) = (r - skin, (r, tol, floor, skin));
     let band = rr + tol + floor;
     let reach = reach(rr, band, tol);
@@ -386,7 +386,7 @@ fn the_scan_hands_each_point_few_segments() {
     let margin = r + cell;
     let nx = ((40.0 + 2.0 * margin) / cell).ceil() as usize;
     let part = part_surface(&case.facets, -margin, -margin, cell, nx, nx);
-    let lat = Lattice { part: &part, x0: -margin, y0: -margin, cell, nx, ny: nx };
+    let lat = Lattice { part: &part, x0: -margin, y0: -margin, cell, nx, ny: nx, scope: None };
     let surface = part.iter().filter(|t| t.is_finite()).count() as u64;
     let params = (r, 0.02, cell * cell / (2.0 * r), 0.0);
     let (_, asked, looked) = ridge_rest_by(&case.facets, &case.segs, &case.arcs, &case.rings, &lat, params, SegIndex::new);
@@ -396,4 +396,41 @@ fn the_scan_hands_each_point_few_segments() {
         "{looked} segments handed out for {asked} points ({} each) of {n} segments",
         looked / asked.max(1)
     );
+}
+
+/// A cusp on ground outside the scope is another pass's: the wide lane of a
+/// raster reads as scallop with no scope, and not where the scope ends short
+/// of it. The fill of the scope agrees with the region at each column.
+#[test]
+fn a_cusp_outside_the_scope_is_not_this_pass() {
+    use crate::geo2d::Loop;
+    let (r, tol, side) = (3.0, 0.01, 20.0);
+    let facets = plate(side);
+    // Lanes 0.4 mm apart, and none between Y 8 and 12.
+    let lanes = (0..=50).map(|i| f64::from(i) * 0.4).filter(|y| !(8.1..11.9).contains(y));
+    let moves: Vec<Move> = lanes.map(|y| feed(p3(0.0, y, 0.0), p3(side, y, 0.0))).collect();
+    let (segs, arcs, ids) = center_segments_tagged(&moves, r, tol * 0.25);
+    let (cell, margin) = (r / 8.0, r + r / 8.0);
+    let n = ((side + 2.0 * margin) / cell).ceil() as usize;
+    let part = part_surface(&facets, -margin, -margin, cell, n, n);
+    let quad = |y0: f64, y1: f64| {
+        let at = Point2::new;
+        Loop::new(vec![at(0.0, y0), at(side, y0), at(side, y1), at(0.0, y1)]).expect("loop")
+    };
+    let read = |scope: Option<&Region>| {
+        let lat = Lattice { part: &part, x0: -margin, y0: -margin, cell, nx: n, ny: n, scope };
+        if let Some(s) = scope {
+            for (i, inside) in lat.scoped().into_iter().enumerate() {
+                let q = Point2::new(-margin + ((i % n) as f64 + 0.5) * cell, -margin + ((i / n) as f64 + 0.5) * cell);
+                assert_eq!(inside, s.contains(q), "{q:?}");
+            }
+        }
+        ridge_rest(&facets, &segs, &arcs, &ids, &lat, (r, tol, cell * cell / (2.0 * r), 0.0)).scallop_mm
+    };
+    let whole = read(None);
+    assert!(whole > 0.5, "4 mm between lanes of a 6 mm ball: {whole}");
+    let other = Region::new(vec![quad(0.0, 7.9), quad(12.1, side)]).expect("region");
+    assert!(read(Some(&other)) < tol, "the lane is outside");
+    let over = Region::new(vec![quad(0.0, side)]).expect("region");
+    assert_eq!(read(Some(&over)), whole, "the lane is inside");
 }

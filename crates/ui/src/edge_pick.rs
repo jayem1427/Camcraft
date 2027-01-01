@@ -91,9 +91,10 @@ fn setup_of(state: &State) -> Option<String> {
 }
 
 fn take_loop(state: &mut State, pick: GeoSel) {
-    let ring = match operation::extend_to_loop_in(
+    let ring = match operation::extend_to_loop_on(
         &state.world,
         setup_of(state).as_deref(),
+        state.op_ui.params.tilt(),
         std::slice::from_ref(&pick),
     ) {
         Ok(ring) => ring,

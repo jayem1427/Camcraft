@@ -344,3 +344,18 @@ fn a_boundary_on_a_drawn_outline_is_held_with_it() {
     c.ok("redraw_on_part", json!({ "name": "Part outline" }));
     c.cuts_clean("Clear");
 }
+
+/// The same lines again after the part changed under them: the cut is still
+/// generated and judged again.
+#[test]
+fn a_redraw_with_the_same_lines_leaves_no_old_verdict() {
+    let mut c = Client::new("verdict", &[BOSS]);
+    c.ok("add_spiral_cut", json!({ "drawing": spiral(6.9), "params": { "stepdown": 4.0 } }));
+    c.cuts_clean("Contour1");
+    let old = c.chain("Clearing spiral");
+    // A step beside the boss, under the depth that is read.
+    c.save_part(&[BOSS, [[12.0, -6.0, 2.0], [18.0, 6.0, 2.05]]]);
+    c.ok("redraw_on_part", json!({ "name": "Clearing spiral" }));
+    assert_eq!(c.chain("Clearing spiral"), old);
+    assert_eq!(c.status("Contour1"), "stale");
+}

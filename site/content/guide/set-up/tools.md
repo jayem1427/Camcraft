@@ -7,14 +7,14 @@ aliases = ["guide/tools/"]
 
 ## Create and edit a tool
 
-Open {{ <icon name="tools" /> }} **Tools** at the left of the ribbon. Choose **New...**, then **New tool…**, give the
+Open {{ <icon name="tools" /> }} **Library > Tools…** in the bar. Choose **New...**, then **New tool…**, give the
 tool a unique name, and select its type. Enter its cutter, flute, shank,
 holder, speed and feed values. Choose **Add tool** to save it.
 
-**Tools** opens the separate **Tool library** window, not a dock pane.
-You can keep it open beside the viewport while Properties shows another
-subject. The old Tool library dock tab is gone. **View > Tool library…**
-also opens the window. On **Cutting tools**, choose **Document** for the
+**Library > Tools…** in the bar opens the separate **Tool library** window,
+not a dock pane. You can keep it open beside the viewport while Properties
+shows another subject. The old Tool library dock tab is gone. The command
+search (key **S**, text "Tools") also opens the window. On **Cutting tools**, choose **Document** for the
 job's tools or **Catalog** for built-in tools. Tool type and name filters
 apply to both sources. **My library** shows your own tool components (see
 [Tool components and stacks](#tool-components-and-stacks)).
@@ -168,12 +168,12 @@ Slant-PRO, so a first Facing operation on that machine posts.
 
 ## Cutting data for wood and plastics
 
-On an operation's **Feeds** tab, open **Cutting data** and select
-**Workpiece material**. The choices include **Softwood**, **Hardwood**,
+On the **Stock** page select the **Material**. The choices include **Softwood**, **Hardwood**,
 **MDF**, **Plywood**, **Acrylic (PMMA)** and **HDPE**. The list also has
 the metal **Copper (C11000)**, with its own cutting data rows. State the tool's
-**Tool material** and **Flutes** too. The suggestion shows cutting speed,
-chip load, spindle rpm and feed. **Apply suggestion** writes the spindle
+**Tool material** and **Flutes** too. On an operation's **Feeds** tab,
+**Cutting data** shows the suggested cutting speed, chip load, spindle rpm
+and feed. **Use suggestion** writes the spindle
 and feed as one undoable change; first apply or revert any other edits
 on the operation page.
 
@@ -459,8 +459,8 @@ for the fields, validation and current limits.
 ## Import and export
 
 **Export library…** writes all document tools to a `.camtools` file, a
-Tormach PathPilot `.csv` tool table, or a Hurco WinMax `.TCM` library
-(selected by the save filter or extension).
+Tormach PathPilot `.csv` tool table, a Hurco WinMax `.TCM` library, or a
+LinuxCNC `.tbl` tool table (selected by the save filter or extension).
 If the chosen filename has no extension, CamCraft adds `.camtools`.
 The native format is JSON with `format: "camcraft-tools"`, a `version`,
 `units: "mm"` and a `tools` array of `{name, definition}` records.
@@ -475,8 +475,8 @@ inches. Controller tool numbers belong to the document and are not stored
 in `.camtools` definitions.
 
 **Import library…** accepts `.camtools` or `.json` files in this native
-format, Tormach PathPilot `.csv` mill tool tables, and Hurco WinMax
-`.TCM` tool libraries. It also accepts a bare JSON array of `{name,
+format, Tormach PathPilot `.csv` mill tool tables, Hurco WinMax
+`.TCM` tool libraries, and LinuxCNC `.tbl` tool tables. It also accepts a bare JSON array of `{name,
 definition}` records, such as the tools listed by MCP `get_job`. A
 `.json` extension alone does not make a vendor library compatible. Fusion
 and HSMWorks library formats are not supported.
@@ -507,7 +507,7 @@ An import is one undo step. The result states which tools were added,
 renamed, skipped, updated, replaced or removed, and which holders arrived.
 See [CLI](@/guide/automate/cli.md) and [MCP](@/guide/automate/mcp.md) for headless exchange.
 
-## Machine tool tables (Tormach PathPilot and Hurco WinMax)
+## Machine tool tables (Tormach PathPilot, Hurco WinMax and LinuxCNC)
 
 CamCraft imports and exports controller tool tables so the tool numbers
 and diameters in your job match your machine or simulator without re-typing
@@ -589,6 +589,47 @@ carry: the import gives a tool with a gauge length a holder of twice the
 shank diameter, at least 20 mm. A wider holder, such as a library holder,
 is refused by name; use `.camtools` to keep it.
 
+### LinuxCNC (.tbl)
+
+The tool table of a LinuxCNC machine is the file that `TOOL_TABLE` in the
+machine's `.ini` names, often `tool.tbl`. LinuxCNC keeps the measured tool
+lengths (`Z`) in it, so an export **edits** the table and does not replace it.
+
+**Send CamCraft tools to the machine:**
+
+1. Give each tool the number you want to post.
+2. Match the document units to the machine's units.
+3. Close LinuxCNC, or be ready to reload the tool table in its screen.
+   LinuxCNC writes this file itself and can write its old table over yours.
+4. Choose **Export library…** and save over the table, or over a copy of it.
+
+| In the table | What the export does |
+| --- | --- |
+| A tool the document has (same `T`) | Writes its diameter (`D`) and its name (the comment). Keeps `Z`, the pocket and each other offset |
+| A tool the document does not have | Keeps the line as it is |
+| A tool the table does not have | Adds a line with a free pocket and no length |
+
+The status line names each tool to measure: a new one, and one whose name or
+diameter changed, because its stored length can be that of another cutter.
+Measure it before you use it: a tool with no length has the length 0.
+
+The table does not state its length unit. A tool that both sides have with the
+same diameter proves it. When none does, the export compares the sizes: it
+refuses a table that looks like the other unit, and else asks you to check.
+
+The export refuses a file that is not a tool table, a table in the other
+length unit, and a lathe tool or torch. A refused export changes nothing.
+
+**Bring tools from the machine:** **Import library…** reads the tool number,
+the diameter and the comment (the tool's name). The table has no cutter type,
+so CamCraft reads the type and the flute count from words in the comment, such
+as `ball`, `drill`, `spot drill`, `thread mill` or `3 flute`; a tool with none
+of them is a flat end mill. Check each tool after the import. `Z` is a length
+offset and is not read as stick-out. A tool with a name and no diameter stays
+out, and the status line names it: give it a diameter in the table, or add it
+by hand with the same number. **Replace library** refuses such a table,
+because it would remove those tools from the document.
+
 ## Tool numbering
 
 **Tool number** sets the machine's controller number.
@@ -598,7 +639,7 @@ controller limit (`tooling.max_tool_number`, see
 [Machines](@/guide/check-and-post/machines.md)); every post refuses a tool
 number above it. The tool number supplies the posted `T` word and the
 length-offset number where that post uses one. Tools imported from a
-PathPilot `.csv` or Hurco `.TCM` table keep their file's controller
+PathPilot `.csv`, Hurco `.TCM` or LinuxCNC `.tbl` table keep their file's controller
 numbers (`T<n>`), and importing is one undoable step.
 
 Two different tools cannot use the same explicit number. A later post
@@ -612,7 +653,7 @@ numbers that match the real machine's tool table before posting.
 | Message or condition | Action |
 | --- | --- |
 | `the document has no tools to export` | Add a tool before exporting. |
-| `not a tool library`, `not a PathPilot mill tool table`, `not a Hurco WinMax .TCM file`, unsupported version or unsupported units | Use a valid `.camtools`, PathPilot `.csv`, or Hurco `.TCM` file. Keep PathPilot row 1 intact. |
+| `not a tool library`, `not a PathPilot mill tool table`, `not a Hurco WinMax .TCM file`, `not a LinuxCNC tool table`, unsupported version or unsupported units | Use a valid `.camtools`, PathPilot `.csv`, Hurco `.TCM`, or LinuxCNC `.tbl` file. Keep PathPilot row 1 intact. |
 | A tool appears twice, has no name, or has invalid sizes | Correct the named record. Sizes must be finite and valid for the tool type. |
 | Hurco tool type has no CamCraft tool kind | Remove or convert the named unsupported Hurco tool type (for example keyseat, dovetail, or back spotface). |
 | `tool number T<n> is already '<other>'s` | Use **Replace library** mode or renumber the conflicting document tool first. |

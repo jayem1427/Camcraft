@@ -7,18 +7,18 @@ use serde::{Deserialize, Serialize};
 
 use super::EntityDto;
 use super::file::PROJECT_VERSION;
-use super::part_sketch_dto::PART_SKETCH_PROJECT_VERSION;
+use super::finish_slope_version::FINISH_SLOPE_PROJECT_VERSION;
 use crate::drawn::{DrawShape, DrawSpec};
 use crate::schema::Drawn;
 
 /// Conditional: a profile is drawn from a part (`sketch.drawn`). An older
 /// reader ignores the unknown key: it would cut the old lines after the part
 /// changed, without a word. It must refuse the file by its version instead.
-/// Files without such a profile keep the version they had. 121 and 122 are
-/// taken by other steps in review (the adaptive floor stock, the slope range).
+/// Files without such a profile keep the version they had. It is
+/// this copy's own number: map it again when upstream takes it.
 pub const DRAWN_PROJECT_VERSION: u32 = 123;
 const _: () = assert!(
-    DRAWN_PROJECT_VERSION > PART_SKETCH_PROJECT_VERSION,
+    DRAWN_PROJECT_VERSION > FINISH_SLOPE_PROJECT_VERSION,
     "the step of the drawn profiles must stand above every other conditional step"
 );
 // This is not the next ladder number (see `max_chip_load_version.rs`).

@@ -22,6 +22,8 @@ links the ones the user chooses. It has no sketch editor of its own.
   as SolidCraft shows it. So a cut stays on its side of the metal when the part
   is turned over in the setup. When the sketch's own plane is turned over in the
   design, the cut is mirrored with the drawing and also asks for a review.
+- **A changed part makes the cuts stale.** An operation on a linked sketch is
+  judged against its part, so its stamp holds the part's geometry too.
 - **One undo step.** The body, the sketches and the picks change in the one
   `UpdateModel` of the re-import.
 - **A sketch that is gone cuts nothing.** When the design no longer gives a

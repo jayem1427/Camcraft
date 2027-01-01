@@ -246,6 +246,9 @@ pub enum ParamsDto {
     /// the kind fixes the ladder; every default the pocket needs, this
     /// arm states (the fields arrived with the kind, v43).
     Adaptive2D {
+        /// Absent is zero. A nonzero value steps the file (`adaptive_floor_version`).
+        #[serde(default, skip_serializing_if = "is_zero_f64")]
+        floor_stock: f64,
         /// M11.2 level transitions and links: absent is the kind's earlier shape.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         links: Option<LinksDto>,
@@ -762,6 +765,12 @@ pub enum ParamsDto {
         boundary_pass: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         boundary_feed: Option<f64>,
+        /// The slope range, degrees: absent is 0 and 90, every slope. Another
+        /// value steps the file (`finish_slope_version`).
+        #[serde(default, skip_serializing_if = "is_zero_f64")]
+        slope_from: f64,
+        #[serde(default = "default_slope_to", skip_serializing_if = "is_default_slope_to")]
+        slope_to: f64,
     },
     /// Declared at v48 with the deburr ride (M2.5 E B). `Deburr`'s
     /// automatic snake_case tag IS the clean word - no rename needed -
@@ -1658,6 +1667,15 @@ fn default_helix_radius() -> f64 {
 /// `false` is absent from the file, so legacy saves stay byte-identical.
 fn is_false(b: &bool) -> bool {
     !*b
+}
+
+/// The steepest slope of a 3D Finish with no slope range.
+fn default_slope_to() -> f64 {
+    90.0
+}
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip hook
+fn is_default_slope_to(v: &f64) -> bool {
+    *v == default_slope_to()
 }
 
 /// Default `true` for additive on-by-default flags (#2811 `waterlines`).

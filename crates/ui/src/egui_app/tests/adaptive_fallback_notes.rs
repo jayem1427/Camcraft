@@ -1,5 +1,5 @@
 //! #7155: the warning "Adaptive fell back to Offset rings ... the notes
-//! name each one and why" points the user to the notes, so the op page's
+//! name each area and why" points the user to the notes, so the op page's
 //! status details show each note that the warning counts
 //! (`machining2d::rings_fallbacks`), 2D and 3D (a level's note is said
 //! by its Z).
@@ -81,7 +81,7 @@ fn the_op_page_shows_each_note_the_fallback_warning_points_to() {
     assert_eq!(fell.len(), 1, "the fixture falls back once: {notes:?}");
     let (_, _, details) = status_text(&state, OP);
     assert!(
-        details.iter().any(|d| d.contains("Adaptive fell back to Offset rings on 1 area") && d.contains("the notes name each one")),
+        details.iter().any(|d| d.contains("Adaptive fell back to Offset rings on 1 area") && d.contains("the notes name each area and why")),
         "the warning: {details:?}"
     );
     let note = fell[0];

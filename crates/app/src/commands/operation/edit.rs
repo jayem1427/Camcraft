@@ -86,6 +86,7 @@ impl EditOperationParams {
             validate_spindle_rpm(world, &prev.tool, &prev.params, rpm)?;
         }
         let next = Operation { spindle_rpm, ..prev.clone() };
+        Self::own_edit(world, name, &next)?;
         Ok(EditOperationParams { name: name.to_string(), review: Default::default(), open: None, prev, next })
     }
 
@@ -103,6 +104,7 @@ impl EditOperationParams {
             return Err(CommandError::Invalid(why.into()));
         }
         let next = Operation { coolant, ..prev.clone() };
+        Self::own_edit(world, name, &next)?;
         Ok(EditOperationParams { name: name.to_string(), review: Default::default(), open: None, prev, next })
     }
 
@@ -119,6 +121,7 @@ impl EditOperationParams {
             return Err(CommandError::Invalid(why.into()));
         }
         let next = Operation { after, ..prev.clone() };
+        Self::own_edit(world, name, &next)?;
         Ok(EditOperationParams { name: name.to_string(), review: Default::default(), open: None, prev, next })
     }
 
@@ -128,7 +131,13 @@ impl EditOperationParams {
     pub fn with_suppressed(world: &World, name: &str, suppressed: bool) -> Result<Self, CommandError> {
         let prev = Self::current(world, name)?;
         let next = Operation { suppressed, ..prev.clone() };
+        Self::own_edit(world, name, &next)?;
         Ok(EditOperationParams { name: name.to_string(), review: Default::default(), open: None, prev, next })
+    }
+
+    /// A line of another angle has the settings of its first operation.
+    fn own_edit(world: &World, name: &str, next: &Operation) -> Result<(), CommandError> {
+        crate::hole_angles::edit_refusal(world, name, next).map_or(Ok(()), |why| Err(CommandError::Invalid(why)))
     }
 
     fn current(world: &World, name: &str) -> Result<Operation, CommandError> {
@@ -280,6 +289,7 @@ impl EditOperationParams {
         };
         let was = open_feeds::of(world, &entity);
         let next = Operation { params, stamp: None, area, spindle_rpm, ..prev.clone() };
+        Self::own_edit(world, name, &next)?;
         let review = crate::commands::turn_places::Review::edit(world, name, &prev, &next, Default::default());
         Ok(EditOperationParams { name: name.to_string(), prev, next, review, open: Some((was, open_feeds::OpenFeeds::default())) })
     }
@@ -333,6 +343,9 @@ impl ChangeOperationKind {
         };
         let prev = model::stored_operation_of(world, &entity)
             .ok_or_else(|| CommandError::Invalid(format!("'{name}' is not an operation")))?;
+        if let Some(why) = crate::hole_angles::kind_refusal(world, name) {
+            return Err(CommandError::Invalid(why));
+        }
         let mut params = operation::retype_params(&prev.params, kind);
         // #7910: a Face made by the retype finishes at the part top too.
         operation::seed_face_plane(world, prev.setup.as_deref(), &mut params);

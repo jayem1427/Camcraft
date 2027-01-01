@@ -262,7 +262,8 @@ impl UpdateModel {
     #[must_use]
     pub fn with_source_faces(mut self, source_faces: Option<Arc<SourceFaces>>) -> Self {
         self.source_faces = source_faces;
-        // #3915: the new record is here, so the picks can follow it.
+        // #3915: the new record is here, so the picks can follow it; with
+        // no names on one side, the picks that are gone are reported.
         self.follow.plan(&self.name, self.prev_facets.as_ref(), &self.mesh.facets, self.source_faces.as_ref());
         self
     }
@@ -273,11 +274,15 @@ impl UpdateModel {
     #[must_use]
     pub fn with_brep_faces(mut self, brep_faces: Option<Arc<BrepFaces>>) -> Self {
         self.brep_faces = brep_faces;
+        if let Some(table) = &self.brep_faces {
+            self.follow.with_brep(&self.name, self.prev_facets.as_ref(), &self.mesh.facets, table);
+        }
         self
     }
 
     /// State the sketches of the design the new mesh came from, after
-    /// [`UpdateModel::with_source_faces`]: the model's linked sketches and the
+    /// [`UpdateModel::with_source_faces`] and [`UpdateModel::with_brep_faces`],
+    /// which may decide the whole follow again: the model's linked sketches and the
     /// picks on them follow. `None`: the new file gives none, so they lose
     /// their place. Unstated (a repair of the same mesh), they stay.
     #[must_use]
@@ -310,8 +315,8 @@ impl UpdateModel {
         )
     }
 
-    /// What the update does to the picks that follow SolidCraft names
-    /// (#3915): each followed pick and each pick that could not follow.
+    /// What the update does to the picks on the model (#3915): each pick
+    /// that followed its SolidCraft name and each pick that is lost.
     #[must_use]
     pub fn follow_report(&self) -> &super::update_model_follow::FollowReport {
         self.follow.report()

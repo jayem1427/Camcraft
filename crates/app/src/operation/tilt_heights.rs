@@ -19,10 +19,14 @@ use flecs_ecs::prelude::World;
 use super::*;
 use crate::cl::TiltedFrame;
 
+/// A feature vertex is kept on a 1e-6 mm grid of the model's axes, so along
+/// another axis a flat floor reads up to 1e-6 mm off. A level ladder would
+/// cut that as one more level. The pick is read to 1e-5 mm.
+const PICK_GRID: f64 = 1e-5;
+
 /// One height in the fold's coordinate (see the module doc). `frame` is
 /// the op's checked tilt frame; None or upright = [`resolve_height`].
-/// A Selection reference keeps the setup resolve: a tilted op refuses a
-/// picked source by name before any height is used.
+/// A Selection reference reads the picks along the tool axis (#5797).
 #[must_use]
 pub fn fold_height(
     world: &World,
@@ -40,9 +44,15 @@ pub fn fold_height(
         Some(it.fold((first, first), |(lo, hi), z| (lo.min(z), hi.max(z))))
     };
     let base = match h.reference {
-        HeightReference::Fixed
-        | HeightReference::TopOfSelection
-        | HeightReference::BottomOfSelection => return resolve_height(world, setup, src, h),
+        HeightReference::Fixed => return resolve_height(world, setup, src, h),
+        HeightReference::TopOfSelection | HeightReference::BottomOfSelection => match src {
+            Some(SrcRef::Selection(items)) => {
+                let (lo, hi) = super::heights_sel::picks_z_range_along(world, setup, items, Some(f)).ok()?;
+                let z = if matches!(h.reference, HeightReference::TopOfSelection) { hi } else { lo };
+                (z / PICK_GRID).round() * PICK_GRID
+            }
+            _ => return resolve_height(world, setup, src, h),
+        },
         HeightReference::TopOfModel | HeightReference::BottomOfModel => {
             let (lo, hi) = span(&crate::setup_align::parts_facets_in(world, setup))?;
             if matches!(h.reference, HeightReference::TopOfModel) { hi } else { lo }

@@ -59,7 +59,7 @@ pub(in crate::mcp) fn list_operation_types(_env: &mut Env, a: &Map<String, Value
             if key == "drill" {
                 push_missing_fields(&mut fields, &[("deep_peck", "object", Value::Null)]);
             }
-            if matches!(key.as_str(), "face" | "contour" | "pocket") {
+            if matches!(key.as_str(), "face" | "contour" | "pocket" | "adaptive2_d") {
                 push_missing_fields(&mut fields, &[("floor_stock", "number", json!(0.0))]);
             }
             // `WireContourDto` skips empty/default optional fields in project
@@ -103,7 +103,7 @@ pub(in crate::mcp) fn list_operation_types(_env: &mut Env, a: &Map<String, Value
             }
             // #8072: 0 is skipped in the saved form; the field is authored.
             if key == "finish3d" {
-                push_missing_fields(&mut fields, &[("stock_to_leave", "number", json!(0.0))]);
+                push_missing_fields(&mut fields, &[("stock_to_leave", "number", json!(0.0)), ("slope_from", "number", json!(0.0)), ("slope_to", "number", json!(90.0))]);
             }
             // The zero default is omitted by ParamsDto to preserve old
             // project bytes, but it is still an authored operation

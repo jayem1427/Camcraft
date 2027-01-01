@@ -16,21 +16,21 @@ use super::*;
 /// (Prime Directive: a wrong preview is as bad as a wrong toolpath).
 #[must_use]
 pub fn region_of(world: &World, op: &Operation) -> Option<Region> {
-    region_turn_of(world, op).map(|r| r.region)
+    let r = region_turn_of(world, op)?;
+    cast(r.region, r.cast.as_ref())
 }
 
-/// [`region_of`]'s full answer: the world region, the turn the area
-/// controls lay Face's rows at (0 without an open chain), the resolved
-/// area controls (`None` at their identity) and - under a 3+2 index -
-/// the LOCAL region with the plane it stands at (M13.10), so a band
-/// built in the frame projects through it instead of being laid on the
-/// world shadow. What `footprint` needs to draw the band Face really
-/// clears, or the open pass a Contour rides.
+/// [`region_of`]'s full answer: the region on the operation's plane, the
+/// turn the area controls lay Face's rows at (0 without an open chain), the
+/// resolved area controls (`None` at their identity) and - under a 3+2
+/// index - how the region is cast to the world (M13.10). What `footprint`
+/// needs to draw the band Face really clears, or the open pass a Contour
+/// rides: both are built on the plane.
 pub(super) struct RegionTurn {
     pub(super) region: Region,
     pub(super) turn: f64,
     pub(super) ctx: Option<AreaCtx>,
-    pub(super) local: Option<(Region, f64)>,
+    pub(super) cast: Option<Cast>,
 }
 
 pub(super) fn region_turn_of(world: &World, op: &Operation) -> Option<RegionTurn> {
@@ -41,16 +41,14 @@ pub(super) fn region_turn_of(world: &World, op: &Operation) -> Option<RegionTurn
     // plane's own shadow - the local region through the frame's door,
     // at the plane its `region_height` names. A tilt that commands no
     // direction (only a non-finite letter could, refused at the door
-    // long before here) and a picked selection under tilt (generation
+    // long before here) and a pick that the plane cannot read (generation
     // refuses it by name) both draw nothing: a preview generate would
     // refuse is exactly the lie this function exists to avoid.
     let frame = match op.params.tilt() {
         None => None,
         Some(t) => Some(t.frame()?),
     };
-    if frame.is_some() && matches!(&op.src, SrcRef::Selection(_)) {
-        return None;
-    }
+    super::tilted_picks::check(&op.params, &op.src).ok()?;
     // The area controls (M11.5), resolved as generation resolves them; a
     // refusal draws nothing - generation names it.
     let ctx = match area_ctx_of(world, op) {
@@ -84,23 +82,23 @@ pub(super) fn region_turn_of(world: &World, op: &Operation) -> Option<RegionTurn
         }
         apply_area_full(r, ctx.as_ref()).ok().map(|a| (a.region, a.turn))
     };
-    let (region, turn, local) = region_turn_core(world, op, frame.as_ref(), controlled)?;
-    Some(RegionTurn { region, turn, ctx, local })
+    let (region, turn) = region_turn_core(world, op, frame.as_ref(), controlled)?;
+    let cast = match frame {
+        None => None,
+        Some(f) => Some((f, region_shadow_plane(world, op, &f)?)),
+    };
+    Some(RegionTurn { region, turn, ctx, cast })
 }
-
-/// The world region, the turn, and - under a tilt - the local region
-/// with its plane.
-type Laid = (Region, f64, Option<(Region, f64)>);
 
 /// The region and turn of [`region_turn_of`] with the area controls
 /// applied by `controlled`, split out so the controls' context outlives
-/// its borrow; the third is the local region and its plane under a tilt.
+/// its borrow.
 fn region_turn_core(
     world: &World,
     op: &Operation,
     frame: Option<&crate::cl::TiltedFrame>,
     controlled: impl Fn(Option<Region>) -> Option<(Region, f64)>,
-) -> Option<Laid> {
+) -> Option<(Region, f64)> {
     let sketch_chamfer = super::chamfer_sketch::is_sketch_chamfer(world, &op.src, &op.params);
     let sketch_plasma = super::plasma_sketch::is_sketch_plasma(world, &op.src, &op.params);
     if sketch_chamfer || sketch_plasma || super::contour_sketch::is_sketch_contour(world, &op.src, &op.params) {
@@ -114,23 +112,20 @@ fn region_turn_core(
         } else {
             super::contour_sketch::resolve_plan(world, &op.src, &op.params).ok()?.region().ok()?
         };
-        let (r, turn) = controlled(region)?;
-        return Some((r, turn, None));
+        return controlled(region);
     }
     if super::laser_sketch::is_sketch_laser(world, &op.src, &op.params) {
         if frame.is_some() {
             return None;
         }
-        let (r, turn) = controlled(super::laser_sketch::region(world, &op.src))?;
-        return Some((r, turn, None));
+        return controlled(super::laser_sketch::region(world, &op.src));
     }
     if super::area_sketch::is_sketch_area(world, &op.src, &op.params) {
         if frame.is_some() {
             return None;
         }
         let region = super::area_sketch::resolve_region(world, &op.src, &op.params).ok()?;
-        let (r, turn) = controlled(Some(region))?;
-        return Some((r, turn, None));
+        return controlled(Some(region));
     }
     if let SrcRef::Selection(items) = &op.src
         // #1868: sketch picks of a slot kind bound a slot, not a region.
@@ -162,34 +157,28 @@ fn region_turn_core(
                 | OpParams::RotaryGuided { .. }
         )
     {
-        return controlled(selection_region(world, op.setup.as_deref(), items, &op.params, &op.area, &op.tool).ok()).map(|(r, t)| (r, t, None));
+        // #5797: the picks are read on the tilted plane, so their region is
+        // on it, as each other tilted region is.
+        return controlled(selection_region(world, op.setup.as_deref(), items, &op.params, &op.area, &op.tool).ok());
     }
     // A whole part under the pocket family draws the stock around it.
-    // A stock Pocket with a floor allowance also shows the islands its
+    // A stock Pocket or 2D Adaptive with a floor allowance also shows the islands its
     // new bottom reaches, on the same plane as its zero-allowance section.
     let setup = op.setup.as_deref();
     let pocket = match (&op.src, &op.params) {
-        (SrcRef::Stock, OpParams::Pocket { floor_stock, .. }) if *floor_stock != 0.0 => {
+        (SrcRef::Stock, OpParams::Pocket { floor_stock, .. } | OpParams::Adaptive2D { floor_stock, .. }) if *floor_stock != 0.0 => {
             super::area::stock_pocket(world, setup, &op.src, &op.params, frame)
         }
         _ => whole_model_pocket(world, setup, &op.src, &op.params, frame),
     };
     if let Some(r) = pocket {
-        let (r, turn) = controlled(r.ok())?;
-        return match frame {
-            None => Some((r, turn, None)),
-            Some(f) => {
-                let zl = region_shadow_plane(world, op, f)?;
-                f.world_region(&r, zl).ok().map(|w| (w, turn, Some((r, zl))))
-            }
-        };
+        return controlled(r.ok());
     }
     let material = material_of(world, op.setup.as_deref(), &op.src).ok()?;
     match frame {
         None => controlled(
             region_for(world, op.setup.as_deref(), Some(&op.src), &material, &op.params, None).ok(),
-        )
-        .map(|(r, t)| (r, t, None)),
+        ),
         Some(f) => {
             let local = Material {
                 excess: material.excess,
@@ -207,33 +196,30 @@ fn region_turn_core(
                 Some(f),
             )
             .ok()?;
-            let zl = region_shadow_plane(world, op, f)?;
             // The area controls run in the frame too (M11.5 owed): the
             // context was built through the same door, so the law
             // applies to the local region and the result rides the
             // wrap out - exactly `run_job`'s order.
-            let (local, turn) = controlled(Some(local))?;
-            f.world_region(&local, zl).ok().map(|r| (r, turn, Some((local, zl))))
+            controlled(Some(local))
         }
     }
 }
 
 /// The local plane (`z` in `frame`) whose world-XY shadow [`region_of`]
 /// and [`machined_footprint`] return under a 3+2 index: the region
-/// height resolved in the setup, less the frame origin's Z. One source
-/// for the shadow and for the viewport (#6866), which lifts the shadow
-/// back onto the tilted plane through it. `None` when the height does
-/// not resolve (then [`region_of`] is `None` too).
-#[must_use]
-pub fn region_shadow_plane(world: &World, op: &Operation, frame: &crate::cl::TiltedFrame) -> Option<f64> {
-    resolve_height(world, op.setup.as_deref(), Some(&op.src), op.params.region_height()).map(|z| z - frame.origin.z)
+/// height as generation reads it along the tool axis ([`fold_height`]),
+/// less the frame origin's Z. `None` when
+/// the height does not resolve (then [`region_of`] is `None` too).
+fn region_shadow_plane(world: &World, op: &Operation, frame: &crate::cl::TiltedFrame) -> Option<f64> {
+    fold_height(world, op.setup.as_deref(), Some(&op.src), Some(frame), op.params.region_height()).map(|z| z - frame.origin.z)
 }
 
 /// The centerline runs `generate` would add to `region_of`'s outline for
 /// this operation as the world stands now - the open chains of a Contour
 /// selection, in the order they were picked. Drawn and generated through
 /// this one call, so the viewport can never show a run the path does not
-/// cut (or hide one it does). Unresolvable selections yield nothing, like
+/// cut (or hide one it does). On a leaning plane the runs are in its own XY
+/// ([`plane_region_of`]). Unresolvable selections yield nothing, like
 /// a vanished source in `region_of`.
 #[must_use]
 pub fn chains_of(world: &World, op: &Operation) -> Vec<Vec<Point2>> {
@@ -258,10 +244,18 @@ pub fn chains_of(world: &World, op: &Operation) -> Vec<Vec<Point2>> {
     let SrcRef::Selection(items) = &op.src else {
         return Vec::new();
     };
-    match selection_geometry(world, op.setup.as_deref(), items, &op.params) {
-        Ok((_, chains)) => chains,
-        Err(_) => Vec::new(),
+    if super::tilted_picks::check(&op.params, &op.src).is_err() {
+        return Vec::new();
     }
+    let Ok((_, mut chains)) = selection_geometry(world, op.setup.as_deref(), items, &op.params) else { return Vec::new() };
+    // A leaning plane's runs stay on it, as `plane_region_of`'s region does.
+    if let Some(f) = op.params.tilt().and_then(|t| t.frame()).filter(|f| f.is_upright()) {
+        for p in chains.iter_mut().flatten() {
+            let w = f.to_world(Point3::new(p.x, p.y, 0.0));
+            *p = Point2::new(w.x, w.y);
+        }
+    }
+    chains
 }
 
 /// The drive chains of one operation as the world stands now, in

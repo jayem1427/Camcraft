@@ -67,6 +67,8 @@ pub mod fixture_stack;
 pub mod fixture_struck;
 // #9778: steel that stands still beside a turning table under a tilting head.
 mod fixture_table_head;
+mod fixture_lean_line; // #10211: a line of a rotary that leans out of level
+mod fixture_posted_turn; // #9934: the steel that rides the part, where the joints cannot be read
 // #9833: the same beside a machine with one rotary only, a table.
 mod fixture_lone_table;
 pub mod fixture_turning;
@@ -127,6 +129,7 @@ pub mod pick;
 pub use camcraft_post::data_dir;
 pub use camcraft_post::post;
 pub mod path_sig;
+mod pole_swing;
 mod swing_pieces;
 pub mod posting;
 // #8467: the mesh-judged warnings of the carried clause, one scan with its refusals.
@@ -240,6 +243,9 @@ pub mod setup;
 pub mod setup_offsets;
 // #326: the part's alignment per setup.
 pub mod setup_align;
+/// The index angle of a setup: the same clamping, turned by a rotary.
+pub mod setup_index;
+pub mod hole_angles;
 // #343: each setup's own machine and post, and the one-mount law.
 pub mod setup_mount;
 // #6542: where a setup's post came from (machine, user or default).

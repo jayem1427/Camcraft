@@ -15,6 +15,8 @@
 //! never to rapid into uncut stock. No vendor material.
 
 mod common;
+#[path = "carried_stock_entry/lifted_links.rs"]
+mod lifted_links;
 
 use common::solid_part::{circle, plate, rect};
 use flecs_ecs::prelude::World;
@@ -107,7 +109,7 @@ fn adaptive(method: AdaptiveMethod, top: f64) -> OpParams {
 }
 
 fn adaptive_with(method: AdaptiveMethod, top: f64, troch: AdaptiveTrochParams) -> OpParams {
-    OpParams::Adaptive2D {
+    OpParams::Adaptive2D { floor_stock: 0.0,
         rest: None,
         blend_radius: None,
         blend_turns: false,

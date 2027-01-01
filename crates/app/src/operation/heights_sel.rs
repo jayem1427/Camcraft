@@ -55,7 +55,7 @@ pub fn selection_z_range(
     let span = match src {
         SrcRef::Stock => crate::setup_stock::effective_stock_aabb(world, setup)
             .map(|b| (b.min.z, b.max.z))
-            .ok_or("no stock yet - set it up in Setup > Stock")?,
+            .ok_or("no stock yet - set it up in the Stock row of the setup (Browser)")?,
         SrcRef::Entity(name) => {
             let e = model::find_by_name(world, name)
                 .ok_or("the operation's source entity is gone")?;
@@ -99,6 +99,12 @@ fn picks_z_range(world: &World, setup: Option<&str>, items: &[GeoSel]) -> Result
 }
 
 fn picks_z_range_fresh(world: &World, setup: Option<&str>, items: &[GeoSel]) -> Result<(f64, f64), &'static str> {
+    picks_z_range_along(world, setup, items, None)
+}
+
+/// The picks' span along the tool axis of a tilted plane (`None`: setup Z).
+pub(super) fn picks_z_range_along(world: &World, setup: Option<&str>, items: &[GeoSel], frame: Option<&crate::cl::TiltedFrame>) -> Result<(f64, f64), &'static str> {
+    let along = |w: Point3| frame.map_or(w.z, |f| f.z_local(w));
     let mut lo = f64::INFINITY;
     let mut hi = f64::NEG_INFINITY;
     let mut per_entity: std::collections::HashMap<&str, (Arc<crate::geometry::feature::Features>, Location)> =
@@ -119,8 +125,8 @@ fn picks_z_range_fresh(world: &World, setup: Option<&str>, items: &[GeoSel]) -> 
         let mut take = |vi: u32| {
             if let Some(p) = features.verts.get(vi as usize) {
                 let w = transform_point(Point3::new(p[0], p[1], p[2]), loc.pos, loc.rot);
-                lo = lo.min(w.z);
-                hi = hi.max(w.z);
+                lo = lo.min(along(w));
+                hi = hi.max(along(w));
             }
         };
         let gone = "a picked feature is no longer in the model - re-pick it";
@@ -145,8 +151,8 @@ fn picks_z_range_fresh(world: &World, setup: Option<&str>, items: &[GeoSel]) -> 
                 let c = model::find_by_name(world, &g.entity).and_then(|e| crate::pick::resolve_chain_of(world, &e, features_arc, cid)).ok_or(gone)?;
                 for p in feature::chain_points(features, &c) {
                     let w = transform_point(Point3::new(p[0], p[1], p[2]), loc.pos, loc.rot);
-                    lo = lo.min(w.z);
-                    hi = hi.max(w.z);
+                    lo = lo.min(along(w));
+                    hi = hi.max(along(w));
                 }
             }
             FeatureSel::SketchChain(_) | FeatureSel::SketchLayer(_) => {

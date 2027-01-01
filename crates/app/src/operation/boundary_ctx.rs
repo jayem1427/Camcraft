@@ -39,10 +39,6 @@ pub(super) fn area_ctx(
 /// the page say the same thing.
 pub(super) const TILT_NO_DIRECTION: &str = "the 3+2 index commands no direction - its angles are not finite";
 
-/// The wrap's refusal of a picked selection under a 3+2 index (M5.1 B):
-/// generation, the preview and the pick door say the same words (#5640).
-pub(super) const TILTED_SELECTION: &str = "a tilted plane cannot yet index a picked selection - pick a whole model instead";
-
 fn build(world: &World, op: &Operation, tool_r: f64, material: &Material, part_solid: bool) -> Result<AreaCtx, GenError> {
     let kind = op.params.kind();
     if let Some(open) = &op.area.open
@@ -67,11 +63,9 @@ fn build(world: &World, op: &Operation, tool_r: f64, material: &Material, part_s
         None => None,
         Some(t) => Some(t.frame().ok_or_else(|| GenError::Invalid(TILT_NO_DIRECTION.into()))?),
     };
-    if frame.is_some() && matches!(op.src, SrcRef::Selection(_)) {
-        // The wrap's own refusal (M5.1 B), named here so the preview
-        // never resolves a world-XY pick against a tilted plane.
-        return Err(GenError::Invalid(TILTED_SELECTION.into()));
-    }
+    // The wrap's own refusal, named here so the preview never resolves a
+    // pick that the tilted plane cannot read.
+    super::tilted_picks::check(&op.params, &op.src)?;
     if !(tool_r.is_finite() && tool_r > 0.0) {
         return Err(GenError::Invalid("the tool has no usable diameter".into()));
     }
@@ -209,7 +203,7 @@ fn build(world: &World, op: &Operation, tool_r: f64, material: &Material, part_s
         islands,
         extra,
         open,
-        lane: if frame.is_none() { super::open_band::lane(world, op)? } else { None },
+        lane: super::open_band::lane(world, op)?,
         unit: crate::units::of(world),
     })
 }

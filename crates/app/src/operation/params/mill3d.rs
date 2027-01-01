@@ -113,7 +113,7 @@ impl OpParams {
                 gap_link,
                 waterlines,
                 stepdown,
-                chord_tolerance, stock_to_leave, pass_start, picks: _, boundary_pass, boundary_feed, holder_tilt,
+                chord_tolerance, stock_to_leave, pass_start, picks: _, boundary_pass, boundary_feed, holder_tilt, slope_from, slope_to,
             } => {
                 // v16: the pattern chooses a different kinematic (and
                 // the raster fields only answer to Parallel), so they
@@ -240,6 +240,14 @@ impl OpParams {
                 if let Some(t) = holder_tilt {
                     h.write_u8(0x54);
                     w(h, *t);
+                }
+                // Only a slope range short of 0 to 90 digests (a tag byte,
+                // then the two limits), so every op without one keeps its
+                // stamp.
+                if (*slope_from, *slope_to) != (0.0, 90.0) {
+                    h.write_u8(0x56);
+                    w(h, *slope_from);
+                    w(h, *slope_to);
                 }
                 // #5591: only a boundary pass that is on digests (a tag
                 // byte, then its stated feed), so every op without one

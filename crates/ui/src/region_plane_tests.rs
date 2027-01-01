@@ -215,6 +215,20 @@ fn a_tilted_face_fills_and_outlines_the_tilted_plane() {
     }
 }
 
+/// #5797: at 90 degrees the plane stands on edge over setup XY, where a
+/// shadow has no area. The fill and the outline are drawn all the same.
+#[test]
+fn a_face_at_90_degrees_draws_its_fill_and_outline() {
+    let mut state = doc(&[("face", face(Some(tilt(90.0))))]);
+    open(&mut state, "face");
+    let f = frame(90.0);
+    let (top, stock) = stock_in(&f);
+    let parts = fills(&state);
+    assert_eq!(parts.len(), 1, "one selected op, one fill");
+    near(on_plane(&f, top, &parts[0], "the fill"), stock, "the fill");
+    near(on_plane(&f, top, &outline(&state), "the outline"), stock, "the outline");
+}
+
 /// The user's case: a tilted Pocket with an open boundary on the part's
 /// edge. The preview fill, the end squares and the side arrows stand on
 /// the tilted plane; the squares sit on the chain's ends and the arrows
@@ -305,7 +319,7 @@ fn an_untilted_op_draws_flat_as_before() {
         }
     }
     assert_eq!(outline(&state), lines, "the outline is the flat loops");
-    assert!(RegionPlane::of(&state, &op).is_some_and(|p| p.is_none()), "no plane");
+    assert!(RegionPlane::of(&op).is_none(), "no plane");
 }
 
 /// The open draft's Top rectangle is dropped only where a FLAT outline
@@ -335,23 +349,17 @@ fn a_tilted_outline_does_not_hide_a_flat_drafts_top_rectangle() {
 #[test]
 fn the_work_turn_applies_once_on_the_plane_and_the_tilt_keys_the_cache() {
     let state = doc(&[]);
-    // Two planes whose shadows are cast from their own level 12, so a
-    // vertex lifts straight up or down. The first and the last vertex
-    // stand where the two planes meet, so the cache probe (the ends)
-    // reads the same under both tilts: only the key's plane bits tell the
-    // two answers apart.
-    let (fa, fb) = (frame(A), frame(B));
-    let (zl, o) = (12.0 - fa.origin.z, fa.origin);
-    let (pa, pb) = (RegionPlane { frame: fa, shadow: zl }, RegionPlane { frame: fb, shadow: zl });
-    let (a, b) = (fa.axis, fb.axis);
-    // At world X = o.x: a[1] dy + a[2] dz = zl and b[1] dy + b[2] dz = zl.
-    let det = a[1] * b[2] - a[2] * b[1];
-    let y0 = o.y + zl * (b[2] - a[2]) / det;
+    // The two planes turn about the X line through their one origin. The
+    // first and the last vertex stand on that line, so the cache probe (the
+    // ends) reads the same under both tilts: only the key's plane bits tell
+    // the two answers apart.
+    let (pa, pb) = (RegionPlane { frame: frame(A) }, RegionPlane { frame: frame(B) });
+    let (level, y0) = (pa.frame.origin.z, 0.0);
     let tris = [
         [Point2::new(0.0, y0), Point2::new(30.0, y0 + 20.0), Point2::new(0.0, y0 + 20.0)],
         [Point2::new(0.0, y0 - 20.0), Point2::new(30.0, y0 - 20.0), Point2::new(30.0, y0)],
     ];
-    let ends = |p: &RegionPlane| (p.lift(tris[0][0], 12.0), p.lift(tris[1][2], 12.0));
+    let ends = |p: &RegionPlane| (p.lift(tris[0][0], level), p.lift(tris[1][2], level));
     let (ea, eb) = (ends(&pa), ends(&pb));
     let gap = |d: Point3| d.dot(d).sqrt();
     assert!(gap(ea.0 - eb.0) < 1e-9 && gap(ea.1 - eb.1) < 1e-9, "the ends are shared: {ea:?} {eb:?}");
@@ -364,14 +372,14 @@ fn the_work_turn_applies_once_on_the_plane_and_the_tilt_keys_the_cache() {
         tris.iter()
             .flatten()
             .map(|q| {
-                let w = p.lift(*q, 12.0);
+                let w = p.lift(*q, level);
                 let t = camcraft_app::sim_machine_view::turn_point(origin, dir, [w.x, w.y, w.z], angle);
                 [t[0] as f32, t[1] as f32, t[2] as f32]
             })
             .collect()
     };
     let id = Some((0xFEED, 2));
-    let draw = |p: &RegionPlane| super::turned_flat(&state, &tris, 12.0, Some(p), id, Some(&view));
+    let draw = |p: &RegionPlane| super::turned_flat(&state, &tris, level, Some(p), id, Some(&view));
     for (p, what) in [(&pa, "a"), (&pb, "b"), (&pa, "a again")] {
         let got = draw(p);
         assert!(got.iter().zip(want(p)).all(|(g, w)| (0..3).all(|i| (g[i] - w[i]).abs() < 1e-4)), "{what}: {got:?} vs {:?}", want(p));
@@ -379,13 +387,11 @@ fn the_work_turn_applies_once_on_the_plane_and_the_tilt_keys_the_cache() {
 }
 
 
-
-
-/// A tilted Contour on a picked edge: generation refuses a picked source
-/// under a tilt, and `region_of` draws no region for it - so its open run
-/// draws no outline either (it was laid flat in the setup plane before).
+/// A tilted Contour on a picked edge (#5797): the run draws on the tilted
+/// plane, along the edge, and not flat in the setup plane. An open run
+/// bounds no area, so there is no fill.
 #[test]
-fn a_tilted_picked_run_draws_no_outline() {
+fn a_tilted_picked_run_draws_on_its_plane() {
     let mut state = doc(&[]);
     let sel = SrcRef::Selection(vec![top_edge(&state)]);
     let mut c = operation::retype_params(&face(None), OpType::Contour.ordinal());
@@ -396,8 +402,10 @@ fn a_tilted_picked_run_draws_no_outline() {
     state.history.execute(&state.world, op);
     open(&mut state, "contour");
     let op = model::find_by_name(&state.world, "contour").and_then(|e| model::operation_of(&state.world, &e)).expect("op");
-    assert!(operation::generate(&state.world, &op, "").is_err(), "generation refuses it");
     assert!(!operation::chains_of(&state.world, &op).is_empty(), "the pick resolves a run");
-    assert!(crate::interact::region_lines(&state).is_empty(), "no outline");
-    assert!(crate::interact::shown_regions(&state).is_empty(), "nothing shown");
+    let lines = crate::interact::region_lines(&state);
+    assert!(!lines.is_empty(), "the run draws");
+    let z: Vec<f64> = lines.iter().map(|v| local(&frame(A), [v[0], v[1], v[2]]).z).collect();
+    assert!(z.iter().all(|q| (q - z[0]).abs() < EPS), "on one level of the plane: {z:?}");
+    assert!(crate::interact::shown_regions(&state).iter().all(|(_, region, ..)| region.is_none()), "no fill");
 }

@@ -104,6 +104,7 @@ pub fn collect(world: &World) -> ProjectFile {
                         trunnion_pivot: d.trunnion_pivot,
                         work_datum: d.work_datum,
                         wcs_from_pivot: d.wcs_from_pivot,
+                        index: d.index.clone(),
                         order: d.order,
                     })
             } else {
@@ -134,6 +135,7 @@ pub fn collect(world: &World) -> ProjectFile {
                 places_follow: crate::commands::turn_places::follows(world, &op, &op_meta.needs_review),
                 needs_review: op_meta.needs_review,
                 setup_work_offset_probe: op_meta.setup_work_offset_probe,
+                angle_of: op_meta.angle_of,
                 tool: op.tool,
                 src: match &op.src {
                     SrcRef::Stock => SrcDto::Stock,

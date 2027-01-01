@@ -8,7 +8,8 @@
 use super::*;
 
 /// #3035: the areas the Offset rings cut in place of the planned order -
-/// a warning, not only a note; advisory (the rings are verified). #3542:
+/// a warning, not only a note; #7377: the Adaptive cause holds the post
+/// (the rings keep no load: a full-width opening slot). #3542:
 /// the cause comes from the notes, not from the op kind - a Pocket, an
 /// Offset or a 3D pocket reaches the pass-start guard too, and an
 /// Adaptive op on its ring fallback can write both notes; any Adaptive

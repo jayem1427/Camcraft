@@ -17,9 +17,9 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
     // #3368: a tip-form file reads as the v78 file it is (file.rs); #5172's v101,
     // #7127's v102, #6137's v103, #7882's v104, #4095's v108, #6374's v109,
     // #6645's v110 and the proposed stock's step read natively.
-    file.version = super::part_sketch_dto::read_natively(super::open_feeds_version::read_natively(super::proposed_stock_version::read_natively(super::setup_probe_wire::read_natively(super::deep_peck_version::read_natively(super::contour_tab_version::read_natively(super::max_chip_load_version::read_natively(
+    file.version = super::finish_slope_version::read_natively(super::adaptive_floor_version::read_natively(super::part_sketch_dto::read_natively(super::setup_index_version::read_natively(super::skipped_hatch_version::read_natively(super::open_feeds_version::read_natively(super::proposed_stock_version::read_natively(super::setup_probe_wire::read_natively(super::deep_peck_version::read_natively(super::contour_tab_version::read_natively(super::max_chip_load_version::read_natively(
         super::manual_load_version::read_natively(super::op_spindle_version::read_natively(super::thread_callouts_dto::read_natively(super::tip_form_read_version(super::drawn_dto::read_natively(file.version))))),
-    )))))));
+    )))))))))));
     // #6509 (v100), then #6132 (v99) and #4718 (v98): conditional steps read natively.
     super::edge_follow_dto::normalize_conditional_versions(&mut file);
     let from = file.version;
@@ -913,12 +913,14 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
                     || odto.order.is_some()
                     || !odto.needs_review.is_empty()
                     || odto.setup_work_offset_probe
+                    || odto.angle_of.is_some()
                 {
                     entity.entity_view(world).set(OperationMeta {
                         label: odto.label,
                         order: odto.order,
                         needs_review: odto.needs_review,
                         setup_work_offset_probe: odto.setup_work_offset_probe,
+                        angle_of: odto.angle_of,
                     });
                 }
                 if let Some(cache) = loaded_cache {
@@ -1035,6 +1037,7 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
                     work_datum: sdto.work_datum,
                     // #5455: absent in every earlier file - states none.
                     wcs_from_pivot: sdto.wcs_from_pivot,
+                    index: sdto.index,
                     // #3447: absent in every earlier file - name order.
                     order: sdto.order,
                 });

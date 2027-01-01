@@ -864,7 +864,7 @@ fn seed_pocket(c: &Carried) -> OpParams {
 /// (optimal_load) stays visible.
 fn seed_adaptive2d(c: &Carried) -> OpParams {
     OpParams::Adaptive2D {
-        blend_radius: None, blend_turns: false,
+        floor_stock: 0.0, blend_radius: None, blend_turns: false,
         corner_relief: crate::machining2d::CornerRelief::default(),
         links: crate::links::Links::PLANAR,
         stepover: c.stepover,
@@ -1243,6 +1243,7 @@ fn seed_finish3d(c: &Carried) -> OpParams {
         // #5591: off - a well-roughed part needs no extra pass.
         boundary_pass: false,
         boundary_feed: None,
+        slope_from: 0.0, slope_to: 90.0,
     }
 }
 

@@ -58,7 +58,7 @@ pub(super) static FACE: &[Group] = &[
 ];
 
 /// The 2D Pocket (flow slice 14): the entry, the links and the start and
-/// exit (not taken: the planner places them) on Entry and exit.
+/// exit points (#3325: typed or picked) on Entry and exit.
 pub(super) static POCKET: &[Group] = &[
     Group {
         id: GroupId::Tool,
@@ -207,6 +207,7 @@ pub(super) static ADAPTIVE: &[Group] = &[
             param("top_z", "Top Z"),
             param("bottom_z", "Bottom Z"),
             param("stepdown", "Stepdown"),
+            param("floor_stock", "Floor stock"),
         ],
         summary: summary::adaptive_heights,
         rows: bodies::heights,

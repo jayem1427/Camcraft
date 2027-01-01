@@ -14,6 +14,7 @@ use std::path::Path;
 
 #[path = "tool_table/tips.rs"]
 mod tips; // #3372: tip-formed chamfer mills and form mills
+#[path = "tool_table/linuxcnc.rs"] mod linuxcnc; // the control's own table, edited in place
 #[path = "tool_table/gauge.rs"] mod gauge; // #8035: a holder whose gauge length is unknown
 
 const PATHPILOT_SAMPLE: &str = "\

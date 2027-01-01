@@ -304,6 +304,7 @@ impl PreparedStreams {
             setup_change::ask(&self.changes, name, &mut records);
         }
         section_mode::insert(&op.params, &posted, &mut records);
+        crate::setup_index::insert(world, setup, &posted, &mut records).map_err(|e| format!("{display_name}: {e}"))?;
         if let Some((h, s)) = &station {
             post::table_station::state(&mut records, *h, s.side.word(), s.spindle.word());
         }

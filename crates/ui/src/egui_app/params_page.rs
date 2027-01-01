@@ -247,7 +247,8 @@ fn fields_at(ui: &mut Ui, state: &mut State, tab: usize) {
     if tab == SEC_HEIGHTS
         && let OpParams::Face { floor_stock, .. }
             | OpParams::Contour { floor_stock, .. }
-            | OpParams::Pocket { floor_stock, .. } = params
+            | OpParams::Pocket { floor_stock, .. }
+            | OpParams::Adaptive2D { floor_stock, .. } = params
     {
         prop_row(ui, "Floor stock", |ui| num(ui, u, floor_stock));
         if matches!(params, OpParams::Face { .. }) {
@@ -277,6 +278,7 @@ fn fields_at(ui: &mut Ui, state: &mut State, tab: usize) {
     super::turning_page::fields(ui, world, params, &mut cx);
     super::turning_more_page::fields(ui, world, params, &mut cx);
     super::hole_pick_row::row(ui, state, tab);
+    super::hole_angles_row::row(ui, state, tab, &nm);
     sheet_tab_pick_row::row(ui, state, tab);
     let sync_toggle = cx.sync_toggle;
     let detect_holes = cx.detect_holes;

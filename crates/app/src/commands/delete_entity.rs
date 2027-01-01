@@ -115,6 +115,9 @@ impl DeleteEntity {
                 "'{name}' is a setup - use DeleteSetup instead"
             )));
         }
+        if let Some(why) = crate::hole_angles::hold_refusal(world, name) {
+            return Err(CommandError::Invalid(why));
+        }
         Ok(DeleteEntity {
             name: name.to_string(),
             location: model::transform_of(world, &entity).unwrap_or_default(),

@@ -233,6 +233,7 @@ impl ParamsDto {
             // The twins drop the strategy tag - the variant itself
             // says which ladder runs (M2.4 A).
             OpParams::Adaptive2D {
+                floor_stock,
                 links,
                 stepover,
                 stock_to_leave,
@@ -265,6 +266,7 @@ impl ParamsDto {
                     Some(crate::machining2d::TrochoidReturn::Retract) => (AdaptiveTrochReturnDto::Retract, None),
                 };
                 ParamsDto::Adaptive2D {
+                    floor_stock: *floor_stock,
                     links: links_to_dto(links, &p.default_links()),
                     stepover: *stepover,
                     stock_to_leave: *stock_to_leave,
@@ -610,6 +612,7 @@ impl ParamsDto {
                 picks,
                 boundary_pass,
                 boundary_feed,
+                slope_from, slope_to,
             } => ParamsDto::Finish3D {
                 pattern: (*pattern).into(),
                 direction_angle: *direction_angle,
@@ -638,6 +641,7 @@ impl ParamsDto {
                 picks: PathPicksDto::from_picks(picks),
                 boundary_pass: *boundary_pass,
                 boundary_feed: *boundary_feed,
+                slope_from: *slope_from, slope_to: *slope_to,
             },
             // The deburr ride (M2.5 E B): the six keys are the kind's
             // whole content - no pattern, no retract, nothing derived
@@ -1765,6 +1769,7 @@ impl ParamsDto {
                 picks: picks.with_links(links.as_ref()),
             },
             ParamsDto::Adaptive2D {
+                floor_stock,
                 links,
                 stepover,
                 stock_to_leave,
@@ -1793,6 +1798,7 @@ impl ParamsDto {
                 pass_start,
                 picks,
             } => OpParams::Adaptive2D {
+                floor_stock: *floor_stock,
                 links: links_from_dto(links.as_ref(), crate::links::Links::PLANAR),
                 stepover: *stepover,
                 stock_to_leave: *stock_to_leave,
@@ -2143,6 +2149,7 @@ impl ParamsDto {
                 picks,
                 boundary_pass,
                 boundary_feed,
+                slope_from, slope_to,
             } => OpParams::Finish3D {
                 pattern: (*pattern).into(),
                 direction_angle: *direction_angle,
@@ -2171,6 +2178,7 @@ impl ParamsDto {
                 picks: picks.to_picks(),
                 boundary_pass: *boundary_pass,
                 boundary_feed: *boundary_feed,
+                slope_from: *slope_from, slope_to: *slope_to,
             },
             // Read back whole, the blade kinds' way - sane or
             // nothing, `validate_kind`'s door first (M2.5 E B):

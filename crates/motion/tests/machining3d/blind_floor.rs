@@ -253,6 +253,27 @@ fn a_bottom_z_a_hair_under_a_flat_floor_clears_that_floor() {
 }
 
 #[test]
+fn the_top_of_a_part_that_a_turn_moved_by_a_hair_is_no_floor() {
+    // A turned part leaves the corners of its top face a few ULP apart, and
+    // Top Z stands on the highest one. The rest of that face is not a floor
+    // under Top Z: no pass goes over it.
+    for tilt in [0.0, 4e-15, 1e-12, 1e-9] {
+        let mut f = block(3.5);
+        let low = |p: &mut Point3| if p.z == 0.0 && p.x < 0.0 { p.z -= tilt };
+        for t in &mut f {
+            low(&mut t.a);
+            low(&mut t.b);
+            low(&mut t.c);
+        }
+        let region = camcraft_motion::geometry::slice::project(&f, 64).expect("silhouette");
+        let t = pocket3d(&f, &region, &params(Entry3D::Plunge, PocketStrategy::Waterline, 1.0, -3.5)).expect("the hole");
+        let flat = t.moves.iter().filter(|m| m.from.z == m.to.z && m.from.x != m.to.x);
+        let high = flat.map(|m| m.to.z).filter(|z| *z < 4.0).fold(f64::NEG_INFINITY, f64::max);
+        assert!(high <= -0.9, "tilt {tilt}: a pass at {high}");
+    }
+}
+
+#[test]
 fn the_rotary_air_split_ladder_keeps_the_plain_level_law() {
     // #2088 floor discovery is the 3D Pocket's only. The air-split ladder
     // (the rotary wrap) keeps the plain law: the shallow hole that
@@ -289,7 +310,7 @@ fn excessive_shallow_floor_levels_are_refused_by_name() {
 fn a_blind_pocket_never_enters_solid_under_any_ladder() {
     let entries = [Entry3D::Plunge, Entry3D::Ramp, Entry3D::Helix, Entry3D::Arc];
     let strategies = [PocketStrategy::Waterline, PocketStrategy::Zigzag];
-    let mut runs = 0;
+    let (mut runs, mut refused) = (0, 0);
     for d in [3.0, 5.5, 8.0, 12.0] {
         let f = block(d);
         let region = camcraft_motion::geometry::slice::project(&f, 64).expect("silhouette");
@@ -306,8 +327,15 @@ fn a_blind_pocket_never_enters_solid_under_any_ladder() {
                                 let ladder = if shell { pocket3d_offset } else { pocket3d };
                                 // #2088: a shallow floor supplies the missing
                                 // plane without moving any level below the floor.
-                                let t = ladder(&f, &region, &p)
-                                    .unwrap_or_else(|e| panic!("{tag}: the hole is always there to cut: {e}"));
+                                let t = match ladder(&f, &region, &p) {
+                                    // #10184: a Ramp with no angle has no ramp on a
+                                    // shell; where no helix fits it is refused by name.
+                                    Err(e) if shell && entry == Entry3D::Ramp && e.to_string().contains(camcraft_motion::approach::NO_RAMP_NO_HELIX) => {
+                                        refused += 1;
+                                        continue;
+                                    }
+                                    t => t.unwrap_or_else(|e| panic!("{tag}: the hole is always there to cut: {e}")),
+                                };
                                 assert!(t.all_finite() && t.is_chained(), "{tag}");
                                 if let Some((i, q)) = first_gouge(&t, d) {
                                     panic!("{tag}: move {i} enters solid at {q:?} ({:?})", t.moves[i]);
@@ -328,5 +356,7 @@ fn a_blind_pocket_never_enters_solid_under_any_ladder() {
             }
         }
     }
-    assert_eq!(runs, 4 * 3 * 3 * 4 * 2 * 2 * 2);
+    println!("#10184 blind pocket: {runs} runs, {refused} shell ramps refused by name");
+    assert_eq!(runs + refused, 4 * 3 * 3 * 4 * 2 * 2 * 2);
+    assert!(refused < 4 * 3 * 3 * 2 * 2, "a shell ramp takes a helix where one fits");
 }

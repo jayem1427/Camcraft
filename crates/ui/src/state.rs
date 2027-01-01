@@ -145,8 +145,6 @@ mod tool_list;
 pub use tool_list::{HolderKind, ListBuilds, RowHolder, ToolHits, ToolListCache, ToolRow};
 #[path = "state_setup_mount.rs"]
 mod setup_mount;
-#[path = "state_guided_setup.rs"]
-pub(crate) mod guided_setup;
 #[path = "state_pockets.rs"]
 mod pockets;
 pub use pockets::PocketScan;
@@ -587,8 +585,8 @@ pub enum CommandKind {
     SetComponentMesh(Box<MeshJob>),
     /// The document's workpiece material (M13.2); `None` states none.
     SetWorkMaterial(Option<camcraft_app::tools::WorkMaterial>),
-    /// The op page's "Apply suggestion" (M13.2): feed + spindle speed
-    /// from the cutting-data table, one undo unit.
+    /// The suggestion for this operation alone (`false`), or in the tool's row for the material; then M13.2's own.
+    UseSuggestion(String, bool),
     ApplyCuttingData(String),
     /// New operation entity; deliberately never generated until
     /// [`CommandKind::GenerateOperation`] runs.
@@ -723,7 +721,8 @@ pub enum CommandKind {
     },
     /// "New setup": one more, also beside the unnamed one of an older project.
     AddSetup { carry: bool },
-    FinishGuidedSetup,
+    /// "New setup with this stock and work zero" of the named setup, in one step.
+    AddSetupFrom(String),
     DeleteSetup(String),
     /// Move the active-setup cursor. Inert for every stamp - it decides
     /// where NEW things join, never what already cuts.
@@ -772,6 +771,12 @@ pub enum CommandKind {
         to: Option<String>,
         angles: [f64; 3],
     },
+    /// Drill the same holes at each other angle of the rotary with this
+    /// operation, or take those lines out. Undoable (`DrillAngles`).
+    DrillAngles { name: String, clear: bool },
+    /// A setup holds the part in the clamping of `base`, turned by `rotary`
+    /// to an angle; `turn: None` clears it. Undoable (`SetSetupIndex`).
+    SetupIndex { setup: String, turn: Option<(String, String, f64)> },
     /// Pick where a setup's stock comes from (#320): its own, or what the
     /// setup before it leaves behind. Undoable (`SetSetupStockSource`).
     SetSetupStockSource {
@@ -1242,6 +1247,8 @@ pub struct State {
     pub operation_clipboard: Option<OperationClipboard>,
     /// #3393: the menu asked for the cut recipe list. Ephemeral.
     pub cut_recipe_apply: bool,
+    /// #10065: true while a Cut recipes window is open (synced from egui temp data).
+    pub cut_recipe_open: bool,
     /// Open and closed Browser rows by key (#5952). View state, never a command.
     pub browser_folds: solidcraft_ui_kit::browser::FoldMemory,
 
@@ -1443,10 +1450,6 @@ pub struct State {
     /// #7382: "DEBUGGING V2 PATHS" - the path kernel (v2) plans the
     /// phase-1 kinds. A per-user preference, off (v1) by default.
     pub debug_v2_paths: bool,
-    /// #7534: "DEBUG Operation graph" - lists the Operation graph panel
-    /// under View > Panels. A per-user preference, off by default; while it
-    /// is off the panel is not built and its row is not listed.
-    pub debug_op_graph: bool,
     /// #853 Part 2: the interface language (`None` follows the system locale).
     /// View state: worn this session, written back on a deliberate pick.
     pub language: Option<camcraft_i18n::Lang>,
@@ -1484,11 +1487,11 @@ pub struct State {
     /// Where the saved arrangements are written back; `None` (every
     /// headless State) keeps them in memory only.
     pub panel_setups_store: Option<PathBuf>,
-    /// The Panel setups window's open flag - a frame fact like the doors.
+    /// The name dialog: its open flag (a frame fact like the doors), its name field as typed, the bar
+    /// menu that the command search asks to open (#9758: its key, `view`), its dock ask (`PanelSetupAsk`).
     pub panel_setups_open: bool,
-    /// The window's name field, as typed.
     pub setup_name_draft: String,
-    /// The window's pending dock ask (see [`PanelSetupAsk`]).
+    pub bar_menu_ask: Option<&'static str>,
     pub panel_setup_ask: Option<PanelSetupAsk>,
     /// The browser row whose menu was opened last (M9.1, #5952): the kit's
     /// Browser draws and closes the menu itself, so this is the target
@@ -2068,7 +2071,7 @@ impl State {
                         let ops = command.seeded();
                         self.history.execute(&self.world, command);
                         self.doc_version += 1;
-                        let mut status = format!("stock material: {}", m.map_or("as the document", |m| m.label()));
+                        let mut status = format!("stock material: {}", m.map_or("not stated", |m| m.label()));
                         if ops > 0 {
                             status.push_str(&format!(" - cutting data seeded on {ops} operation(s)"));
                         }
@@ -2110,6 +2113,8 @@ impl State {
             CommandKind::SetupOwnPostOptions { setup, own } => self.own_post_options(&setup, own),
             CommandKind::SetupNoseToAxis { setup, value } => self.set_setup_nose(&setup, value),
             CommandKind::SetupTrunnion { setup, pivot, datum } => self.set_setup_trunnion(&setup, pivot, datum),
+            CommandKind::DrillAngles { name, clear } => self.drill_angles(&name, clear),
+            CommandKind::SetupIndex { setup, turn } => self.set_setup_index(&setup, turn),
             CommandKind::SetupWcsFromPivot { setup, value } => self.set_setup_wcs_from_pivot(&setup, value),
             CommandKind::SetSetupWorkholdingRpm { setup, max_rpm } => self.set_workholding_rpm(&setup, max_rpm),
             CommandKind::SetSheetJob { setup, job } => self.set_sheet_job(&setup, job),
@@ -2124,6 +2129,7 @@ impl State {
                             Some(crate::egui_app::machine_editor::MachineEditor {
                                 path,
                                 machine: m,
+                                setup: camcraft_app::setup::active(&self.world),
                             });
                     }
                     None => self.refuse(
@@ -2264,6 +2270,7 @@ impl State {
                 }
                 Err(err) => self.refuse(ErrorScope::Operation, format!("material not set: {err}")),
             },
+            CommandKind::UseSuggestion(name, in_tool) => if in_tool { self.save_suggestion(&name) } else { self.use_suggestion(&name) },
             CommandKind::ApplyCuttingData(name) => self.apply_cutting_data(&name),
             CommandKind::DeleteTool(name) => match DeleteTool::new(&self.world, &name) {
                 Ok(command) => {
@@ -2283,8 +2290,7 @@ impl State {
                 params,
             } => match CreateOperation::new(&self.world, &name, &tool, src, params) {
                 Ok(command) => {
-                    // Nobody gave its feeds.
-                    self.execute_edit(camcraft_app::commands::WithOpenFeeds::new(command, &name, camcraft_app::open_feeds::OpenFeeds::BOTH));
+                    self.execute_edit(camcraft_app::commands::WithOpenFeeds::new(command, &name, camcraft_app::open_feeds::OpenFeeds::BOTH)); // nobody gave its feeds
                     *self.status = format!("operation {name} created");
                 }
                 Err(err) => self.refuse(ErrorScope::Operation, format!("operation not created: {err}")),
@@ -2463,7 +2469,7 @@ impl State {
                 self.create_setup(name.as_deref(), datum_from.as_deref());
             }
             CommandKind::AddSetup { carry } => self.add_setup(carry),
-            CommandKind::FinishGuidedSetup => self.finish_guided_setup(),
+            CommandKind::AddSetupFrom(on) => self.add_setup_from(&on),
             CommandKind::DeleteSetup(name) => self.delete_setup_named(&name),
             CommandKind::ActivateSetup(name) => {
                 match ActivateSetup::new(&self.world, name.as_deref()) {

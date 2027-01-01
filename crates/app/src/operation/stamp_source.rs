@@ -5,6 +5,22 @@
 
 use super::*;
 
+/// The part that a linked sketch lies on. Its cuts are judged against that
+/// part, so a changed part makes them stale. A profile that CamCraft drew from a
+/// part writes what it was drawn from, for the same reason: the lines can be the
+/// same again. Any other profile writes nothing.
+fn write_linked_part(world: &World, sketch: &crate::schema::Sketch, h: &mut std::hash::DefaultHasher) {
+    if let Some(drawn) = sketch.drawn.as_deref() {
+        h.write(b"drawn-on-part");
+        h.write_u64(drawn.inputs);
+    }
+    let Some(part) = sketch.part.as_deref() else { return };
+    if let Some(sign) = model::find_by_name(world, &part.model).and_then(|e| model::geometry_signature(world, &e)) {
+        h.write(b"linked-sketch-part-9234");
+        h.write_u64(sign);
+    }
+}
+
 /// Writes the digest of `src` into `h`, in the order that `stamp_full`
 /// wrote it before the move: no stamp moves. `None` when a referenced
 /// entity is gone (the stamp then reads Stale, as before).
@@ -37,6 +53,7 @@ pub(super) fn write(
                 if sketch_chamfer {
                     h.write_u64(sketch.data.primitive_signature());
                 }
+                write_linked_part(world, &sketch, h);
             } else {
                 // #326: the pose in the setup's frame (as modelled: the
                 // document `Location`, the bytes every older stamp read).
@@ -100,6 +117,7 @@ pub(super) fn write(
                         } else {
                             write_sketch_digest(&sketch, h);
                         }
+                        write_linked_part(world, &sketch, h);
                         if sketch_chamfer {
                             // This source traversal already digests each
                             // drawing once, including nonadjacent picks.

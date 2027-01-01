@@ -90,7 +90,7 @@ pub fn circular_fit_of(world: &World, op: &Operation) -> Option<Result<(Point2, 
     if !matches!(&op.src, SrcRef::Selection(s) if !s.is_empty()) {
         return None;
     }
-    Some(match region_of(world, op) {
+    Some(match plane_region_of(world, op) {
         Some(r) => circle_of_region(&r, crate::units::of(world)).map_err(|e| e.to_string()),
         None => Err("the selection resolves no closed region".into()),
     })

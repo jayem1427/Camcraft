@@ -89,7 +89,7 @@ A DXF drawing is a profile on the stock of one setup, not a solid model.
 Create the stock first. On the **Stock** page, open **DXF profiles** and
 choose **Add DXF profile…**. In the desktop app you can also drop one
 `.dxf` file onto the window to import it onto the active setup's stock.
-A drop without stock is refused: "make a stock first (Setup > Stock)".
+A drop without stock is refused: "make a stock first (the Stock row of the setup, in the Browser)".
 Browser drops are refused; use the desktop app for this workflow.
 
 The automation commands `import_dxf` (MCP) and
@@ -272,6 +272,20 @@ re-import report names it (an edge as, for example, `edge 'F2:bottom |
 F2:side:a'`), the operation reads as needing review, and generation still
 refuses the lost pick by name.
 
+A STEP file has no such names, so after a re-import each pick follows the
+surface it lies on. A face pick follows when the new part has one face on
+the same plane, cylinder or cone, in the same place and with the same faces
+beside it. An edge pick follows when both of its faces do. So a longer part
+keeps the pick of its top, and a hole that moved loses the pick of its wall.
+An operation with a pick that followed reads as needing review. Any doubt
+loses the pick: it stays as it was, and the re-import report names it with
+its operation and the reason. A corner pick does not follow.
+When the whole part only moved from its origin in the file, every pick moves
+with it, a corner too, and the review line says how far: check the work
+offset. An STL or OBJ model keeps a
+pick only while its own geometry is unchanged, and the report names each
+pick that it lost. Pick those again.
+
 **Save As** into another folder keeps each relative link on the same file.
 Before the save, CamCraft writes each relative link again relative to the
 new folder (`parts/x.stl` saved from `old/` into `new/` becomes
@@ -337,6 +351,59 @@ compass and the status strip then read "model origin (not placed)", and a row
 of the Issues card asks for a look once the setup has an operation. **Set work
 zero** opens the group; **Model origin is right** keeps it there. The row does
 not hold the post.
+
+## A setup turned by a rotary
+
+On a mill with one rotary that turns the part, a later setup can keep the
+clamping of the setup before it and state only the angle of the rotary. Use it
+for a hole, a thread, a 3D pocket or a 3D finish on another side of the part:
+these kinds have no tilt of their own.
+
+1. Make the setup with **New setup with this stock and work zero**, so the two
+   setups have one work zero. The work zero is on the line of the rotary.
+2. Open **How the part sits**. In the row **Clamped as Setup1, A at**, type the
+   angle that the control reads, then click **Turn**.
+3. Make the operations of that side in this setup.
+
+The part turns in the view to the place where the rotary holds it. The machine
+file states the axis, the direction and the travel, so a B rotary or a reversed
+table works the same way. The program lifts Z, turns the rotary and continues:
+it does not stop, because nobody clamps the part again. The other setups of the
+program state the angle 0.
+
+**Clear angle** removes the angle and leaves the part as it is turned. The
+program then stops between the setups, as for each new clamping.
+
+CamCraft holds the program, and names the setup, when:
+
+- the work zero, the work offset, the machine or the post of the two setups
+  are no longer the same, or the work zero is off the line of the rotary;
+- the angle is outside the travel of the rotary;
+- a fixture of the first setup has no copy of the same shape in the turned
+  setup. Add a copy of each where it stands after the turn. CamCraft does not
+  check that place;
+- the post does not read a setup angle. The LinuxCNC post reads it;
+- the machine has more than one rotary, or the rotary tilts the tool.
+
+An operation with a tilt of its own stays in the setup that has no angle.
+
+### One drill for the holes on each side
+
+A Drill, a Bore or a Thread operation can take the same holes at each other
+angle of the rotary. Make the operation and detect its holes. Then click
+**Drill other angles** under **Other angles** on its Geometry tab.
+
+CamCraft finds the holes of the same diameter that the rotary can turn up. It
+makes one turned setup and one line in the operation list for each angle, and
+it uses a turned setup that stands. A through hole is drilled from one side.
+
+Each line has the tool and the settings of the first operation. Change them
+there, then generate each line again. A line has only its own holes. The
+program keeps the tool, lifts Z and turns the rotary between the angles.
+
+After the part changes, click **Find other angles again**. A line that still
+fits keeps its path. **Take out other angles** deletes the lines and keeps the
+setups. An angle outside the travel of the rotary is named in the status line.
 
 ## Carrying stock to the next setup
 
@@ -429,38 +496,20 @@ by name when the walk cannot carry its stock across setups.
 
 Outside that scope the full gouge check stays in force.
 
-## Guided setup: New setup
+## A new setup
 
-In the menu of a setup, click **Guided setup…** to open
-the **Guided setup: New setup** window. It walks through four steps (or two
-when **Set stock and WCS now** is off) and creates and activates the new
-setup in one undo step:
-
-1. **Machine**: choose the **Machine** and **Post processor** for this setup
-   without changing the document's machine or any other setup. The **Post
-   processor** list holds the posts that serve the chosen machine and starts
-   with the machine file's own post (when that is a built-in post that serves
-   the machine and differs from the document's post). Clear **Set stock and
-   WCS now** (on by default) to skip the Stock and Work origin pages: the setup
-   then uses the defaults, and a block or origin typed earlier is not applied.
-2. **Stock**: tick **Replace stock with a block** (first setup) or **Define a
-   block** (later setup) to place an axis-aligned block by **X size**, **Y
-   size**, **Z size**, **Centre X**, **Centre Y** and **Bottom Z**.
-3. **Work origin**: tick **Place the origin at XYZ** to set **Origin X**,
-   **Origin Y** and **Origin Z** while keeping the existing orientation (use
-   the regular editor for viewport picks or orientation changes).
-4. **Review**: checks the setup summary before **Finish**. When creating the
-   first setup with unassigned operations present, tick **I understand these
-   changes affect unassigned operations** to continue.
-
-The guide window keeps a fixed body height and status area so **Back**,
-**Next**, **Finish** and **Cancel** stay in one row. Any reason you cannot
-continue appears as a plain hint, not as an error, and **Next** and **Finish**
-are the primary buttons. The guide of the MCP tool leaves the post unset.
+**New setup**, in the menu of a setup, adds a setup, makes it the active one,
+and opens its page. It is one undo step. Answer the page from the top: pick
+the **Machine** and its post, set the **Stock** and the **Work zero**, then
+the **Tools** and the **Workholding**. The header of each group shows a tick
+for what is set and a ring for what is not set yet, so the page says what is
+still open. To start from the stock and the work zero of the active setup, use
+**New setup with this stock and work zero** (see
+[Carrying stock to the next setup](#carrying-stock-to-the-next-setup)).
 
 ## Machines
 
-The workspace button on the Setup group mounts a built-in machine for
+The machine type button at the left of the ribbon mounts a built-in machine for
 Milling, Turning, Mill-turning, Plasma cutting, Wire EDM, Sinker EDM or
 Laser cutting, and the ribbon shows only the operations that machine can
 run. Mill-turning is a lathe with live tooling, not

@@ -55,6 +55,16 @@ Each vise has these rows:
   the cut stock, the page says **The hold is not judged** with the reason: look
   at the vise yourself.
 
+Nothing can stand lower than the floor of a vise. When a block, parallels, a step
+block, a soft jaw or a fixture from a file is drawn in the bed of a vise, the post
+is refused, and the text names the piece and says how deep it is. Lift the piece
+until it stands on the floor. CamCraft reads the shape that you see. When you import
+another shape over a block or over parallels, CamCraft reads the old sizes too: if
+the old sizes are in the bed or in a jaw, the post stays refused until you move the
+piece, or make it by its sizes. If you imported a shape over the vise itself,
+CamCraft does not know where its real floor is. It compares the two shapes, and
+where it cannot tell, it says that nothing was checked. Compare those with the machine.
+
 The {{ <icon name="tree-stock" /> }} **Stock** group turns the part: **Part turned** in quarter turns, and
 **Turn over** about X or Y for the second side. You can turn it before you add
 a vise. A vise that holds the stock closes on it again, with its parallels, in
@@ -285,6 +295,7 @@ Soft jaws for op 2 are an accessory in the second setup. See
 | Posted with a fixture drawn in the part or in the uncut stock | fixture "is drawn inside" the part or the stock, with a point | put the fixture where it stands on the machine, or correct its size, the model or the stock |
 | Fixture of a later setup drawn in stock that an earlier setup can have cut | "not checked for steel inside the work", with the fixture and the stock | make sure that the fixture stands where the stock is cut away |
 | Chuck jaw inside a carried setup's stock | fixture "stands inside the stock carried from" the earlier setup | move the fixture |
+| Fixture inside the block that a setup takes over, where that block stands turned off the machine axes | fixture "could not be judged against the stock carried from" the earlier setup | move the fixture clear of the uncut block, or give the setup its own stock |
 | A fixture is modelled over a gap | fixture "is modelled N mm over fixture ... and stands on nothing" | correct the heights, or press **Gap is right** in Issues |
 | Vise fitted before the earlier setup faced its seat side | "the stock that 'NAME' leaves starts N mm over its floor" | **Put the part in the vise** on its row in Issues |
 | Changed the stock after you fitted the vise | "the stock starts N mm over the parallels", or "a jaw stands N mm off the stock" | **Put the part in the vise** on its row in Issues |

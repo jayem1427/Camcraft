@@ -125,6 +125,7 @@ pub fn only_setup_holds(world: &World, name: &str) -> Vec<&'static str> {
         trunnion_pivot: None,
         work_datum: None,
         wcs_from_pivot: None,
+        index: Vec::new(),
         order: def.order,
     };
     let parts = [

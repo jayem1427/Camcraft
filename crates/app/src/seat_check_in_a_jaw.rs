@@ -54,11 +54,10 @@ pub(super) fn judge(world: &World, declared: Option<&str>, from: &str, out: &mut
         let Some(def) = fixture::def_of(world, &e) else { continue };
         let at = model::transform_of(world, &e).unwrap_or_default();
         match def.accessory {
-            Some(Accessory::Parallels { height, thickness, length, spacing }) => {
-                for side in [-0.5, 0.5] {
-                    let pos = transform_point(Point3::new(0.0, side * (spacing + thickness), 0.0), at.pos, at.rot);
-                    let def = FixtureDef { accessory: Some(Accessory::Block { length, width: thickness, height }), ..def.clone() };
-                    drawn.push(Drawn { name: name.clone(), def, at: Location { pos, ..at }, bar: true });
+            Some(ref pair @ Accessory::Parallels { .. }) => {
+                for ([length, width, height], at) in bed::blocks_of(pair, &at) {
+                    let def = FixtureDef { accessory: Some(Accessory::Block { length, width, height }), ..def.clone() };
+                    drawn.push(Drawn { name: name.clone(), def, at, bar: true });
                 }
             }
             Some(Accessory::Block { .. } | Accessory::SoftJaw { .. }) => drawn.push(Drawn { name, def, at, bar: false }),
@@ -87,7 +86,7 @@ pub(super) fn judge(world: &World, declared: Option<&str>, from: &str, out: &mut
 fn in_a_jaw(drawn: &[Drawn], v: &Drawn) -> Vec<InJaw> {
     let Some(p) = v.def.vise.as_ref() else { return Vec::new() };
     let steel: Vec<Steel> = drawn.iter().filter(|d| d.def.vise.is_none()).map(|d| seen_from(&v.at, d)).collect();
-    let own = Steel { name: v.name.clone(), def: v.def.clone(), at: Location::default(), solid: None, outline: None, mesh: None };
+    let own = Steel { name: v.name.clone(), def: v.def.clone(), at: Location::default(), solid: None, outline: None, mesh: None, reshaped: false };
     let plan = Plan::WORLD;
     let jaws = soft::in_the_jaws(&steel, &own, p, &plan);
     let mut found: Vec<InJaw> = Vec::new();
@@ -125,7 +124,7 @@ fn seen_from(vise: &Location, d: &Drawn) -> Steel {
         Some(Accessory::SoftJaw { width, height, thickness, .. }) => Some(box_of(&at, [width, thickness, height])),
         _ => None,
     };
-    Steel { name: d.name.clone(), def: d.def.clone(), at, solid, outline: None, mesh: None }
+    Steel { name: d.name.clone(), def: d.def.clone(), at, solid, outline: None, mesh: None, reshaped: false }
 }
 
 /// The box round a soft jaw of `width`, `thickness` and `height` that stands at `at`.

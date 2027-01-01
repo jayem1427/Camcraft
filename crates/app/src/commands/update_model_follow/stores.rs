@@ -19,7 +19,7 @@
 //! Provenance: our own walk over our own types.
 
 use crate::operation::{
-    AreaControls, BoundaryShape, DoNotTouch, FeatureSel, GeoSel, OpParams, OpenBoundary, SrcRef,
+    AreaControls, BoundaryShape, DoNotTouch, GeoSel, OpParams, OpenBoundary, SrcRef,
 };
 use crate::schema::Operation;
 
@@ -117,13 +117,10 @@ pub(in crate::commands) fn for_each_pick_mut(op: &mut Operation, mut f: impl FnM
     }
 }
 
-/// `op` holds a `Face` or `Patch` pick on the model named `model`.
-pub(super) fn holds_face_pick(op: &Operation, model: &str) -> bool {
+/// `op` holds a pick on the model named `model`.
+pub(super) fn holds_pick(op: &Operation, model: &str) -> bool {
     let mut found = false;
-    for_each_pick(op, |g| {
-        found |=
-            g.entity == model && matches!(g.feature, FeatureSel::Face(_) | FeatureSel::Patch(_));
-    });
+    for_each_pick(op, |g| found |= g.entity == model);
     found
 }
 
@@ -142,7 +139,7 @@ pub(super) fn seeds_from_picks(op: &Operation) -> bool {
 mod tests {
     use super::*;
     use crate::operation::{
-        BoundaryMode, Carried, ChainSide, ExtraBoundary, Height, KindInfo, OpType,
+        BoundaryMode, Carried, ChainSide, ExtraBoundary, FeatureSel, Height, KindInfo, OpType,
     };
 
     fn pick(id: u64) -> GeoSel {
@@ -255,14 +252,11 @@ mod tests {
     }
 
     #[test]
-    fn only_a_face_or_patch_pick_on_the_model_counts() {
+    fn only_a_pick_on_the_model_counts() {
         let mut op = op_of(OpType::Pocket);
-        assert!(holds_face_pick(&op, "part"));
-        assert!(!holds_face_pick(&op, "other"));
-        for_each_pick_mut(&mut op, |g| g.feature = FeatureSel::Chain(g.feature.id()));
-        assert!(
-            !holds_face_pick(&op, "part"),
-            "chains do not follow in this change"
-        );
+        assert!(holds_pick(&op, "part"));
+        assert!(!holds_pick(&op, "other"));
+        for_each_pick_mut(&mut op, |g| g.feature = FeatureSel::Vertex(g.feature.id()));
+        assert!(holds_pick(&op, "part"), "every kind of pick can be lost");
     }
 }

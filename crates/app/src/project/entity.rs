@@ -292,6 +292,11 @@ pub struct SetupDto {
     /// about the WCS origin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wcs_from_pivot: Option<[f64; 3]>,
+    /// The rotary angle that turns the part in this setup, v119. An older
+    /// reader must refuse the file: without the key it posts the turned
+    /// setup at angle 0.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub index: Vec<crate::setup_index::IndexTurn>,
     /// #3447: the setup's place in the program (its creation order), v77.
     /// Absent - every older file - sorts first, by name. An old reader
     /// must refuse the file rather than drop the key and post in name order.
@@ -409,6 +414,9 @@ pub struct OperationDto {
     /// absent reads false so existing projects keep user probes distinct.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub setup_work_offset_probe: bool,
+    /// The operation whose holes at another angle this one drills (`hole_angles`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle_of: Option<String>,
     pub tool: String,
     pub src: SrcDto,
     pub params: ParamsDto,

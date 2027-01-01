@@ -116,9 +116,10 @@ impl OpParams {
         }
         match self {
             // #5623: the holder tilt's lean, in the generator's words.
-            OpParams::Finish3D { direction_angle, holder_tilt, stock_to_leave, .. } => crate::finishing3d::parallel_angle_refusal(*direction_angle)
+            OpParams::Finish3D { direction_angle, holder_tilt, stock_to_leave, slope_from, slope_to, .. } => crate::finishing3d::parallel_angle_refusal(*direction_angle)
                 .map(str::to_owned).or_else(|| crate::finishing3d::leave_refusal(*stock_to_leave))
-                .or_else(|| crate::multiaxis::holder_tilt_refusal(*holder_tilt)),
+                .or_else(|| crate::multiaxis::holder_tilt_refusal(*holder_tilt))
+                .or_else(|| crate::finishing3d::SlopeRange { from: *slope_from, to: *slope_to }.refusal()),
             OpParams::SinkerBurn(p) => p.compensation_refusal(),
             OpParams::SinkerSideBurn(p) => p.refusal(),
             OpParams::SlotUndercut(p) => p.refusal(),
@@ -597,6 +598,7 @@ impl OpParams {
                 holder_tilt, stock_to_leave,
                 boundary_feed,
                 stepdown,
+                slope_from, slope_to,
                 ..
             } => {
                 // A ball's stepdown is not stated: the scallop law derives
@@ -604,6 +606,7 @@ impl OpParams {
                 // level cap refuses a tolerance that would need more
                 // rings than the machine of record may hold.
                 pos(*tolerance)
+                    && crate::finishing3d::SlopeRange { from: *slope_from, to: *slope_to }.refusal().is_none()
                     // #5591: a stated boundary feed is a feed - finite and
                     // positive, or absent (the operation's feed).
                     && boundary_feed.is_none_or(pos)

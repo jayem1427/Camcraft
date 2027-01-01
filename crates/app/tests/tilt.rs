@@ -347,12 +347,11 @@ fn tilted_preview_region_is_the_flat_region_rotated() {
     }
 }
 
-/// A picked edge is world geometry; projecting it onto a tilted plane
-/// is not implemented, and cutting a shadow of a pick would be the
-/// silent wrong answer. Both the cut and the preview say so - the
-/// first by name, the second by drawing nothing.
+/// #5797: a pick is read along the tool axis. The top face stands edge-on
+/// to a B90 tool, so it bounds no area there, and its plan outline is not
+/// cut in its place. The cut says so, and the preview draws nothing.
 #[test]
-fn tilt_on_a_picked_selection_refuses_by_name() {
+fn a_picked_face_edge_on_to_the_tilted_tool_refuses_by_name() {
     let world = new_world();
     let mut history = History::default();
     add_tool(&world, &mut history, "EM-0600-4FL");
@@ -429,7 +428,7 @@ fn tilt_on_a_picked_selection_refuses_by_name() {
         .expect("the tilt must refuse");
     assert!(
         err.to_string()
-            .contains("a tilted plane cannot yet index a picked selection"),
+            .contains("projects to a line from above and bounds no area"),
         "{err}"
     );
     assert!(

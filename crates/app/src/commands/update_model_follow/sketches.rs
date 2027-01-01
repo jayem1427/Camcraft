@@ -54,8 +54,8 @@ pub(super) fn reads(op: &Operation, name: &str) -> bool {
 impl Follow {
     /// Decide what the linked sketches and the picks on them become with
     /// `design`, the sketches read from the same file as the new mesh. `None`:
-    /// that file gives no sketches. Called after [`Follow::plan`], whose
-    /// changes it adds to.
+    /// that file gives no sketches. Called last, after [`Follow::plan`]
+    /// and [`Follow::with_brep`], whose changes it adds to.
     pub(crate) fn plan_sketches(&mut self, design: Option<&DesignSketches>) {
         if self.links.is_empty() {
             return;
@@ -150,7 +150,7 @@ impl Follow {
             }
             let mut next_meta = at.map_or_else(|| prev_meta.clone(), |i| self.changes[i].next_meta.clone());
             if !grown.is_empty() {
-                let line = super::report::review_line(&self.name, &grown);
+                let line = super::report::review_line(&self.name, &grown, None);
                 if !next_meta.needs_review.contains(&line) {
                     next_meta.needs_review.push(line);
                 }

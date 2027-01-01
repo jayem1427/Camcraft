@@ -11,7 +11,7 @@ use super::{arg_opt, arg_str, inventory, only_keys, Env};
 pub(crate) use super::generate::{outcome_text, v_generate};
 pub(crate) use super::op_view::{failure_view, mark_incomplete, op_view, ops_view};
 
-use crate::commands::{ImportMode, ImportModel, ImportTools};
+use crate::commands::{ImportMode, ImportModel};
 use crate::{model, operation::OpStatus, posting};
 #[path = "gate_ops.rs"] mod gate_ops; // #4812: the gate's problem_ops
 
@@ -120,7 +120,8 @@ pub(crate) fn v_import(env: &mut Env, args: Vec<Value>) -> Result<Value, String>
 
 /// `cam.exportTools(path, format?, units?)` - write the document's tools
 /// as a CamCraft `.camtools` library, a Tormach PathPilot `.csv` tool
-/// table, or a Hurco WinMax `.TCM` tool library (#300, #2566).
+/// table, a Hurco WinMax `.TCM` tool library (#300, #2566), or a LinuxCNC
+/// `.tbl` tool table, whose measured lengths it keeps.
 pub(crate) fn v_export_tools(env: &mut Env, args: Vec<Value>) -> Result<Value, String> {
     if args.is_empty() || args.len() > 3 {
         return Err(format!("exportTools takes 1 to 3 arguments, got {}", args.len()));
@@ -149,10 +150,13 @@ pub(crate) fn export_tools(
         .iter()
         .filter(|(_, e)| model::tool_of(env.session.world(), e).is_some())
         .count();
-    crate::data_dir::check_written_size(path, out.text.len(), crate::data_dir::MAX_LIBRARY_BYTES)
-        .and_then(|()| std::fs::write(path, out.text))
+    crate::tool_table::write_export(path, &out)
         .map_err(|e| format!("tool library not written to {}: {e}", path.display()))?;
-    Ok(json!({ "path": path.display().to_string(), "tools": count, "format": out.format.label() }))
+    let mut reply = json!({ "path": path.display().to_string(), "tools": count, "format": out.format.label() });
+    if !out.notes.is_empty() {
+        reply["notes"] = json!(out.notes);
+    }
+    Ok(reply)
 }
 
 /// `cam.importTools(path, mode?, holders?, format?, units?)` - read a
@@ -194,15 +198,15 @@ pub(crate) fn import_tools(
 ) -> Result<Value, String> {
     let text = crate::data_dir::read_bounded_text(path, crate::data_dir::MAX_LIBRARY_BYTES)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-    let (format, library) = crate::tool_table::parse_import_for(
+    let table = crate::tool_table::parse_import_for(
         env.session.world(),
         &text,
         path,
         explicit_format,
         explicit_unit,
     )?;
-    let cmd = ImportTools::with_options(env.session.world(), library, mode, holders)
-        .map_err(|e| e.to_string())?;
+    let format = table.format;
+    let cmd = crate::tool_table::plan_import(env.session.world(), table, mode, holders, true)?;
     let report = cmd.report().clone();
     env.session.execute(cmd);
     let renamed: Vec<Value> = report
@@ -210,7 +214,7 @@ pub(crate) fn import_tools(
         .iter()
         .map(|(from, to)| json!({ "from": from, "to": to }))
         .collect();
-    Ok(json!({
+    let mut reply = json!({
         "path": path.display().to_string(),
         "format": format.label(),
         "added": report.added,
@@ -223,7 +227,11 @@ pub(crate) fn import_tools(
         "holders": report.holders,
         "holders_left_out": report.holders_left_out,
         "summary": report.summary(),
-    }))
+    });
+    if !report.left_out.is_empty() {
+        reply["left_out"] = json!(report.left_out);
+    }
+    Ok(reply)
 }
 
 /// `cam.operations()` - the tree's own order, one row per operation.

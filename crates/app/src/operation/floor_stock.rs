@@ -17,7 +17,8 @@ impl OpParams {
         match self {
             Self::Face { floor_stock, .. }
             | Self::Contour { floor_stock, .. }
-            | Self::Pocket { floor_stock, .. } => Some(*floor_stock),
+            | Self::Pocket { floor_stock, .. }
+            | Self::Adaptive2D { floor_stock, .. } => Some(*floor_stock),
             _ => None,
         }
     }
@@ -72,9 +73,9 @@ pub(crate) fn floor_stock_depth_refusal(
     let frame = opframe.checked_frame().ok()?;
     let (top, bottom) = match params {
         OpParams::Face { top_z, cut_z, .. } => (*top_z, *cut_z),
-        OpParams::Contour { top_z, bottom_z, .. } | OpParams::Pocket { top_z, bottom_z, .. } => {
-            (Some(*top_z), *bottom_z)
-        }
+        OpParams::Contour { top_z, bottom_z, .. }
+        | OpParams::Pocket { top_z, bottom_z, .. }
+        | OpParams::Adaptive2D { top_z, bottom_z, .. } => (Some(*top_z), *bottom_z),
         _ => return None,
     };
     let resolve = |height| fold_height(world, setup, src, frame.as_ref(), height);

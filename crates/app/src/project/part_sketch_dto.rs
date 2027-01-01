@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::file::PROJECT_VERSION;
-use super::open_feeds_version::OPEN_FEEDS_PROJECT_VERSION;
+use super::setup_index_version::SETUP_INDEX_PROJECT_VERSION;
 use super::{EntityDto, Location, Point3};
 use crate::schema::PartSketch;
 
@@ -16,7 +16,7 @@ use crate::schema::PartSketch;
 /// Files without a linked sketch keep the version they had.
 pub const PART_SKETCH_PROJECT_VERSION: u32 = 120;
 const _: () = assert!(
-    PART_SKETCH_PROJECT_VERSION > OPEN_FEEDS_PROJECT_VERSION,
+    PART_SKETCH_PROJECT_VERSION > SETUP_INDEX_PROJECT_VERSION,
     "the step of the linked sketches must stand above every other conditional step"
 );
 // This is not the next ladder number (see `max_chip_load_version.rs`).

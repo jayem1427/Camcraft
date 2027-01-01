@@ -100,6 +100,9 @@ fn refuse_setup_record(dto: &EntityDto) -> Result<(), ProjectError> {
     if let Some(why) = crate::posting::swing_pivot::invalid(sdto.wcs_from_pivot) {
         return Err(corrupt(format!("setup '{name}': {why}")));
     }
+    if let Some(why) = crate::setup_index::invalid(&sdto.index) {
+        return Err(corrupt(format!("setup '{name}': {why}")));
+    }
     if matches!(sdto.wcs, WcsDto::Slots(_)) {
         return Err(corrupt(format!("setup '{name}' still lists work offset slots")));
     }

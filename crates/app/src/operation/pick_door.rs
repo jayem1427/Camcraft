@@ -42,15 +42,15 @@ pub fn pick_door(params: &OpParams) -> Option<PickDoor> {
 
 impl PickDoor {
     /// Would the door take `face`, on a body that stands at `loc` in the
-    /// setup?
+    /// setup? `frame` is the operation's tilted plane (`None`: setup XY).
     #[must_use]
-    pub fn takes_face(self, features: &Features, loc: &Location, face: &Face) -> bool {
+    pub fn takes_face(self, features: &Features, loc: &Location, face: &Face, frame: Option<&crate::cl::TiltedFrame>) -> bool {
         match self {
-            PickDoor::NearHorizontal => !too_steep(face, loc),
+            PickDoor::NearHorizontal => !too_steep(face, loc, frame),
             PickDoor::BoundsArea => {
                 let closed = face.loops.iter().filter(|l| !matches!(l.kind, LoopKind::Open));
                 let (mut loops, mut rims) = (Vec::new(), Vec::new());
-                takes_rings(closed.map(|l| push_loop("", ring_points(features, &l.verts, loc, None), &mut loops, &mut rims)))
+                takes_rings(closed.map(|l| push_loop("", ring_points(features, &l.verts, loc, frame), &mut loops, &mut rims)))
             }
         }
     }
@@ -61,7 +61,7 @@ impl PickDoor {
     /// [`Self::takes_face`]. `sides` are the source sides of the body
     /// (`pick::chain_sides`): the build resolves a chain with them (#6930).
     #[must_use]
-    pub fn takes(self, features: &Arc<Features>, sides: Option<&Arc<[SourceSides]>>, loc: &Location, sel: &FeatureSel) -> bool {
+    pub fn takes(self, features: &Arc<Features>, sides: Option<&Arc<[SourceSides]>>, loc: &Location, sel: &FeatureSel, frame: Option<&crate::cl::TiltedFrame>) -> bool {
         if self == PickDoor::NearHorizontal {
             return true;
         }
@@ -70,14 +70,14 @@ impl PickDoor {
             FeatureSel::Patch(id) => {
                 let Some(rings) = model::patch_rings(features, *id) else { return false };
                 takes_rings(rings.iter().filter(|r| r.closed).map(|r| {
-                    push_patch_ring("", (features, *id), ring_points(features, &r.verts, loc, None), &mut loops, &mut rims)
+                    push_patch_ring("", (features, *id), ring_points(features, &r.verts, loc, frame), &mut loops, &mut rims)
                 }))
             }
             FeatureSel::Chain(id) => match model::resolve_chain_in(features, sides, *id) {
                 None => false,
                 Some(c) if !c.closed => true,
                 Some(c) => {
-                    let pts = chain_xy(features, &c, loc, None);
+                    let pts = chain_xy(features, &c, loc, frame);
                     takes_rings(std::iter::once(push_loop("", pts, &mut loops, &mut rims)))
                 }
             },
@@ -98,8 +98,9 @@ fn takes_rings(mut rings: impl Iterator<Item = Result<(), GenError>>) -> bool {
 
 /// A picked face that a facing pass refuses as not horizontal: its model
 /// normal turned by the body's pose in the setup.
-pub(super) fn too_steep(face: &Face, loc: &Location) -> bool {
+pub(super) fn too_steep(face: &Face, loc: &Location, frame: Option<&crate::cl::TiltedFrame>) -> bool {
     let n = transform_point(Point3::new(face.normal[0], face.normal[1], face.normal[2]), Point3::ZERO, loc.rot);
+    let n = frame.map_or(n, |f| f.dir_to_local(n));
     n.z.abs() < selection::FACE_TILT_MAX_DEG.to_radians().cos()
 }
 

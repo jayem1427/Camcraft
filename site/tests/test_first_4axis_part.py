@@ -30,12 +30,11 @@ UI_STRINGS = {
     "Open": UI + "panes/table.rs",
     "File": UI + "panes/table.rs",
     "Import model…": UI + "panes/table.rs",
-    "Origin": UI + "panes/table.rs",
-    "Setup": UI + "panes/table.rs",
+    "Work zero": UI + "browser_setup_props.rs",
     "Stock": UI + "panes/table.rs",
     "Tools": UI + "panes/table.rs",
     "Post": UI + "panes/table.rs",
-    "Paths": UI + "panes/table.rs",
+    "All toolpaths": UI + "display_menu.rs",
     "Simulate": UI + "panes/table.rs",
     "Deviate": UI + "panes/table.rs",
     "Machine": UI + "setup_home.rs",
@@ -127,7 +126,7 @@ QUOTED = {
     "posed moves are not modelled by the column engine (its atoms stand upright on +Z; a tilted tool cut upright is a wrong verdict)":
         ROOT / "crates/sim/src/stock_sim/cut.rs",
     "a tilted plane cannot yet index a picked selection - pick a whole model instead":
-        ROOT / "crates/app/src/operation/job.rs",
+        ROOT / "crates/app/src/operation/tilted_picks.rs",
 }
 OPERATIONS = ["Flat A-90", "Flat A0", "Flat A90", "Flat A180", "Cross slot A0"]
 

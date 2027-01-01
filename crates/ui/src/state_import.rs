@@ -198,6 +198,7 @@ impl State {
         path: std::path::PathBuf,
         rx: std::sync::mpsc::Receiver<Result<ImportModel, CommandError>>,
     ) -> (Arc<AtomicBool>, Arc<AtomicBool>) {
+        self.tell_import(format!("importing {}…", super::file_label(&path)));
         self.import.file = Some(path);
         self.import.started = Some(camcraft_app::clock::Instant::now());
         self.import.rx = Some(rx);
@@ -263,8 +264,8 @@ impl State {
                     .with_step_source(command.step_source().map(str::to_string))
                     .with_source(command.source().cloned())
                     .with_source_faces(command.source_faces())
-                    .with_sketches(command.design_sketches())
                     .with_brep_faces(command.brep_faces())
+                    .with_sketches(command.design_sketches())
                     .with_threads(command.threads())
             }) {
                 Ok(update) => {
