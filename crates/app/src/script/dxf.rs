@@ -77,6 +77,8 @@ pub(crate) fn profile_view(world: &World, name: &str) -> Option<Value> {
             "problem": crate::drawn::problem(world, name, &profile),
             "note": crate::drawn::note(d),
         })),
+        // The curves and the sizes of a sketch drawn by hand; null on every other profile.
+        "sketch": profile.hand.as_deref().map(|h| crate::hand_sketch::view(&h.sketch)),
     }))
 }
 

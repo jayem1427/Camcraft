@@ -138,6 +138,7 @@ pub mod shared_geometry;
 pub mod model_link;
 pub mod link_sketches;
 pub mod draw_on_part;
+pub mod hand_sketch;
 pub mod linked_model_update;
 // #3691: a save into another folder keeps relative model links on their files.
 pub mod model_link_rebase;
@@ -179,6 +180,7 @@ pub use insert_outline_text::{InsertOutlineText, OutlineTextOptions};
 pub use move_sketch::MoveSketch;
 pub use sketch_edit::{MoveChainsToLayer, SplitSketch};
 pub use draw_on_part::{AddSpiralCut, DrawOnPart, RedrawOnPart};
+pub use hand_sketch::{AddHandSketch, EditHandSketch};
 pub use sketch_recipe::{AddQuickOp, CreateSketchRecipe, EditSketchRecipe, RecipePlacement};
 pub use insert_fixture::InsertFixture;
 pub use profile_fixture::{DeriveFixtureProfile, InsertProfileFixture, SetFixtureProfile};

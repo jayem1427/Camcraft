@@ -50,7 +50,7 @@ mod by_surface;
 mod chains;
 mod missing;
 mod report;
-mod sketches;
+pub(super) mod sketches;
 pub(super) mod stores;
 
 pub use report::{FollowReport, PickNote};

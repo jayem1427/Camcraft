@@ -32,7 +32,7 @@ pub(super) const ONLY_READS: [&str; 30] = [
 /// the document: they wait for a number that is typed. `get_job` returns the
 /// document as it stands; the page's edits are not in it until they are applied.
 #[cfg(test)]
-const LEAVES_THE_PAGE: [&str; 176] = [
+const LEAVES_THE_PAGE: [&str; 177] = [
     "import_model", "set_tool_holder", "add_tool", "edit_tool", "delete_tool", "export_tool_library",
     "import_tool_library", "set_stock", "add_operation", "edit_operation", "detect_holes", "detect_pockets",
     "delete_operation", "set_tool", "set_operation_geometry", "set_operation_area", "set_operation_do_not_touch",
@@ -62,7 +62,7 @@ const LEAVES_THE_PAGE: [&str; 176] = [
     "set_tool_number", "duplicate_tool", "rename_tool", "create_agie_inspection", "import_probe_results",
     "set_post_options", "select_post", "save_post_script", "import_dxf", "move_dxf_profile", "move_profile_chains",
     "split_profile", "delete_profile", "insert_text", "add_sketch_recipe", "edit_sketch_recipe", "add_quick_op",
-    "import_svg", "list_design_sketches", "link_sketches", "draw_on_part", "redraw_on_part", "add_spiral_cut", "insert_outline_text", "import_tool_holder_dxf", "export_tool_holder_dxf",
+    "import_svg", "list_design_sketches", "link_sketches", "draw_on_part", "redraw_on_part", "add_spiral_cut", "draw_sketch", "insert_outline_text", "import_tool_holder_dxf", "export_tool_holder_dxf",
     "convert_tool_step_to_profile", "apply_cut_recipe", "rename_cut_recipe", "delete_cut_recipe",
     "upsert_tool_component", "delete_tool_component", "sync_tool_component", "set_tool_component_mesh",
     "set_tool_assembly", "save_library_component", "delete_library_component", "edit_user_holder", "export_holders",

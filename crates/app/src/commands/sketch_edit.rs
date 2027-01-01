@@ -111,7 +111,7 @@ impl SplitSketch {
         for (i, data) in drawings.into_iter().enumerate() {
             let stem = format!("{name} part {}", i + 1);
             let part = sketch::free_name(world, &stem).ok_or(CommandError::NameConflict(stem))?;
-            parts.push((part, Sketch { setup: whole.setup.clone(), data: Arc::new(data), recipe: None, part: None, drawn: None }));
+            parts.push((part, Sketch { setup: whole.setup.clone(), data: Arc::new(data), recipe: None, part: None, drawn: None, hand: None }));
         }
         Ok(SplitSketch { whole: DeleteEntity::new(world, name)?, at, parts })
     }

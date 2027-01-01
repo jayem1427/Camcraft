@@ -75,6 +75,7 @@ mod stock_text;
 mod engrave_text;
 mod stock_quick_op;
 mod stock_draw_on_part;
+mod hand_draw_view;
 mod dxf_units_dialog;
 mod sketch_chooser;
 mod dxf_drop;

@@ -18,6 +18,8 @@ camcraft-tools = { workspace = true }
 camcraft-post = { workspace = true }
 camcraft-sim = { workspace = true }
 camcraft-motion = { workspace = true }
+# Sketches drawn by hand: SolidCraft's sketch model and solver (docs/decisions/hand-sketch.md).
+camcraft-sketcher = { workspace = true }
 thiserror = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -183,6 +185,9 @@ name = "linked_sketches"
 
 [[test]]
 name = "drawn_on_part"
+
+[[test]]
+name = "hand_sketch"
 
 [[test]]
 name = "operations"

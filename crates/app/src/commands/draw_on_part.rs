@@ -35,7 +35,7 @@ fn drawn_sketch(world: &World, setup: Option<String>, spec: &DrawSpec) -> Result
     let inputs = drawn::inputs(world, setup.as_deref(), spec)
         .ok_or_else(|| CommandError::Needs("the part, the stock or the tool is not in this document".into()))?;
     let drawn = Some(Arc::new(Drawn { spec: spec.clone(), inputs, bridged }));
-    Ok(Sketch { setup, data: Arc::new(data), recipe: None, part: None, drawn })
+    Ok(Sketch { setup, data: Arc::new(data), recipe: None, part: None, drawn, hand: None })
 }
 
 pub struct DrawOnPart {

@@ -109,7 +109,7 @@ pub(crate) fn sketch_parts(state: &State) -> Overlay {
     let active = setup::active(world);
     let mut profiles = Vec::new();
     for name in sketch::placed_in(world, active.as_deref()) {
-        if state.hidden_models.contains(&name) {
+        if state.hidden_models.contains(&name) || crate::hand_draw::edited(state) == Some(name.as_str()) {
             continue;
         }
         let Some((entity, profile)) = sketch::find(world, &name) else { continue };

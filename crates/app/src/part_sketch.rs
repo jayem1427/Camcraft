@@ -62,7 +62,7 @@ pub fn linked(model: &str, setup: Option<String>, from: &DesignSketch) -> Option
             curve_ids: from.curve_ids.clone(),
             lost: None,
         })),
-        drawn: None,
+        drawn: None, hand: None,
     })
 }
 
@@ -121,6 +121,9 @@ pub fn problem(world: &World, name: &str, sketch: &Sketch) -> Option<String> {
 pub fn edit_refusal(name: &str, sketch: &Sketch) -> Option<String> {
     if let Some(drawn) = sketch.drawn.as_deref() {
         return Some(crate::drawn::edit_refusal(name, drawn));
+    }
+    if sketch.hand.is_some() {
+        return Some(crate::hand_sketch::edit_refusal(name));
     }
     sketch.part.as_deref().map(|part| {
         format!(

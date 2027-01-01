@@ -291,6 +291,31 @@ pub struct Sketch {
     /// What CamCraft drew this profile from (`crate::drawn`): the shape of a
     /// part at a depth. `None` on every other profile.
     pub drawn: Option<std::sync::Arc<Drawn>>,
+    /// The sketch that the user drew this profile as (`crate::hand_sketch`):
+    /// `data` is always its cut curves. `None` on every other profile.
+    pub hand: Option<std::sync::Arc<HandSketch>>,
+}
+
+impl Sketch {
+    /// The id of the curve that each primitive of the profile comes from, in
+    /// order; empty for a profile whose curves have no ids.
+    #[must_use]
+    pub fn curve_ids(&self) -> &[String] {
+        match (self.part.as_deref(), self.hand.as_deref()) {
+            (Some(part), _) => &part.curve_ids,
+            (None, Some(hand)) => &hand.curve_ids,
+            (None, None) => &[],
+        }
+    }
+}
+
+/// A sketch drawn by hand in CamCraft, with its constraints and sizes. Written
+/// only by `AddHandSketch`, `EditHandSketch` and the project loader.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HandSketch {
+    pub sketch: camcraft_sketcher::Sketch,
+    /// The curve id of each primitive of the profile, in order.
+    pub curve_ids: Vec<String>,
 }
 
 /// What a profile that CamCraft drew from a part was drawn from. Written only

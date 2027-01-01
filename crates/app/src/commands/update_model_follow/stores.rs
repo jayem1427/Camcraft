@@ -24,7 +24,7 @@ use crate::operation::{
 use crate::schema::Operation;
 
 /// Visit every pick stored inside `op`.
-pub(super) fn for_each_pick(op: &Operation, mut f: impl FnMut(&GeoSel)) {
+pub(in crate::commands) fn for_each_pick(op: &Operation, mut f: impl FnMut(&GeoSel)) {
     let Operation {
         tool: _,
         src,

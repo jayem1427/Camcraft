@@ -45,7 +45,7 @@ pub(super) struct SketchChange {
 }
 
 /// Does `op` take its geometry from the profile `name` in any way?
-pub(super) fn reads(op: &Operation, name: &str) -> bool {
+pub(in crate::commands) fn reads(op: &Operation, name: &str) -> bool {
     let mut found = matches!(&op.src, SrcRef::Entity(e) if e == name);
     stores::for_each_pick(op, |g| found |= g.entity == name);
     found
@@ -115,7 +115,7 @@ impl Follow {
                             && row.chain == id
                             && matches!(row.side, Some(ChainSide::Left | ChainSide::Right))
                     });
-                    let curves = curve_ids(was, change.prev.part.as_deref());
+                    let curves = curve_ids(was, &change.prev);
                     let mut names = vec![format!("{}: {}", change.name, listed(&curves))];
                     match follow(&change.prev, &change.next, was, &curves) {
                         Ok(Followed { to, same, turned }) => {
@@ -198,8 +198,8 @@ fn next_of(prev: &Sketch, design: Option<&DesignSketches>) -> Option<Sketch> {
     })
 }
 
-fn curve_ids<'a>(chain: SketchChainRef<'_>, part: Option<&'a PartSketch>) -> BTreeSet<&'a str> {
-    let ids = part.map_or(&[][..], |p| &p.curve_ids);
+pub(in crate::commands) fn curve_ids<'a>(chain: SketchChainRef<'_>, sketch: &'a Sketch) -> BTreeSet<&'a str> {
+    let ids = sketch.curve_ids();
     chain.segments().iter().filter_map(|s| ids.get(s.primitive).map(String::as_str)).collect()
 }
 
@@ -212,8 +212,8 @@ fn listed(ids: &BTreeSet<&str>) -> String {
 }
 
 /// Where a chain went.
-struct Followed {
-    to: ChainId,
+pub(in crate::commands) struct Followed {
+    pub(in crate::commands) to: ChainId,
     /// It has the very same curves.
     same: bool,
     /// What turned, for a cut on a stated left or right.
@@ -221,26 +221,25 @@ struct Followed {
 }
 
 /// Where the chain `was` goes, or why it is lost.
-fn follow(
+pub(in crate::commands) fn follow(
     prev: &Sketch,
     next: &Sketch,
     was: SketchChainRef<'_>,
     curves: &BTreeSet<&str>,
 ) -> Result<Followed, String> {
-    let (old, new) = (prev.part.as_deref(), next.part.as_deref());
-    let there: BTreeSet<&str> = new.map_or(&[][..], |p| &p.curve_ids).iter().map(String::as_str).collect();
+    let there: BTreeSet<&str> = next.curve_ids().iter().map(String::as_str).collect();
     let gone: BTreeSet<&str> = curves.difference(&there).copied().collect();
     if curves.is_empty() {
-        return Err("its curves have no SolidCraft ids".into());
+        return Err("its curves have no ids".into());
     }
     if !gone.is_empty() {
         return Err(format!("{} {} no longer in the sketch", listed(&gone), if gone.len() == 1 { "is" } else { "are" }));
     }
-    let mut hits = next.data.chains().all().filter(|c| !curve_ids(*c, new).is_disjoint(curves));
+    let mut hits = next.data.chains().all().filter(|c| !curve_ids(*c, next).is_disjoint(curves));
     let (Some(now), None) = (hits.next(), hits.next()) else {
         return Err("its curves no longer make one chain".into());
     };
-    let held = curve_ids(now, new);
+    let held = curve_ids(now, next);
     if !held.is_superset(curves) {
         return Err("its curves no longer make one chain".into());
     }
@@ -252,13 +251,13 @@ fn follow(
         .chains()
         .all()
         .filter(|c| c.id() != was.id())
-        .any(|c| curve_ids(c, old).iter().any(|id| held.contains(id) && !curves.contains(id)));
+        .any(|c| curve_ids(c, prev).iter().any(|id| held.contains(id) && !curves.contains(id)));
     if joined {
         return Err("it was joined to another chain of the sketch".into());
     }
-    let turned = if old.zip(new).is_some_and(|(a, b)| turned_over(a, b)) {
+    let turned = if prev.part.as_deref().zip(next.part.as_deref()).is_some_and(|(a, b)| turned_over(a, b)) {
         Some("the sketch was turned over")
-    } else if curves.iter().any(|id| heading(was, old, id) != heading(now, new, id)) {
+    } else if curves.iter().any(|id| heading(was, prev, id) != heading(now, next, id)) {
         Some("its direction turned round")
     } else {
         None
@@ -274,8 +273,8 @@ fn turned_over(was: &PartSketch, now: &PartSketch) -> bool {
 }
 
 /// Does the curve `id` run with the direction the chain is read in?
-fn heading(chain: SketchChainRef<'_>, part: Option<&PartSketch>, id: &str) -> Option<bool> {
-    let ids = part.map_or(&[][..], |p| &p.curve_ids);
+fn heading(chain: SketchChainRef<'_>, sketch: &Sketch, id: &str) -> Option<bool> {
+    let ids = sketch.curve_ids();
     chain
         .segments()
         .iter()

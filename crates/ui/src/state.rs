@@ -1017,6 +1017,8 @@ pub enum CommandKind {
     AddQuickOp { recipe: Result<SketchRecipe, CommandError>, tool: String, depth: f64 },
     /// #4464: give an existing recipe profile new dimensions.
     EditSketchRecipe { name: String, recipe: Result<SketchRecipe, CommandError> },
+    /// Begin, end or leave a sketch that is drawn by hand.
+    HandDraw(crate::hand_draw::HandDrawDoor),
     /// Draw a profile from a part; `cut`: with the 2D Contour that cuts a spiral, in one undo step.
     DrawOnPart { spec: camcraft_app::drawn::DrawSpec, cut: bool },
     /// Draw a profile that was drawn from a part again, with these numbers.
@@ -1221,6 +1223,8 @@ pub struct State {
     pub dxf_units_prompt: Option<DxfUnitsPrompt>,
     /// The open chooser of a SolidCraft design's sketches.
     pub sketch_chooser: Option<SketchChooser>,
+    /// The sketch that is being drawn by hand.
+    pub(crate) hand_draw: Option<Box<crate::hand_draw::HandDraw>>,
     /// #1863: the Stock page's DXF profile placement drafts.
     pub sketch_ui: SketchUi,
     /// Stock entities hidden from the viewport by the browser eye.
@@ -1976,7 +1980,7 @@ impl State {
         // The one door of every command: what reads the document, or leaves
         // it, gets the edits of the open operation page first (`op_draft`).
         if let Some(what) = crate::op_draft::needs_the_page(&action, &self.op_ui.name)
-            && !self.flush_open_page(what)
+            && !(crate::hand_draw::land(self, what) && self.flush_open_page(what))
         {
             return;
         }
@@ -2724,6 +2728,7 @@ impl State {
             CommandKind::MoveChainsToLayer { name, chains, layer } => self.move_chains_to_layer(&name, &chains, &layer),
             CommandKind::SplitSketch { name } => self.split_sketch(&name),
             CommandKind::AddQuickOp { recipe, tool, depth } => self.add_quick_op(recipe, &tool, depth),
+            CommandKind::HandDraw(door) => crate::hand_draw::run(self, door),
             CommandKind::DrawOnPart { spec, cut } => self.draw_on_part(&spec, cut),
             CommandKind::RedrawOnPart { name, spec } => self.redraw_on_part(&name, spec),
             CommandKind::EditSketchRecipe { name, recipe } => self.edit_sketch_recipe(&name, recipe),

@@ -72,6 +72,7 @@ impl State {
             model_groups: ModelGroupViewState::default(),
             dxf_units_prompt: None,
             sketch_chooser: None,
+            hand_draw: None,
             sketch_ui: SketchUi::default(),
             hidden_stocks: Vec::new(),
             hidden_offsets: Vec::new(),

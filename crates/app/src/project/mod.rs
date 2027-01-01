@@ -255,6 +255,8 @@ mod multiaxis_deburr_dto;
 pub use multiaxis_deburr_dto::*;
 // #1862: a DXF profile's row.
 mod drawn_dto;
+mod hand_sketch_dto;
+pub use hand_sketch_dto::{HAND_SKETCH_PROJECT_VERSION, HandSketchDto};
 pub use drawn_dto::{DRAWN_PROJECT_VERSION, DrawSpecDto, DrawnDto};
 mod part_sketch_dto;
 pub use part_sketch_dto::{PART_SKETCH_PROJECT_VERSION, PartSketchDto};

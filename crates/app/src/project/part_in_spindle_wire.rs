@@ -155,7 +155,8 @@ pub(super) fn written_version(entities: &[EntityDto]) -> u32 {
     // Then the setup angle, then a linked SolidCraft sketch above every other step.
     let linked = super::part_sketch_dto::written(super::setup_index_version::written(hatches, entities), entities);
     // A profile that CamCraft drew from a part steps above it.
-    super::drawn_dto::written(linked, entities)
+    let drawn = super::drawn_dto::written(linked, entities);
+    super::hand_sketch_dto::written(drawn, entities)
 }
 
 /// #1449: the operation's saved approach says "pre-drilled only", on any
