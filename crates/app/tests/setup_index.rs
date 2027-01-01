@@ -7,6 +7,8 @@
 
 #[path = "setup_index/cuts.rs"]
 mod cuts;
+#[path = "setup_index/file_steps.rs"]
+mod file_steps;
 #[path = "setup_index/jobs.rs"]
 mod jobs;
 #[path = "setup_index/refusals.rs"]

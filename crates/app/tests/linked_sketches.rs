@@ -336,3 +336,24 @@ fn a_sketch_on_the_underside_is_cut_when_the_part_is_turned_over() {
     let mate = c.ok("link_sketches", json!({ "model": "plate", "sketches": ["PlateSketch"], "setup": "Top" }));
     assert_eq!(mate["profiles"][0]["setup"], "Top");
 }
+
+/// The model is read again from a STEP file: no face names, and a B-rep face
+/// table that decides the follow again after the names did. The sketches have
+/// no design now, and that is still said, beside the lost face picks.
+#[test]
+fn a_part_that_becomes_a_step_file_names_its_lost_sketches_and_their_picks() {
+    let mut c = Client::new("step");
+    c.link(&["GrooveSketch"]);
+    let id = c.chains("GrooveSketch")[0].0.clone();
+    c.contour("Groove", "GrooveSketch", &id, "left", [17.0, 15.0]);
+    let step = concat!(env!("CARGO_MANIFEST_DIR"), "/../../testdata/models/box.step");
+    let report = c.ok("import_model", json!({ "path": step, "name": "plate" }));
+    let picks = &report["picks"];
+    assert_eq!(picks["sketches_lost"][0]["sketch"], json!("GrooveSketch"), "{report}");
+    let lost = picks["lost"].as_array().cloned().unwrap_or_default();
+    assert!(lost.iter().any(|p| p["pick"] == json!("sketch chain")), "{report}");
+    assert_eq!(c.pick("Groove"), id, "the lost pick stays as it was");
+    c.ok("undo", json!({}));
+    c.ok("generate", json!({}));
+    assert_eq!(c.status("Groove"), "ok", "the undo gives the sketch its place back");
+}
