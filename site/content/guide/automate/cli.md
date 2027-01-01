@@ -221,10 +221,10 @@ $ echo $?
 
 (`cam.log` prints each argument on its own line.) `importTools` takes the
 mode `"add"`, `"update"` or `"replace"`, optional `holders`, optional
-`format` (`"auto"`, `"camtools"`, `"pathpilot"` or `"hurco"`), and
+`format` (`"auto"`, `"camtools"`, `"pathpilot"`, `"hurco"` or `"linuxcnc"`), and
 optional `units` (`"mm"` or `"inch"`). `exportTools` also takes optional
-`format` and `units` (or detects PathPilot `.csv` and Hurco `.TCM` from
-the path extension). A Hurco `.TCM` export refuses a tool whose holder
+`format` and `units` (or detects PathPilot `.csv`, Hurco `.TCM` and LinuxCNC
+`.tbl` from the path extension). A Hurco `.TCM` export refuses a tool whose holder
 states no gauge length (export such a tool to `.camtools`).
 Read [Tools and tool libraries](@/guide/set-up/tools.md) before replacing a
 library. That page explains the supported formats, tool numbers and

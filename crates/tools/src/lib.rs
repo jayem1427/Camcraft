@@ -92,6 +92,7 @@ pub mod tool_sanity;
 pub mod tool_table;
 mod tool_table_hurco;
 mod tool_table_hurco_export;
+pub mod tool_table_linuxcnc;
 mod tool_table_pathpilot;
 mod tool_table_pathpilot_desc;
 mod tool_table_xml;

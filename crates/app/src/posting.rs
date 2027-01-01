@@ -400,6 +400,12 @@ pub use wire::{wire_clause, WireClause, WIRE_VERDICT};
 mod per_op;
 #[path = "posting_write.rs"]
 mod write;
+
+/// Write one file that the operator must not lose: whole, or not at all
+/// (`write::write_one`). A LinuxCNC tool table is saved through here.
+pub(crate) fn write_whole(path: &Path, text: &str) -> Result<(), String> {
+    write::write_one(path, text)
+}
 #[path = "posting_suppressed.rs"]
 mod suppressed;
 #[path = "posting_wcs_rotation.rs"]

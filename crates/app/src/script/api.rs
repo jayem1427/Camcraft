@@ -120,7 +120,8 @@ pub(crate) fn v_import(env: &mut Env, args: Vec<Value>) -> Result<Value, String>
 
 /// `cam.exportTools(path, format?, units?)` - write the document's tools
 /// as a CamCraft `.camtools` library, a Tormach PathPilot `.csv` tool
-/// table, or a Hurco WinMax `.TCM` tool library (#300, #2566).
+/// table, a Hurco WinMax `.TCM` tool library (#300, #2566), or a LinuxCNC
+/// `.tbl` tool table, whose measured lengths it keeps.
 pub(crate) fn v_export_tools(env: &mut Env, args: Vec<Value>) -> Result<Value, String> {
     if args.is_empty() || args.len() > 3 {
         return Err(format!("exportTools takes 1 to 3 arguments, got {}", args.len()));
@@ -149,10 +150,13 @@ pub(crate) fn export_tools(
         .iter()
         .filter(|(_, e)| model::tool_of(env.session.world(), e).is_some())
         .count();
-    crate::data_dir::check_written_size(path, out.text.len(), crate::data_dir::MAX_LIBRARY_BYTES)
-        .and_then(|()| std::fs::write(path, out.text))
+    crate::tool_table::write_export(path, &out)
         .map_err(|e| format!("tool library not written to {}: {e}", path.display()))?;
-    Ok(json!({ "path": path.display().to_string(), "tools": count, "format": out.format.label() }))
+    let mut reply = json!({ "path": path.display().to_string(), "tools": count, "format": out.format.label() });
+    if !out.notes.is_empty() {
+        reply["notes"] = json!(out.notes);
+    }
+    Ok(reply)
 }
 
 /// `cam.importTools(path, mode?, holders?, format?, units?)` - read a
