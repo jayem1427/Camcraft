@@ -435,6 +435,34 @@ fn no_step_pick_follows_to_another_feature() {
     }
 }
 
+/// Real parts, with fillets, tapers and freeform faces: each face of a file
+/// is paired with itself and never with another one. Every face that can be
+/// compared is paired, except the thin turns of a modeled thread.
+#[test]
+fn the_faces_of_a_real_step_part_pair_with_themselves() {
+    use camcraft_app::geometry::brep_faces::FaceSurface;
+    use camcraft_geometry::surface_match::pair;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/models");
+    for (file, least) in [
+        ("plate/thread_plate.step", 0.4),
+        ("edm/edm-test-taper.step", 1.0),
+        ("fillet_corner.step", 1.0),
+        ("filleted_block.step", 1.0),
+        ("bar_cross_holes.step", 1.0),
+        ("hole_on_pocket_wall.step", 1.0),
+        ("hole_over_opening/d_bore_through.step", 1.0),
+    ] {
+        let import = ImportModel::new(&dir.join(file)).unwrap_or_else(|e| panic!("{file}: {e}"));
+        let (table, facets) = (import.brep_faces().expect("a face table"), import.mesh().facets.clone());
+        let pairs = pair((&table, &facets), (&table, &facets)).expect("the table tiles the mesh");
+        let wrong: Vec<_> = pairs.iter().enumerate().filter(|(i, to)| to.is_ok_and(|j| j as usize != *i)).collect();
+        assert!(wrong.is_empty(), "{file}: {wrong:?}");
+        let readable = table.faces.iter().filter(|f| !matches!(f.surface, FaceSurface::Spline | FaceSurface::Other)).count();
+        let paired = pairs.iter().flatten().count();
+        assert!(paired as f64 >= least * readable as f64, "{file}: {paired} of {readable} faces are paired");
+    }
+}
+
 /// A pick that followed cuts the revised part once the user has looked, and
 /// undo brings the old part, the old pick and its path back.
 #[test]

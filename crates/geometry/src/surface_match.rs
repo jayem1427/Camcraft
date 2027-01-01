@@ -209,6 +209,11 @@ fn ready<'a>((table, facets): Side<'a>) -> Vec<Option<Ready<'a>>> {
     table.faces.iter().zip(of_face).map(|(f, t)| one(f, t)).collect()
 }
 
+/// Two boxes with a gap between them: their faces cannot overlap.
+fn apart(a: &[V; 2], b: &[V; 2]) -> bool {
+    (0..3).any(|k| a[0][k] > b[1][k] + SAME_MM || b[0][k] > a[1][k] + SAME_MM)
+}
+
 /// The cells of a grid over a surface that each of two faces covers.
 struct Overlap {
     old: usize,
@@ -450,7 +455,7 @@ pub fn pair(old: Side, new: Side) -> Option<Pairs> {
             let Some(y) = y else { continue };
             // The two normals of a plane can be written opposite ways.
             let turned = x.surface.kind == Kind::Plane && dot(x.surface.dir, y.surface.dir) < 0.0;
-            if (x.outward == y.outward) == turned || !x.surface.same(&y.surface, &x.near) {
+            if (x.outward == y.outward) == turned || apart(&x.near, &y.near) || !x.surface.same(&y.surface, &x.near) {
                 continue;
             }
             match overlap(x, y) {

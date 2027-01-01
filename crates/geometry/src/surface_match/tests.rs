@@ -142,6 +142,18 @@ fn a_face_cut_in_two_has_no_one_answer() {
     assert_eq!(pairs(&new, &old)[1], Err(Why::Unsure), "nor have two faces that were joined");
 }
 
+/// A sliver cannot be judged, but one far away says nothing about the top.
+#[test]
+fn a_sliver_on_the_same_plane_far_away_does_not_cost_the_pair() {
+    let strip = |x: f64| vec![[[x, 0.0, 12.0], [x + 0.01, 0.0, 12.0], [x + 0.01, 40.0, 12.0], [x, 30.0, 12.0]]];
+    let old = block(0.0, 12.0, None);
+    let (mut far, mut over) = (old.clone(), old.clone());
+    far.push(strip(90.0));
+    over.push(strip(30.0));
+    assert_eq!(pairs(&old, &far)[1], Ok(1));
+    assert_eq!(pairs(&old, &over)[1], Err(Why::Unsure));
+}
+
 /// A 1 mm chamfer on the edge of the top and the front parts the two faces.
 #[test]
 fn a_chamfer_laid_between_two_faces_keeps_both() {
