@@ -29,19 +29,18 @@ use crate::operation::{FeatureSel, GeoSel, Height, HeightReference, OpParams, Sr
 use crate::schema::{Drawn, LEGACY_WCS_NAMES, Location, Operation, STOCK_NAME, Sketch};
 use crate::sketch;
 
-/// The sketch of `spec` as the document stands, and the area it bridges.
-fn drawn_sketch(world: &World, setup: Option<String>, spec: &DrawSpec) -> Result<(Sketch, f64), CommandError> {
-    let drawing = drawn::draw(world, setup.as_deref(), spec).map_err(CommandError::Needs)?;
+/// The sketch of `spec` as the document stands.
+fn drawn_sketch(world: &World, setup: Option<String>, spec: &DrawSpec) -> Result<Sketch, CommandError> {
+    let (data, bridged) = drawn::draw(world, setup.as_deref(), spec).map_err(CommandError::Needs)?;
     let inputs = drawn::inputs(world, setup.as_deref(), spec)
         .ok_or_else(|| CommandError::Needs("the part, the stock or the tool is not in this document".into()))?;
-    let drawn = Some(Arc::new(Drawn { spec: spec.clone(), inputs }));
-    Ok((Sketch { setup, data: Arc::new(drawing.data), recipe: None, part: None, drawn }, drawing.bridged))
+    let drawn = Some(Arc::new(Drawn { spec: spec.clone(), inputs, bridged }));
+    Ok(Sketch { setup, data: Arc::new(data), recipe: None, part: None, drawn })
 }
 
 pub struct DrawOnPart {
     name: String,
     sketch: Sketch,
-    bridged: f64,
 }
 
 impl DrawOnPart {
@@ -54,20 +53,14 @@ impl DrawOnPart {
             None => crate::setup::active(world),
         };
         let name = profile_name(world, spec, name)?;
-        let (sketch, bridged) = drawn_sketch(world, setup, spec)?;
-        Ok(DrawOnPart { name, sketch, bridged })
+        let sketch = drawn_sketch(world, setup, spec)?;
+        Ok(DrawOnPart { name, sketch })
     }
 
     /// The name the profile lands under.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
-    }
-
-    /// What the user has to know of the drawing.
-    #[must_use]
-    pub fn note(&self) -> Option<String> {
-        drawn::bridged_note(self.bridged)
     }
 }
 
@@ -118,7 +111,6 @@ pub struct RedrawOnPart {
     prev: Sketch,
     next: Sketch,
     ops: Vec<OpChange>,
-    bridged: f64,
 }
 
 impl RedrawOnPart {
@@ -141,15 +133,9 @@ impl RedrawOnPart {
                 "'{name}' stays a drawing of the same kind, part and tool - delete it and draw a new one for another"
             )));
         }
-        let (next, bridged) = drawn_sketch(world, prev.setup.clone(), &spec)?;
+        let next = drawn_sketch(world, prev.setup.clone(), &spec)?;
         let ops = follow(world, name, (&prev, &old), (&next, &spec));
-        Ok(RedrawOnPart { name: name.to_owned(), prev, next, ops, bridged })
-    }
-
-    /// What the user has to know of the drawing.
-    #[must_use]
-    pub fn note(&self) -> Option<String> {
-        drawn::bridged_note(self.bridged)
+        Ok(RedrawOnPart { name: name.to_owned(), prev, next, ops })
     }
 
     fn write(&self, world: &World, forward: bool) {
@@ -220,7 +206,6 @@ impl Command for RedrawOnPart {
 pub struct AddSpiralCut {
     profile: String,
     operation: String,
-    note: Option<String>,
     batch: BatchCommand,
 }
 
@@ -250,7 +235,7 @@ impl AddSpiralCut {
             return Err(CommandError::NameConflict(operation.to_owned()));
         }
         let profile = DrawOnPart::new(world, None, spec, name)?;
-        let (name, note) = (profile.name().to_owned(), profile.note());
+        let name = profile.name().to_owned();
         let chain = only_chain(&profile.sketch).ok_or_else(|| CommandError::Invalid("the spiral is not one line".into()))?;
         let src = SrcRef::Selection(vec![GeoSel { entity: name.clone(), feature: FeatureSel::SketchChain(chain) }]);
         profile.apply(world);
@@ -258,7 +243,7 @@ impl AddSpiralCut {
         profile.invert(world);
         let op = WithOpenFeeds::new(op?, operation, OpenFeeds::BOTH.without(given));
         let batch = BatchCommand::new(format!("Clear around {}", spec.model), vec![Box::new(profile), Box::new(op)]);
-        Ok(AddSpiralCut { profile: name, operation: operation.to_owned(), note, batch })
+        Ok(AddSpiralCut { profile: name, operation: operation.to_owned(), batch })
     }
 
     /// The profile's name.
@@ -271,12 +256,6 @@ impl AddSpiralCut {
     #[must_use]
     pub fn operation(&self) -> &str {
         &self.operation
-    }
-
-    /// What the user has to know of the drawing.
-    #[must_use]
-    pub fn note(&self) -> Option<&str> {
-        self.note.as_deref()
     }
 }
 

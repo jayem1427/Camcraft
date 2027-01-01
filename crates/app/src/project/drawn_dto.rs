@@ -77,18 +77,21 @@ pub struct DrawnDto {
     /// `Drawn::inputs` in hexadecimal: a JSON number does not hold 64 bits
     /// everywhere. One that does not match just asks for a new drawing.
     pub inputs: String,
+    /// `Drawn::bridged`, mm^2.
+    #[serde(default)]
+    pub bridged: f64,
 }
 
 impl From<&Drawn> for DrawnDto {
     fn from(drawn: &Drawn) -> Self {
-        DrawnDto { spec: drawn.spec.clone().into(), inputs: format!("{:016x}", drawn.inputs) }
+        DrawnDto { spec: drawn.spec.clone().into(), inputs: format!("{:016x}", drawn.inputs), bridged: drawn.bridged }
     }
 }
 
 impl DrawnDto {
     pub(super) fn read(&self) -> Result<Drawn, String> {
         let inputs = u64::from_str_radix(&self.inputs, 16).map_err(|_| "the digest it was drawn from cannot be read".to_owned())?;
-        Ok(Drawn { spec: self.spec.clone().into(), inputs })
+        Ok(Drawn { spec: self.spec.clone().into(), inputs, bridged: self.bridged })
     }
 }
 

@@ -211,6 +211,9 @@ pub fn profile_off_stock_mm(world: &World, name: &str) -> Option<f64> {
     if sketch.part.is_some() {
         return None; // it lies on the part, not on the stock's face
     }
+    if sketch.drawn.as_deref().is_some_and(|d| matches!(d.spec.shape, crate::drawn::DrawShape::Spiral { .. })) {
+        return None; // a clearing spiral starts off the stock on purpose
+    }
     let at = model::transform_of(world, &entity).unwrap_or_default();
     off_stock_mm(world, sketch.setup.as_deref(), &sketch.data, at)
 }

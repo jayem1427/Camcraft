@@ -226,6 +226,15 @@ pub fn checked_against(world: &World, op: &Operation) -> Option<String> {
             chains.open.len(),
         ));
     }
+    if let Some(drawn) = &profile.drawn {
+        return Some(format!(
+            "checked against the stock '{}', the part '{}' and the chains of '{name}', drawn from it ({} closed, {} open)",
+            crate::setup::stock_entity_name(world, op.setup.as_deref()),
+            drawn.spec.model,
+            chains.closed.len(),
+            chains.open.len(),
+        ));
+    }
     Some(format!(
         "checked against the stock '{}' and the chains of the DXF profile '{name}' ({} closed, {} open) - there is no solid model",
         crate::setup::stock_entity_name(world, op.setup.as_deref()),

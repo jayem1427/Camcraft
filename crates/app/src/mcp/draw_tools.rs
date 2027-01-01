@@ -23,7 +23,7 @@ const DRAWING_HELP: &str = "What to draw, in mm: {\"shape\": \"spiral\", \"model
 pub(super) const TOOLS: &[Tool] = &[
     Tool {
         name: "draw_on_part",
-        description: "Draw a profile from a part, on the top face of a setup's stock - the active setup by default. \"spiral\" is the path of the tool's centre that clears the stock round the outside of the part: it starts off the stock, comes in by stepover with each round and ends with one whole round at stock_to_leave. It goes round the convex hull of the part, so the load never goes over the stepover; note says how much stays uncut in the hollows. Cut it with a 2D Contour on the picked chain (add_spiral_cut adds both). \"outline\" is the part's outer outline at a distance, for a contour or a boundary. When the part, the stock or the tool changes, the profile is out of date: every operation on it goes stale and is refused by name until redraw_on_part. One undo step. Refused by name: a setup with no stock, nothing of the part above the depth, a bad number, a name in use.",
+        description: "Draw a profile from a part, on the top face of a setup's stock - the active setup by default. \"spiral\" is the path of the tool's centre that clears the stock round the outside of the part: it starts off the stock, comes in by stepover with each round and ends with one whole round at stock_to_leave. It goes round the convex hull of the part, so the load never goes over the stepover; drawn.note says how much stays uncut in the hollows. Cut it with a 2D Contour on the picked chain (add_spiral_cut adds both). \"outline\" is the part's outer outline at a distance, for a contour or a boundary. When the part, the stock or the tool changes, the profile is out of date: every operation on it goes stale and is refused by name until redraw_on_part. One undo step. Refused by name: a setup with no stock, nothing of the part above the depth, a bad number, a name in use.",
         schema: s_draw,
         run: draw,
     },
@@ -84,26 +84,23 @@ fn drawing(a: &Map<String, Value>) -> Result<Option<DrawSpec>, String> {
     Ok(Some(dto.into()))
 }
 
-fn placed(env: &Env, name: &str, note: Option<String>) -> Result<Value, String> {
-    let mut out = dxf::profile_view(env.session.world(), name).ok_or_else(|| format!("'{name}' is not a profile"))?;
-    out["note"] = json!(note);
-    Ok(out)
+fn placed(env: &Env, name: &str) -> Result<Value, String> {
+    dxf::profile_view(env.session.world(), name).ok_or_else(|| format!("'{name}' is not a profile"))
 }
 
 fn draw(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     let spec = drawing(a)?.ok_or("\"drawing\" is required")?;
     let cmd = DrawOnPart::new(env.session.world(), opt_str(a, "setup")?, &spec, opt_str(a, "name")?).map_err(cmd_err)?;
-    let (name, note) = (cmd.name().to_owned(), cmd.note());
+    let name = cmd.name().to_owned();
     env.session.execute(cmd);
-    placed(env, &name, note)
+    placed(env, &name)
 }
 
 fn redraw(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     let name = req_str(a, "name")?;
     let cmd = RedrawOnPart::new(env.session.world(), name, drawing(a)?).map_err(cmd_err)?;
-    let note = cmd.note();
     env.session.execute(cmd);
-    placed(env, name, note)
+    placed(env, name)
 }
 
 fn cut(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
@@ -125,10 +122,10 @@ fn cut(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     }
     let given = a.get("params").map(crate::open_feeds::named).unwrap_or_default();
     let cmd = AddSpiralCut::new(w, &spec, opt_str(a, "name")?, &operation, params, given).map_err(cmd_err)?;
-    let (profile, note) = (cmd.profile().to_owned(), cmd.note().map(str::to_owned));
+    let profile = cmd.profile().to_owned();
     env.session.execute(cmd);
     let mut out = json!({ "operation": operation, "kind": "2D Contour", "status": "never" });
-    out["profile"] = placed(env, &profile, note)?;
+    out["profile"] = placed(env, &profile)?;
     super::edit::clearance_warning(env, &operation, &mut out);
     Ok(out)
 }

@@ -18,6 +18,7 @@
 
 use crate::drawing::{Entity2D as Primitive, ImportSummary, LayeredEntity as LayeredPrimitive, Unit, Units};
 use crate::geo2d::{Loop, Point2, Region};
+use crate::sketch_chains::DEFAULT_JOIN_TOLERANCE;
 use crate::sketch_data::{SketchData, SourceUnits};
 use std::f64::consts::TAU;
 
@@ -27,6 +28,16 @@ pub const LAYER: &str = "drawn";
 pub const FIT_MM: f64 = 0.005;
 /// The air between the cutter's edge and the stock at the spiral's start, mm.
 pub const START_AIR_MM: f64 = 1.0;
+/// The last round lies this far inside the fall before it, mm: joints of two
+/// rounds on one spot would be a branch, and the path no single line.
+const STEP_IN_MM: f64 = 0.02;
+/// The least length of the way on which the path steps in, mm.
+const STEP_WAY_MM: f64 = 0.05;
+/// The least stepover, mm: rounds nearer to each other are one line.
+const MIN_STEPOVER_MM: f64 = 0.05;
+/// Points nearer to each other than this are one point, mm: a piece no longer
+/// than the tolerance at which a drawing's ends join cannot be told from a joint.
+const MIN_PIECE_MM: f64 = 1.1 * DEFAULT_JOIN_TOLERANCE;
 /// The most rounds of one spiral: more is a typing mistake, not a cut.
 pub const MAX_ROUNDS: f64 = 1000.0;
 /// The chord error of the points the fit reads, mm.
@@ -42,6 +53,8 @@ pub enum PathError {
     Negative(f64),
     #[error("the stepover {stepover} mm is larger than the tool diameter {diameter} mm: it would leave ridges")]
     Stepover { stepover: f64, diameter: f64 },
+    #[error("the stepover {0} mm is too small to draw: give at least {MIN_STEPOVER_MM} mm")]
+    Fine(f64),
     #[error("the stepover {stepover} mm gives more than {MAX_ROUNDS} rounds: make it larger")]
     Rounds { stepover: f64 },
     #[error("the part has no outline there")]
@@ -69,6 +82,9 @@ impl Spiral {
     pub fn validate(&self) -> Result<(), PathError> {
         positive("tool diameter", self.diameter)?;
         positive("stepover", self.stepover)?;
+        if self.stepover < MIN_STEPOVER_MM {
+            return Err(PathError::Fine(self.stepover));
+        }
         if self.stepover > self.diameter {
             return Err(PathError::Stepover { stepover: self.stepover, diameter: self.diameter });
         }
@@ -100,22 +116,29 @@ impl Spiral {
         let end = self.diameter / 2.0 + self.leave;
         // The distance to a convex shape is greatest at a corner of the stock.
         let far = stock.iter().map(|p| outside(hull, *p)).fold(0.0, f64::max);
-        let start = (far + self.diameter / 2.0 + START_AIR_MM).max(end);
-        let rounds = (start - end) / self.stepover;
+        let fallen = end + STEP_IN_MM;
+        let start = (far + self.diameter / 2.0 + START_AIR_MM).max(fallen);
+        let rounds = (start - fallen) / self.stepover;
         if !rounds.is_finite() || rounds > MAX_ROUNDS {
             return Err(PathError::Rounds { stepover: self.stepover });
         }
-        let legs = legs(hull, f64::midpoint(start, end));
-        // `at` counts rounds. The distance falls by one stepover in each, and
-        // one whole round follows at the end distance.
-        let distance = |at: f64| (start - self.stepover * at).max(end);
+        let mid = f64::midpoint(start, end);
+        let (legs, length) = legs(hull, mid);
+        // `at` counts rounds. The distance falls by one stepover in each, then
+        // steps in, and the path ends where that step began: one whole round at
+        // the end distance. The path is slowest about a corner, with radius `end`.
+        let inside = rounds + STEP_WAY_MM * mid / (length * end);
+        let distance = |at: f64| {
+            if at <= rounds { start - self.stepover * at } else { end + STEP_IN_MM * ((inside - at) / (inside - rounds)).max(0.0) }
+        };
         let last = rounds + 1.0;
         let mut out: Vec<Point2> = Vec::new();
         for turn in 0..=(last as usize) {
             for leg in &legs {
                 let (a, b) = (turn as f64 + leg.from, turn as f64 + leg.to);
-                // The fall can stop inside this leg, and so can the path.
-                let mut ends = vec![a, rounds.clamp(a, b.min(last).max(a)), b.min(last)];
+                // The fall and the step can stop inside this leg, and so can the path.
+                let stop = b.min(last).max(a);
+                let mut ends = vec![a, rounds.clamp(a, stop), inside.clamp(a, stop), stop];
                 ends.dedup();
                 for pair in ends.windows(2).filter(|w| w[1] > w[0]) {
                     let n = leg.pieces((pair[1] - pair[0]) / (b - a), start);
@@ -163,8 +186,8 @@ impl Leg {
 }
 
 /// The round of a counterclockwise hull. Each leg takes the share of the round
-/// that its length has at the distance `mid`.
-fn legs(hull: &[Point2], mid: f64) -> Vec<Leg> {
+/// that its length has at the distance `mid`; that whole length comes with them.
+fn legs(hull: &[Point2], mid: f64) -> (Vec<Leg>, f64) {
     let n = hull.len();
     let heading = |i: usize| {
         let (a, b) = (hull[i % n], hull[(i + 1) % n]);
@@ -187,7 +210,7 @@ fn legs(hull: &[Point2], mid: f64) -> Vec<Leg> {
         leg.from /= total;
         leg.to /= total;
     }
-    out
+    (out, total)
 }
 
 /// The outer outlines of `part`, `distance` outside it (less than 0: inside),
@@ -209,8 +232,12 @@ pub fn sketch(runs: &[Vec<Point2>], closed: bool) -> Result<SketchData, PathErro
     let mut primitives = Vec::new();
     for run in runs {
         let mut pts = run.clone();
-        if closed && let Some(first) = run.first() {
-            pts.push(*first);
+        pts.dedup_by(|next, kept| apart(*next, *kept) < MIN_PIECE_MM);
+        if closed && let Some(first) = pts.first().copied() {
+            while pts.len() > 1 && pts.last().is_some_and(|last| apart(*last, first) < MIN_PIECE_MM) {
+                pts.pop();
+            }
+            pts.push(first);
         }
         primitives.extend(fit(&pts).into_iter().map(|primitive| LayeredPrimitive { layer: LAYER.to_owned(), primitive }));
     }

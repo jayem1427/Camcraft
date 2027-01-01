@@ -69,6 +69,11 @@ fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
         linked_row(ui, state, name, &profile, part);
         return;
     }
+    if let Some(drawn) = profile.drawn.as_deref() {
+        super::stock_draw_on_part::drawn_fields(ui, state, name, entity.0, &profile, drawn);
+        view_row(ui, state, name);
+        return;
+    }
     prop_grid(ui, &format!("stock_profile_grid_{name}"), |ui| {
         let x = ui.label("Profile X");
         named_by(ui, x.id, |ui| num(ui, u, &mut draft[0]));
@@ -115,6 +120,17 @@ fn linked_row(ui: &mut Ui, state: &mut State, name: &str, profile: &camcraft_app
     if let Some(why) = camcraft_app::part_sketch::problem(&state.world, name, profile) {
         ui.colored_label(super::colorvision::text_inks(ui, &state.session_prefs).warn, why);
     }
+    view_row(ui, state, name);
+    let fill = ui
+        .button("Use circle centres")
+        .on_hover_text("Fill the Hole pattern form with the centres and the diameter of this profile's circles");
+    if fill.clicked() {
+        super::stock_quick_op::hole_pattern_run::fill_from_sketch(ui.ctx(), state, name);
+    }
+}
+
+/// The buttons of a profile that has no placement of its own.
+fn view_row(ui: &mut Ui, state: &mut State, name: &str) {
     let hidden = state.hidden_models.iter().any(|n| n == name);
     ui.horizontal(|ui| {
         if ui.button(if hidden { "Show profile" } else { "Hide profile" }).clicked() {
@@ -124,12 +140,6 @@ fn linked_row(ui: &mut Ui, state: &mut State, name: &str, profile: &camcraft_app
             state.queue(CommandKind::DeleteByName(name.to_owned()));
         }
     });
-    let fill = ui
-        .button("Use circle centres")
-        .on_hover_text("Fill the Hole pattern form with the centres and the diameter of this profile's circles");
-    if fill.clicked() {
-        super::stock_quick_op::hole_pattern_run::fill_from_sketch(ui.ctx(), state, name);
-    }
 }
 
 /// The most chain rows one profile row lists (a big drawing stays usable).

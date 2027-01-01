@@ -179,6 +179,9 @@ name = "offset_pass_start"
 name = "linked_sketches"
 
 [[test]]
+name = "drawn_on_part"
+
+[[test]]
 name = "operations"
 
 [[test]]

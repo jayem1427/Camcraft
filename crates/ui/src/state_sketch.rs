@@ -14,8 +14,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use camcraft_app::drawn::{DrawShape, DrawSpec};
 use camcraft_app::commands::{
-    AddQuickOp, CommandError, DxfOptions, EditSketchRecipe, ImportDxf, ImportSvg, MoveChainsToLayer,
+    AddQuickOp, AddSpiralCut, CommandError, DrawOnPart, RedrawOnPart, DxfOptions, EditSketchRecipe, ImportDxf, ImportSvg, MoveChainsToLayer,
     MoveSketch, RecipePlacement, SplitSketch,
 };
 use camcraft_app::geometry::sketch_chains::ChainId;
@@ -255,6 +256,52 @@ impl State {
                 *self.status = format!("added {} on {}", cmd.operation(), cmd.profile());
                 self.history.execute(&self.world, cmd);
                 self.doc_version += 1;
+            }
+            Err(err) => self.refuse(ErrorScope::Setup, err.to_string()),
+        }
+    }
+
+    /// Draw a profile from a part, with the cut of a spiral when `cut`.
+    pub(super) fn draw_on_part(&mut self, spec: &DrawSpec, cut: bool) {
+        let status = if cut {
+            self.spiral_cut(spec).map(|cmd| {
+                let status = format!("added {} on {}", cmd.operation(), cmd.profile());
+                self.history.execute(&self.world, cmd);
+                status
+            })
+        } else {
+            DrawOnPart::new(&self.world, None, spec, None).map(|cmd| {
+                let status = format!("drew {}", cmd.name());
+                self.history.execute(&self.world, cmd);
+                status
+            })
+        };
+        match status {
+            Ok(status) => {
+                *self.status = status;
+                self.doc_version += 1;
+            }
+            Err(err) => self.refuse(ErrorScope::Setup, err.to_string()),
+        }
+    }
+
+    fn spiral_cut(&self, spec: &DrawSpec) -> Result<AddSpiralCut, CommandError> {
+        let name = free_name(&self.world, "Contour").ok_or_else(|| CommandError::Invalid("no free name for Contour".into()))?;
+        let mut params = seed_params(OpType::Contour.ordinal());
+        if let DrawShape::Spiral { tool, .. } = &spec.shape
+            && let Some(tool) = model::find_by_name(&self.world, tool).and_then(|e| model::tool_of(&self.world, &e))
+        {
+            seed_for_tool(&self.world, &mut params, &tool);
+        }
+        AddSpiralCut::new(&self.world, spec, None, &name, params, Default::default())
+    }
+
+    pub(super) fn redraw_on_part(&mut self, name: &str, spec: DrawSpec) {
+        match RedrawOnPart::new(&self.world, name, Some(spec)) {
+            Ok(cmd) => {
+                self.history.execute(&self.world, cmd);
+                self.doc_version += 1;
+                *self.status = format!("drew {name} again");
             }
             Err(err) => self.refuse(ErrorScope::Setup, err.to_string()),
         }

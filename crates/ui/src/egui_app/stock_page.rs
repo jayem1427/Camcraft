@@ -88,6 +88,8 @@ pub(super) fn stock_more(ui: &mut Ui, state: &mut State) {
     if !profiles && let Some(draft) = &mut state.sketch_ui.text {
         draft.picking = false;
     }
+    // A clearing spiral or the outline of the part, in one undo step.
+    group(ui, super::stock_draw_on_part::GROUP, None, |ui| super::stock_draw_on_part::group_body(ui, state));
     group(ui, super::stock_quick_op::GROUP, None, |ui| super::stock_quick_op::group_body(ui, state));
     // #3196: face this block to height from numbers, one undo step.
     group(ui, super::stock_face_to_size::GROUP, None, |ui| super::stock_face_to_size::group_body(ui, state));

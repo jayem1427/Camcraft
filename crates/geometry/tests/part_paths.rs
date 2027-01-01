@@ -123,8 +123,27 @@ fn a_bad_number_is_refused_by_name() {
     let run = |s: Spiral| s.path(&rect(30.0, 20.0), &rect(45.0, 35.0)).expect_err("refused").to_string();
     assert!(run(Spiral { stepover: 0.0, ..SPIRAL }).contains("stepover"));
     assert!(run(Spiral { stepover: 11.0, ..SPIRAL }).contains("ridges"));
-    assert!(run(Spiral { stepover: 0.001, ..SPIRAL }).contains("rounds"));
+    assert!(run(Spiral { stepover: 0.001, ..SPIRAL }).contains("too small"));
+    let far = Spiral { stepover: 0.05, ..SPIRAL }.path(&rect(30.0, 20.0), &rect(200.0, 200.0));
+    assert!(far.expect_err("too many").to_string().contains("rounds"));
     assert!(run(Spiral { leave: -0.1, ..SPIRAL }).contains("stock to leave"));
     assert!(run(Spiral { diameter: f64::NAN, ..SPIRAL }).contains("tool diameter"));
     assert_eq!(SPIRAL.path(&[], &rect(1.0, 1.0)), Err(PathError::NoOutline));
+}
+
+/// The end of the last round once lay on a joint of its own start, and the
+/// drawing was refused for some sizes and not for others.
+#[test]
+fn a_spiral_of_any_size_is_one_line() {
+    for w in 0..12 {
+        for k in 1..=9 {
+            let half = 6.0 + f64::from(w) * 0.37;
+            let spiral = Spiral { diameter: 4.0, stepover: 0.25 * f64::from(k), leave: 0.1 * f64::from(k % 3), climb: k % 2 == 0 };
+            let round: Vec<Point2> = (0..48).map(|i| f64::from(i) * std::f64::consts::TAU / 48.0).map(|a| Point2::new(half * a.cos(), half * a.sin())).collect();
+            for part in [rect(half, 6.0), round] {
+                let path = spiral.path(&part, &rect(15.0, 12.0)).expect("path");
+                sketch(&[path], false).unwrap_or_else(|e| panic!("{spiral:?} round {half}: {e}"));
+            }
+        }
+    }
 }

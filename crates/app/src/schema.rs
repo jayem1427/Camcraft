@@ -301,6 +301,8 @@ pub struct Drawn {
     /// The digest of the part, the stock and the tool as they were drawn from
     /// (`drawn::inputs`): a different one now and nothing is cut from this.
     pub inputs: u64,
+    /// What a spiral leaves uncut in the part's hollows, mm^2 (`drawn::note`).
+    pub bridged: f64,
 }
 
 /// What links a profile to the SolidCraft sketch it was read from. Written

@@ -71,18 +71,10 @@ impl DrawSpec {
     }
 }
 
-/// The lines of a spec, and what the user has to know of them.
-#[derive(Clone, Debug)]
-pub struct Drawing {
-    pub data: SketchData,
-    /// The area of the part's hollows that a spiral bridges and leaves uncut,
-    /// mm^2; 0 when it follows the whole outline.
-    pub bridged: f64,
-}
-
-/// The area that the spiral of `spec` leaves standing in hollows, in words.
+/// What the user has to know of a drawing: what its spiral leaves uncut.
 #[must_use]
-pub fn bridged_note(bridged: f64) -> Option<String> {
+pub fn note(drawn: &Drawn) -> Option<String> {
+    let bridged = drawn.bridged;
     (bridged > 0.0).then(|| {
         format!(
             "the spiral goes straight past the hollows of the part's outline: {bridged:.0} mm2 stays uncut there - clear it with another operation"
@@ -149,11 +141,12 @@ fn shadow(facets: &[Vec<Point2>]) -> Result<Region, String> {
     Region::union_all(loops).map_err(|e| e.to_string())
 }
 
-/// Draw `spec` on the stock of `setup`.
+/// Draw `spec` on the stock of `setup`: its lines, and the area of the part's
+/// hollows that a spiral bridges and leaves uncut, mm^2.
 ///
 /// # Errors
 /// What is missing or wrong, in words.
-pub fn draw(world: &World, setup: Option<&str>, spec: &DrawSpec) -> Result<Drawing, String> {
+pub fn draw(world: &World, setup: Option<&str>, spec: &DrawSpec) -> Result<(SketchData, f64), String> {
     let facets = facets_above(world, setup, spec)?;
     match &spec.shape {
         DrawShape::Spiral { tool, stepover, leave, climb } => {
@@ -167,11 +160,11 @@ pub fn draw(world: &World, setup: Option<&str>, spec: &DrawSpec) -> Result<Drawi
             let hull = Loop::convex_hull(&corners).ok().flatten().map_or(0.0, |l| l.area());
             let solid: f64 = shadow(&facets)?.loops().iter().filter(|l| l.is_ccw()).map(Loop::area).sum();
             let bridged = if hull - solid > HOLLOW_MM2 { hull - solid } else { 0.0 };
-            Ok(Drawing { data: part_paths::sketch(&[path], false).map_err(|e| e.to_string())?, bridged })
+            Ok((part_paths::sketch(&[path], false).map_err(|e| e.to_string())?, bridged))
         }
         DrawShape::Outline { distance } => {
             let runs = part_paths::outline(&shadow(&facets)?, *distance).map_err(|e| e.to_string())?;
-            Ok(Drawing { data: part_paths::sketch(&runs, true).map_err(|e| e.to_string())?, bridged: 0.0 })
+            Ok((part_paths::sketch(&runs, true).map_err(|e| e.to_string())?, 0.0))
         }
     }
 }

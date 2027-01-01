@@ -1012,6 +1012,10 @@ pub enum CommandKind {
     AddQuickOp { recipe: Result<SketchRecipe, CommandError>, tool: String, depth: f64 },
     /// #4464: give an existing recipe profile new dimensions.
     EditSketchRecipe { name: String, recipe: Result<SketchRecipe, CommandError> },
+    /// Draw a profile from a part; `cut`: with the 2D Contour that cuts a spiral, in one undo step.
+    DrawOnPart { spec: camcraft_app::drawn::DrawSpec, cut: bool },
+    /// Draw a profile that was drawn from a part again, with these numbers.
+    RedrawOnPart { name: String, spec: camcraft_app::drawn::DrawSpec },
     /// Part orientation (M5.2 G): a model's full rigid placement -
     /// position plus yaw-pitch-roll degrees (R = Rz ⊗ Ry ⊗ Rx, the
     /// `SetWcs` voice). The world stores a unit quaternion; the
@@ -2714,6 +2718,8 @@ impl State {
             CommandKind::MoveChainsToLayer { name, chains, layer } => self.move_chains_to_layer(&name, &chains, &layer),
             CommandKind::SplitSketch { name } => self.split_sketch(&name),
             CommandKind::AddQuickOp { recipe, tool, depth } => self.add_quick_op(recipe, &tool, depth),
+            CommandKind::DrawOnPart { spec, cut } => self.draw_on_part(&spec, cut),
+            CommandKind::RedrawOnPart { name, spec } => self.redraw_on_part(&name, spec),
             CommandKind::EditSketchRecipe { name, recipe } => self.edit_sketch_recipe(&name, recipe),
             CommandKind::InsertBuiltinVise { setup, params, fit_stock, pos, yaw_deg } => {
                 self.insert_builtin_vise(setup, &params, fit_stock, pos, yaw_deg);

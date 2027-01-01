@@ -75,6 +75,7 @@ pub(crate) fn profile_view(world: &World, name: &str) -> Option<Value> {
         "drawn": profile.drawn.as_deref().map(|d| json!({
             "drawing": crate::project::DrawSpecDto::from(d.spec.clone()),
             "problem": crate::drawn::problem(world, name, &profile),
+            "note": crate::drawn::note(d),
         })),
     }))
 }

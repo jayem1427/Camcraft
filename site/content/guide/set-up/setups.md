@@ -154,6 +154,35 @@ later. A build that reads only version 70 or earlier refuses a newer file
 instead of opening the setup without its profiles. Keep an older copy
 when you need to return to an older build.
 
+## Draw a clearing spiral or an outline from the part
+
+On the **Stock** page, open **Draw from the part**. Make the stock first.
+
+- **Clearing spiral** is the path of the tool's centre that clears the stock
+  round the outside of the part. Choose the part and the tool, and give the
+  depth below the stock top, the stepover per round and the stock to leave on
+  the wall. **Add spiral and its cut** draws it and adds a 2D Contour that cuts
+  it, in one undo step. Set the stepdown, feed and speed on the 2D Contour
+  before you generate it.
+- **Part outline** is the outer outline of the part at a distance, as a closed
+  profile for a contour or a boundary. Choose **Draw only**.
+
+The depth also says what of the part is drawn round: only what stands above it.
+For a boss on a plate, give the depth of the plate's top.
+
+The spiral starts off the stock. It comes in by one stepover with each round and
+ends with one whole round at the wall. It goes straight past the hollows of the
+part's outline; the profile's row says how much stays uncut there.
+
+When the part, the stock or the tool changes, the profile's row says so, and
+operations on it are refused until you choose **Draw again**. They keep their
+picks and have to be generated again. To change a number, type it on the row and
+choose **Draw again**. Fixtures are not read when the spiral is drawn; run
+Verify to find a clamp in its way.
+
+The automation commands are `draw_on_part`, `add_spiral_cut` and
+`redraw_on_part` (MCP).
+
 ## Typed text as outline shapes
 
 Outline text makes closed letter shapes in a **TrueType** font. It is
