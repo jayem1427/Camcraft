@@ -108,3 +108,26 @@ fn a_saved_design_brings_its_new_sketch_in_with_its_body() {
     h.run();
     assert_eq!(ends(&h), before, "one undo brings the body and the sketch back");
 }
+
+/// Pictures of the chooser and of the linked sketches on the part, for a
+/// person to look at; asserts nothing.
+#[test]
+#[ignore = "evidence generator: opt-in with CAMCRAFT_LINKED_SHOTS_OUT"]
+fn render_linked_sketches() {
+    let _gpu = crate::headless_gpu::gpu_guard();
+    let Some(out) = std::env::var_os("CAMCRAFT_LINKED_SHOTS_OUT").map(PathBuf::from) else { return };
+    let _ = std::fs::create_dir_all(&out);
+    let (mut h, _) = imported("shots");
+    h.set_size(Vec2::new(1366.0, 800.0));
+    for name in ["SpiralSketch", "PocketSketch", "GrooveSketch", "SideSketch"] {
+        h.get_by_label(name).click();
+        h.run();
+    }
+    h.render().expect("render").save(out.join("chooser.png")).expect("save image");
+    h.get_by_label("Link sketches").click();
+    h.run();
+    h.state_mut().state.pending.push_back(CommandKind::FrameAll);
+    h.state_mut().state.ui_target = UiTarget::Stock;
+    h.run();
+    h.render().expect("render").save(out.join("linked.png")).expect("save image");
+}
