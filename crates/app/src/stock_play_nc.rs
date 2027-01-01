@@ -21,7 +21,7 @@ impl PlaySeed {
         texels: f64,
     ) -> Result<Self, String> {
         let (stock_facets, planned, cell) = display_inputs_of(world, texels, planned, setup)?;
-        let ops = planned.into_iter().map(op_plan).collect();
+        let ops = planned.into_iter().map(|p| op_plan(p, None)).collect();
         Ok(PlaySeed(PlayInputs {
             stock_facets,
             ops,
@@ -30,6 +30,6 @@ impl PlaySeed {
             tol: Ok(tol),
             rest: Vec::new(),
             clock: crate::clock::monotonic,
-        }))
+        }, None))
     }
 }

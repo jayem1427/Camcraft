@@ -16,8 +16,8 @@
 //!   eye builds the stock entity's own mesh, so the picture shows the
 //!   block the machine holds.
 //! - **Refusals by name, and a target that may be absent.** A rotated
-//!   stock, a multi-setup program (the flip transform is not the eye's
-//!   to guess), a program that will not plan: `Err`, and the viewport
+//!   stock, a whole-program view of several setups (the playback cuts
+//!   them in one frame, `setups`), a program that will not plan: `Err`, and the viewport
 //!   keeps its sheet. A model the field cannot sign (an open shell)
 //!   leaves `target` empty with its reason - pixels then paint class 3,
 //!   unjudged, never clean.
@@ -87,6 +87,9 @@ pub(crate) fn display_parts(
     Ok((build_stock(&facets, cell)?, planned, cell))
 }
 
+#[path = "stock_view_setups.rs"]
+pub mod setups;
+
 /// `display_parts`' world half: the stock's world facets, the plan
 /// and the cell - plain data a worker can build the field from.
 pub(crate) fn display_inputs(
@@ -99,10 +102,26 @@ pub(crate) fn display_inputs(
     display_inputs_of(world, texels, plan_program(world)?, None)
 }
 
+/// [`display_inputs_in_first`], refusing a plan of more than one setup.
+pub(crate) fn display_inputs_of(
+    world: &flecs_ecs::prelude::World,
+    texels: f64,
+    planned: Vec<crate::stock_sim::Planned>,
+    fallback_setup: Option<String>,
+) -> Result<(Vec<Triangle>, Vec<crate::stock_sim::Planned>, f64), String> {
+    let first = planned.first().and_then(|p| p.setup.clone());
+    let eff = crate::setup::effective(world, first.as_deref());
+    if planned.iter().any(|p| crate::setup::effective(world, p.setup.as_deref()) != eff) {
+        return Err(multi_setup_refusal(world, planned.iter().map(|p| p.setup.as_deref())));
+    }
+    display_inputs_in_first(world, texels, planned, fallback_setup)
+}
+
 /// `display_inputs` over a given plan (#2280: the playback's plan ends
 /// before an op with no toolpath). `fallback_setup` names the setup
-/// whose stock is drawn when the plan is empty.
-pub(crate) fn display_inputs_of(
+/// whose stock is drawn when the plan is empty. The stock is the one of the
+/// first operation's setup; the moves stay in the frames of their own setups.
+pub(crate) fn display_inputs_in_first(
     world: &flecs_ecs::prelude::World,
     texels: f64,
     planned: Vec<crate::stock_sim::Planned>,
@@ -116,10 +135,6 @@ pub(crate) fn display_inputs_of(
         return Err(format!("{}: {}", p.name, crate::stock_sim::ELECTRODE_FIELD_REFUSAL));
     }
     let first = planned.first().map_or(fallback_setup, |p| p.setup.clone());
-    let eff = crate::setup::effective(world, first.as_deref());
-    if planned.iter().any(|p| crate::setup::effective(world, p.setup.as_deref()) != eff) {
-        return Err(multi_setup_refusal(world, planned.iter().map(|p| p.setup.as_deref())));
-    }
     let stock_facets = stock_facets(world, first.as_deref())?;
     let (lo, hi) = bounds(&stock_facets).ok_or("the stock meshed empty - nothing to draw")?;
     let min_r = planned.iter().map(|p| p.radius).fold(f64::INFINITY, f64::min);

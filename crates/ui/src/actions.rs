@@ -154,6 +154,7 @@ pub(crate) fn ensure_field_view(state: &mut State) {
         state.field_mode = mode;
         state.field_view = None;
         state.field_play = None;
+        state.field_frame = None;
     }
     if mode.is_none() || matches!(state.field_view, Some(Err(_))) {
         return;
@@ -200,6 +201,7 @@ fn follow_playhead(state: &mut State, judged: bool) -> Result<(), String> {
         // #2181: the removal is calculated once before playback, then
         // replayed from keyframes (the transport row shows the progress).
         // #3336: on the GPU layer when the eye can show it (`play_layer`).
+        state.field_frame = seed.frame().map(str::to_owned);
         state.field_play = Some(crate::play_layer::spawn(state, seed)?);
     }
     let sc = crate::egui_app::shell::cached_script(state);

@@ -6,7 +6,8 @@
 //! vendor binaries.
 
 use crate::stock_sim::Planned;
-use crate::stock_view::display_inputs_of;
+use crate::stock_sim::SetupTurn;
+use crate::stock_view::{display_inputs_in_first, setups};
 
 pub use camcraft_sim::play::{
     progress, settle_frac, Clock, FieldPlay, Keyframes, PlayIndex, PlayInputs, PlayOpPlan, Precalc, Progress,
@@ -20,8 +21,11 @@ mod nc;
 /// thread: plain data (`PlayInputs`), so the fields can be built (and
 /// cut) elsewhere. `FieldPlay::from_seed` and the `PlayWorker` spawns
 /// take it as it is.
+///
+/// The second field is the setup whose frame the picture is cut in, when the
+/// program goes through several (`stock_view::setups`).
 #[derive(Clone, Debug)]
-pub struct PlaySeed(PlayInputs);
+pub struct PlaySeed(PlayInputs, Option<String>);
 
 impl PlaySeed {
     /// Read the document's program and stock at a display budget of
@@ -32,19 +36,35 @@ impl PlaySeed {
         // #2280: the program plays up to the first op with no toolpath.
         let (planned, rest) = crate::stock_sim::plan_program_until_ungenerated(world)?;
         let setup = rest.first().and_then(|(_, e)| crate::model::operation_of(world, e)).and_then(|op| op.setup);
-        let (stock_facets, planned, cell) = display_inputs_of(world, texels, planned, setup)?;
+        let frame = setups::frame_of(world, &planned);
+        let turns = match &frame {
+            Some(first) => setups::turns(world, &planned, first)?,
+            None => vec![None; planned.len()],
+        };
+        let (stock_facets, planned, cell) = display_inputs_in_first(world, texels, planned, setup)?;
         // #9085: a plan that stops before its first cut draws the block of the setup it stops in.
-        let part = if judged { Some(crate::stock_sim::part_facets(world, !planned.is_empty())?) } else { None };
+        let part = match &frame {
+            _ if !judged => None,
+            Some(first) => Some(crate::setup_align::parts_facets_in(world, Some(first))),
+            None => Some(crate::stock_sim::part_facets(world, !planned.is_empty())?),
+        };
         let tol = crate::model_fidelity::program_tol(world);
         let rest = rest.into_iter().map(|(name, _)| name).collect();
-        let ops = planned.into_iter().map(op_plan).collect();
-        Ok(PlaySeed(PlayInputs { stock_facets, ops, cell, part, tol, rest, clock: crate::clock::monotonic }))
+        let ops = planned.into_iter().zip(turns).map(|(p, turn)| op_plan(p, turn)).collect();
+        Ok(PlaySeed(PlayInputs { stock_facets, ops, cell, part, tol, rest, clock: crate::clock::monotonic }, frame))
     }
 
     /// The move table the transport maps onto (cheap; no field built).
     #[must_use]
     pub fn index(&self) -> PlayIndex {
         self.0.index()
+    }
+
+    /// The setup whose frame the picture is cut in, when the program goes
+    /// through several setups (`stock_view::setups::placed_in`).
+    #[must_use]
+    pub fn frame(&self) -> Option<&str> {
+        self.1.as_deref()
     }
 }
 
@@ -55,8 +75,8 @@ impl From<PlaySeed> for PlayInputs {
 }
 
 /// One planned op as playback cuts it: an undercut op's own moves and
-/// its head/neck cutter (#1444), else the op's moves.
-fn op_plan(p: Planned) -> PlayOpPlan {
+/// its head/neck cutter (#1444), else the op's moves. `turn`: into the stock's frame.
+fn op_plan(p: Planned, turn: Option<SetupTurn>) -> PlayOpPlan {
     let (moves, undercut) = match p.undercut {
         Some(u) => (u.moves, Some((u.cutter, u.neck_len))),
         None => (p.moves, None),
@@ -72,6 +92,7 @@ fn op_plan(p: Planned) -> PlayOpPlan {
         rotary: p.rotary,
         lathe: p.lathe,
         undercut,
+        turn,
     }
 }
 

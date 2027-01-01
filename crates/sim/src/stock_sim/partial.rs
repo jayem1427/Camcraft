@@ -61,7 +61,7 @@ pub fn partial_move(m: &Move, f: f64) -> Option<Move> {
 pub type PartialCut = (Stock, HashSet<[i32; 3]>);
 
 impl Stock {
-    fn partial_cut_with(
+    pub(super) fn partial_cut_with(
         &self,
         m: &Move,
         f: f64,

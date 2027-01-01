@@ -136,7 +136,10 @@ impl FieldPlay {
             Some((cutter, neck_len)) => self.cur.with_partial_undercut(cutter, *neck_len, m, f),
             None => {
                 let sim = SimOp { moves: &[], radius: op.radius, ball: op.ball, cone: op.cone, corner: op.corner };
-                self.cur.with_partial(&sim, m, f)
+                match &op.turn {
+                    Some(turn) => self.cur.with_partial_turned(&sim, m, f, turn),
+                    None => self.cur.with_partial(&sim, m, f),
+                }
             }
         }
         .map_err(|e| format!("playback could not cut {}: {e}", op.name))?;

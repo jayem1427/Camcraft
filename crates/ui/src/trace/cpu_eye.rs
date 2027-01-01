@@ -22,7 +22,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use camcraft_app::stock_sim::{preview, Preview, PreviewCamera};
+use camcraft_app::geometry::Point3;
+use camcraft_app::stock_sim::preview::preview_lit;
+use camcraft_app::stock_sim::{Preview, PreviewCamera};
 use camcraft_app::stock_view::FieldView;
 
 use super::eye::Key;
@@ -32,6 +34,8 @@ use super::eye::Key;
 pub struct CpuJob {
     pub fv: Arc<FieldView>,
     pub cam: PreviewCamera,
+    /// The lamp's direction in the field's frame.
+    pub light: Point3,
     pub w: u32,
     pub h: u32,
     pub key: Key,
@@ -251,7 +255,7 @@ fn march_job(job: CpuJob) -> CpuPicture {
     let frame = match job.fv.stock.field() {
         Some(stock) => {
             let target = job.fv.target.as_ref().and_then(|t| t.field());
-            preview(stock, target, &job.cam, job.w, job.h, job.fv.tol)
+            preview_lit(stock, target, &job.cam, job.light, job.w, job.h, job.fv.tol)
                 .map_err(|e| format!("the CPU march refused the frame: {e}"))
         }
         None => Err("the field view holds no field to march".into()),
@@ -311,7 +315,7 @@ mod tests {
             0.5,
         )
         .expect("cam");
-        CpuJob { fv, cam, w: 16, h: 12, key: Key::NONE }
+        CpuJob { fv, cam, light: camcraft_app::stock_sim::preview::LIGHT, w: 16, h: 12, key: Key::NONE }
     }
 
     #[test]

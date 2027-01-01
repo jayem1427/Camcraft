@@ -99,3 +99,21 @@ fn circle() -> SketchData {
     let units = SourceUnits { stated: DxfUnits::Known(Unit::Millimeters), applied: Unit::Millimeters };
     SketchData::from_parts(vec![shape], Vec::new(), units, None, ImportSummary::default()).expect("a circle")
 }
+
+/// A simulation stands the active setup on the playing one for each draw and
+/// puts it back: the revision is the same again. Another setup is another one.
+#[test]
+fn the_active_setup_away_and_back_keeps_the_revision() {
+    let world = new_world();
+    let mut h = crate::commands::History::default();
+    for after in [None, Some("Setup1")] {
+        h.execute(&world, crate::commands::CreateSetup::new(&world, None, after).expect("setup"));
+    }
+    let stand = |name: &str| crate::setup::set_active(&world, Some(name.to_owned()));
+    stand("Setup1");
+    let first = display_revision(&world);
+    stand("Setup2");
+    assert_ne!(display_revision(&world), first, "another active setup");
+    stand("Setup1");
+    assert_eq!(display_revision(&world), first, "put back");
+}

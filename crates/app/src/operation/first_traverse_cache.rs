@@ -31,7 +31,6 @@ pub(in super::super) fn cache_of(world: &World) -> crate::schema::FirstTraverseC
     world.set(cache.clone());
     let rev = &cache.rev;
     observe_rev::<crate::schema::SetupDef>(world, rev);
-    observe_rev::<crate::schema::ActiveSetup>(world, rev);
     observe_rev::<crate::schema::MachineDef>(world, rev);
     observe_rev::<crate::schema::FixtureDef>(world, rev);
     observe_rev::<crate::schema::Location>(world, rev);
@@ -49,14 +48,22 @@ pub(in super::super) fn cache_of(world: &World) -> crate::schema::FirstTraverseC
 }
 
 /// World-input revision for derived display reads. The post still judges fresh.
+///
+/// The active setup is in it by its name, not by its writes: a simulation
+/// stands the cursor on the playing setup for the time of one draw and puts it
+/// back, in each frame, and no kept answer may be lost by that.
 #[must_use]
 pub fn cache_revision(world: &World) -> u64 {
     use flecs_ecs::core::WorldGet;
+    use std::hash::{DefaultHasher, Hash, Hasher};
     use std::sync::atomic::Ordering;
 
-    world
+    let writes = world
         .try_get::<&crate::schema::FirstTraverseCache>(|cache| cache.rev.load(Ordering::Relaxed))
-        .unwrap_or_else(|| cache_of(world).rev.load(Ordering::Relaxed))
+        .unwrap_or_else(|| cache_of(world).rev.load(Ordering::Relaxed));
+    let mut h = DefaultHasher::new();
+    (writes, crate::setup::stored_active(world)).hash(&mut h);
+    h.finish()
 }
 
 /// Revision-keyed cached [`entity_warnings`] for UI state and banners (#5886).
@@ -68,7 +75,7 @@ pub fn cache_revision(world: &World) -> u64 {
 pub fn entity_warnings_cached(world: &World, entity: &Entity) -> std::sync::Arc<Vec<Warning>> {
     use flecs_ecs::core::EntityViewGet;
     let cache = cache_of(world);
-    let rev = cache.rev.load(std::sync::atomic::Ordering::Relaxed);
+    let rev = cache_revision(world);
     let sig = entity
         .entity_view(world)
         .try_get::<&crate::schema::Toolpath>(|tp| tp.path_sig())

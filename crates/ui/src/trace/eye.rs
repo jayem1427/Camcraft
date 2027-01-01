@@ -53,6 +53,7 @@ use crate::viewport::Camera;
 
 mod layer_state;
 mod pending;
+mod placed;
 
 /// GPU trace budget per frame: past it the trace runs at an integer
 /// fraction of the viewport (a 4K panel traces at half resolution).
@@ -109,6 +110,8 @@ pub struct StockEye {
     /// A degenerate turn was refused and its diagnostic said (once,
     /// not per frame). #5221 review.
     turn_said: bool,
+    /// Where the scene holds the field's frame (`eye/placed.rs`).
+    placed: Option<camcraft_app::schema::Location>,
 }
 
 impl StockEye {
@@ -132,7 +135,7 @@ impl StockEye {
             }
         };
         let verdict = Self::verdict_of(&crate::egui_app::colorvision::Semantic::OFF);
-        Ok(StockEye { trace, composite, source: None, gpu_scene: false, frame: None, refused: None, verdict, cpu: None, turn_said: false })
+        Ok(StockEye { trace, composite, source: None, gpu_scene: false, frame: None, refused: None, verdict, cpu: None, turn_said: false, placed: None })
     }
 
     /// Wait up to `timeout` for the CPU worker to finish a picture;
@@ -221,7 +224,7 @@ impl StockEye {
                 self.gpu_scene = self.upload(device, fv);
             }
         }
-        let pcam = preview_camera(cam).ok_or("the camera basis is degenerate")?;
+        let (pcam, mvp, turn) = self.carried(cam, mvp, turn)?;
         // #5221: the work turn rides the key through the carried
         // camera's own bits - a turned playhead is a new frame, a still
         // one re-marches nothing. A degenerate turn is refused here
@@ -247,7 +250,7 @@ impl StockEye {
             if self.gpu_scene {
                 self.frame = None;
             }
-            match self.march(device, queue, encoder, fv, &pcam, key, mvp, turn) {
+            match self.march(device, queue, encoder, fv, &pcam, key, &mvp, turn) {
                 Ok(Some(f)) => self.frame = Some(f),
                 Ok(None) => {
                     // A CPU picture is pending. A moved camera keeps
@@ -362,7 +365,7 @@ impl StockEye {
         let budget = if gpu.is_some() { GPU_PIXELS } else { CPU_PIXELS };
         let (k, tw, th) = fit(key.view, budget);
         let (buf, source) = match gpu {
-            Some(t) => (t.encode(device, queue, encoder, pcam, tw, th, fv.tol)?, Arc::clone(fv)),
+            Some(t) => (t.encode(device, queue, encoder, pcam, self.light(), tw, th, fv.tol)?, Arc::clone(fv)),
             None => {
                 let Some((pv, src)) = self.cpu_picture(fv, pcam, key, (tw, th))? else { return Ok(None) };
                 let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -374,17 +377,7 @@ impl StockEye {
             }
         };
         let bind = self.composite.bind(device, &buf);
-        Ok(Some(Frame {
-            key,
-            source,
-            bind,
-            _buf: buf,
-            k,
-            trace: (tw, th),
-            pcam: *pcam,
-            mvp: *mvp,
-            turn,
-        }))
+        Ok(Some(Frame { key, source, bind, _buf: buf, k, trace: (tw, th), pcam: *pcam, mvp: *mvp, turn }))
     }
 }
 

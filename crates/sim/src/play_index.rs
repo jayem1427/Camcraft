@@ -10,7 +10,7 @@ use std::time::Duration;
 use super::Progress;
 use crate::cl::Move;
 use crate::geometry::Triangle;
-use crate::stock_sim::LathePlan;
+use crate::stock_sim::{LathePlan, SetupTurn};
 use crate::verify::RotaryAxis;
 use camcraft_tools::undercut::Undercut;
 
@@ -79,6 +79,9 @@ pub struct PlayOpPlan {
     pub lathe: Option<LathePlan>,
     /// An undercut op's head/neck cutter and neck length (#1444).
     pub undercut: Option<(Undercut, f64)>,
+    /// From the frame of the op's setup to the frame of the stock, for an op
+    /// of a setup that holds the part turned. `None`: the same frame.
+    pub turn: Option<SetupTurn>,
 }
 
 /// The host's monotonic clock: the time since a fixed origin of its

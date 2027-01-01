@@ -5,10 +5,8 @@
 //! Provenance: our own code; no HSMWorks material involved.
 
 use camcraft_app::{model, posting_family};
-use camcraft_app::operation::{self, HoldInputs, OpStatus, PostHold};
+use camcraft_app::operation::{self, OpStatus, PostHold};
 use flecs_ecs::prelude::{Entity, World};
-use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 
 /// The state word every surface shows (the post gate's own verdict is
 /// untouched: this only says what the gate will do).
@@ -112,8 +110,7 @@ impl OperationState {
     /// readers (Browser rows, chips, op pages, the Issues card) use this.
     #[must_use]
     pub fn read(state: &crate::state::State, e: &Entity) -> Self {
-        let hold = state.checks_cache.holds.get(&state.world, e, state.doc_version);
-        Self::with_hold(&state.world, e, hold)
+        state.checks_cache.holds.state_of(&state.world, e, state.doc_version)
     }
 
     fn with_hold(w: &World, e: &Entity, hold: PostHold) -> Self {
@@ -261,68 +258,11 @@ impl OperationState {
     }
 }
 
-/// One cached hold: its key, the hold and the chip-pair phrase (#8143).
-type HoldEntry = (HoldInputs, PostHold, Option<String>);
-
-/// The post hold of each operation, computed once per change, not per
-/// frame (#6123): `operation::post_hold` clones the path and runs the live
-/// first-traverse recheck. `State` owns it (in the Issues card's caches);
-/// the post gate never reads it.
-#[derive(Default)]
-pub(crate) struct PostHoldCache {
-    holds: RefCell<HashMap<Entity, HoldEntry>>,
-    /// The edit revision the entries were computed at. A new revision
-    /// clears them all (every entry is stale then), so deleted operations
-    /// and earlier documents leave nothing behind.
-    at: Cell<Option<u64>>,
-    computed: Cell<usize>,
-}
-
-impl PostHoldCache {
-    /// The hold of `e`, from the cache while its key is unchanged.
-    pub(crate) fn get(&self, w: &World, e: &Entity, doc: u64) -> PostHold {
-        // The document edit revision bounds the cache. `hold_inputs` also
-        // tracks direct world edits and the selected post file.
-        if self.at.get() != Some(doc) {
-            self.holds.borrow_mut().clear();
-            self.at.set(Some(doc));
-        }
-        let inputs = operation::hold_inputs(w, e);
-        if let Some((i, hold, _)) = self.holds.borrow().get(e)
-            && *i == inputs
-        {
-            return *hold;
-        }
-        // #8143: the chip pair clones the operation and the tool, so it is judged here, on a miss
-        // only: the edit revision above is its key (every edit of its inputs is a command).
-        let hold = operation::post_hold(w, e);
-        let mut phrase = camcraft_app::chip_pair::of_entity(w, e).map(|f| f.phrase);
-        if camcraft_app::tool_body::drill_chuck::side_load(w, e) {
-            let warning = camcraft_app::tool_body::drill_chuck::SIDE_LOAD;
-            phrase = Some(phrase.map_or_else(|| warning.to_owned(), |chip| format!("{chip}. {warning}")));
-        }
-        self.computed.set(self.computed.get() + 1);
-        self.holds.borrow_mut().insert(*e, (inputs, hold, phrase));
-        hold
-    }
-
-    /// #8143: the chip-pair phrase of `e` as of its last hold, with no new judgement.
-    pub(crate) fn chip_phrase(&self, e: &Entity) -> Option<String> {
-        self.holds.borrow().get(e).and_then(|(_, _, p)| p.clone())
-    }
-
-    /// How many holds were computed (the frame-cost test reads it).
-    #[cfg(test)]
-    pub(crate) fn computed(&self) -> usize {
-        self.computed.get()
-    }
-
-    /// How many operations hold an entry (the leak test reads it).
-    #[cfg(test)]
-    pub(crate) fn entries(&self) -> usize {
-        self.holds.borrow().len()
-    }
-}
+#[path = "operation_state_cache.rs"]
+mod cache;
+pub(crate) use cache::PostHoldCache;
+#[cfg(test)]
+pub(crate) use cache::STATE_READS;
 
 /// #8143: " Chip load x1.50 of the Mild steel table for T3." for an operation whose feed and posted
 /// speed pair is over the cutting-data table, else empty. Read after the operation's state (which

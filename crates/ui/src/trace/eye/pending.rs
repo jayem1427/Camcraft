@@ -45,13 +45,13 @@ impl StockEye {
             if p.key == key && let Some(src) = p.fv.filter(shows) {
                 let pv = p.frame?;
                 if !cpu.in_flight(key, fv) && !Arc::ptr_eq(&src, fv) {
-                    cpu.request(CpuJob { fv: Arc::clone(fv), cam: *pcam, w, h, key });
+                    cpu.request(CpuJob { fv: Arc::clone(fv), cam: *pcam, light: self.light(), w, h, key });
                 }
                 return Ok(Some((pv, src)));
             }
         }
         if !cpu.in_flight(key, fv) {
-            cpu.request(CpuJob { fv: Arc::clone(fv), cam: *pcam, w, h, key });
+            cpu.request(CpuJob { fv: Arc::clone(fv), cam: *pcam, light: self.light(), w, h, key });
         }
         Ok(None)
     }

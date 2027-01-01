@@ -282,6 +282,15 @@ impl CarriedStock {
         }
     }
 
+    /// The cells of its grid: what a cache of carried stocks is bounded by.
+    #[must_use]
+    pub fn cells(&self) -> usize {
+        match self {
+            CarriedStock::Column(b) => b.dex.nx.saturating_mul(b.dex.ny),
+            CarriedStock::Field(f) => f.lat.nx.saturating_mul(f.lat.ny),
+        }
+    }
+
     /// The two-sided verdict against the part (`Body::deviate`).
     ///
     /// # Errors

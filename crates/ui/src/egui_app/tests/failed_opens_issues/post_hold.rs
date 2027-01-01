@@ -96,6 +96,31 @@ fn the_post_hold_is_computed_once_per_change_not_per_frame() {
     assert_eq!(h.state().state.checks_cache.holds.computed(), edited, "and then reuses it");
 }
 
+/// Nor does a frame judge the operations' state again: not while nothing is
+/// edited, and not while a simulation plays and stands the cursor on the
+/// playing setup for each draw.
+#[test]
+fn the_state_of_an_operation_is_read_once_per_change_also_while_the_simulation_plays() {
+    use crate::operation_state::STATE_READS;
+    let reads = || STATE_READS.with(std::cell::Cell::get);
+    let mut state = crate::play_setup::tests::turned_job();
+    state.sim = Some(crate::state::Sim { t: 1.0, playing: false, speed: 1.0 });
+    let mut sh = ShellUi::blank();
+    sh.state = state;
+    let mut h = Harness::builder().with_size(Vec2::new(1366.0, 768.0)).build_ui_state(frame, sh);
+    h.run_steps(5);
+    let settled = reads();
+    assert!(settled > 0, "the Browser reads the state");
+    for i in 0..10 {
+        h.state_mut().state.sim = Some(crate::state::Sim { t: 1.0 + f64::from(i), playing: false, speed: 1.0 });
+        h.run_steps(1);
+    }
+    assert_eq!(reads(), settled, "ten frames of playback, no edit");
+    h.state_mut().state.doc_version += 1;
+    h.run_steps(2);
+    assert!(reads() > settled, "an edit reads it again");
+}
+
 /// No entry outlives its edit revision: the first read at a new revision
 /// clears every entry of the last one, so a deleted operation (or a closed
 /// document) leaves nothing behind once anything is read again.
