@@ -913,12 +913,14 @@ pub(super) fn check_and_apply(world: &World, mut file: ProjectFile) -> Result<Ve
                     || odto.order.is_some()
                     || !odto.needs_review.is_empty()
                     || odto.setup_work_offset_probe
+                    || odto.angle_of.is_some()
                 {
                     entity.entity_view(world).set(OperationMeta {
                         label: odto.label,
                         order: odto.order,
                         needs_review: odto.needs_review,
                         setup_work_offset_probe: odto.setup_work_offset_probe,
+                        angle_of: odto.angle_of,
                     });
                 }
                 if let Some(cache) = loaded_cache {

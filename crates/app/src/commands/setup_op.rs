@@ -35,6 +35,10 @@ impl SetOperationSetup {
         if let Some(why) = prev.params.face_floor_stock_refusal() {
             return Err(CommandError::Invalid(why.into()));
         }
+        // Each angle stands in the setup of its angle.
+        if let Some(why) = crate::hole_angles::kind_refusal(world, op_name) {
+            return Err(CommandError::Invalid(why));
+        }
         if let Some(t) = target
             && !setup::exists(world, t)
         {

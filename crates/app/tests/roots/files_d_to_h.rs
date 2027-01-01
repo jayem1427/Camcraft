@@ -257,3 +257,5 @@ mod f0_hole_kind_pick_door;
 mod f0_hole_wall_flats;
 #[path = "../hole_wall_pins.rs"]
 mod f0_hole_wall_pins;
+#[path = "../hole_angles.rs"]
+mod f0_hole_angles;

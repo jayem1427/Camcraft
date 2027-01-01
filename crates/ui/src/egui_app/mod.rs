@@ -230,6 +230,8 @@ mod wcs_pick_row;
 mod setup_relative_pick;
 // The setup page's rotary angle: one clamping, turned by a rotary.
 mod setup_index_row;
+// The Holes group's other angles of a rotary.
+mod hole_angles_row;
 mod setup_workholding_row;
 // #3070: the guided sheet job checklist on the setup's Settings page.
 mod setup_sheet_job_row;

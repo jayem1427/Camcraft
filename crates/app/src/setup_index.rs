@@ -137,6 +137,33 @@ fn line(a: &AxisLimits) -> Option<[f64; 3]> {
     (len.is_finite() && len > 0.0).then(|| d.map(|v| v / len))
 }
 
+/// +1 where the word is the part's own turn about the line (`table_rh`), -1
+/// where it is the tool's angle and a table turns the part against it.
+fn sense(m: &Machine, a: &AxisLimits) -> f64 {
+    if m.effective_sign_convention(Some(a)) == RotarySignConvention::TableRh { 1.0 } else { -1.0 }
+}
+
+/// The word that turns the direction `d` of the part up to the tool, in
+/// (-180, 180], with the one rotary of `m`. `None`: `d` is not square to the
+/// rotary's line, or that line is not level, so no angle does it.
+#[must_use]
+pub fn word_for(m: &Machine, d: Point3) -> Option<(String, f64)> {
+    let a = rotaries(m).next()?;
+    let l = line(a).filter(|l| l[2].abs() <= SQUARE)?;
+    let along = d.x * l[0] + d.y * l[1] + d.z * l[2];
+    if along.abs() > SQUARE {
+        return None;
+    }
+    // l . (d x z), with z = (0, 0, 1).
+    let across = l[0] * d.y - l[1] * d.x;
+    let deg = on_step(sense(m, a) * across.atan2(d.z).to_degrees());
+    Some((a.name.clone(), if deg <= -180.0 { 180.0 } else { deg }))
+}
+
+/// How far a direction may lean from square to the rotary's line (a cosine):
+/// 0.02 degrees, the rounding of an imported mesh.
+pub const SQUARE: f64 = 3.5e-4;
+
 /// The turn that the part makes when the control reads `turn` on `m`.
 ///
 /// # Errors
@@ -174,8 +201,7 @@ pub fn rotation(m: &Machine, turn: &IndexTurn) -> Result<[f64; 4], String> {
     }
     // A table turns the part against the tool angle; `table_rh` states the
     // part's own angle.
-    let sense = if m.effective_sign_convention(Some(a)) == RotarySignConvention::TableRh { 1.0 } else { -1.0 };
-    let (s, c) = setup_align::half_turn(sense * deg);
+    let (s, c) = setup_align::half_turn(sense(m, a) * deg);
     Ok([d[0] * s, d[1] * s, d[2] * s, c])
 }
 

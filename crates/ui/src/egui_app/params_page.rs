@@ -277,6 +277,7 @@ fn fields_at(ui: &mut Ui, state: &mut State, tab: usize) {
     super::turning_page::fields(ui, world, params, &mut cx);
     super::turning_more_page::fields(ui, world, params, &mut cx);
     super::hole_pick_row::row(ui, state, tab);
+    super::hole_angles_row::row(ui, state, tab, &nm);
     sheet_tab_pick_row::row(ui, state, tab);
     let sync_toggle = cx.sync_toggle;
     let detect_holes = cx.detect_holes;

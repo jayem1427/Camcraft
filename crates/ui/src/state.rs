@@ -768,6 +768,9 @@ pub enum CommandKind {
         to: Option<String>,
         angles: [f64; 3],
     },
+    /// Drill the same holes at each other angle of the rotary with this
+    /// operation, or take those lines out. Undoable (`DrillAngles`).
+    DrillAngles { name: String, clear: bool },
     /// A setup holds the part in the clamping of `base`, turned by `rotary`
     /// to an angle; `turn: None` clears it. Undoable (`SetSetupIndex`).
     SetupIndex { setup: String, turn: Option<(String, String, f64)> },
@@ -2097,6 +2100,7 @@ impl State {
             CommandKind::SetupOwnPostOptions { setup, own } => self.own_post_options(&setup, own),
             CommandKind::SetupNoseToAxis { setup, value } => self.set_setup_nose(&setup, value),
             CommandKind::SetupTrunnion { setup, pivot, datum } => self.set_setup_trunnion(&setup, pivot, datum),
+            CommandKind::DrillAngles { name, clear } => self.drill_angles(&name, clear),
             CommandKind::SetupIndex { setup, turn } => self.set_setup_index(&setup, turn),
             CommandKind::SetupWcsFromPivot { setup, value } => self.set_setup_wcs_from_pivot(&setup, value),
             CommandKind::SetSetupWorkholdingRpm { setup, max_rpm } => self.set_workholding_rpm(&setup, max_rpm),

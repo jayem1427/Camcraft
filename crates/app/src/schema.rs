@@ -722,6 +722,9 @@ pub struct OperationMeta {
     /// `SetSetupProbeWorkOffset` (#6645), so user-created `Probe` ops
     /// are never claimed, blocked, or deleted by the setup toggle.
     pub setup_work_offset_probe: bool,
+    /// The operation that this one drills the holes of another angle for
+    /// (`hole_angles`): its tool and settings are read from there.
+    pub angle_of: Option<String>,
 }
 
 /// A standalone Pause or Home entry in the operation list (#155): an

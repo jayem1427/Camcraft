@@ -110,6 +110,8 @@ pub(crate) mod wcs_part_point_tests;
 pub(crate) mod wcs_align_guard_tests;
 #[path = "setup_align_tests.rs"]
 pub(crate) mod setup_align_tests;
+#[path = "hole_angles_row_tests.rs"]
+pub(crate) mod hole_angles_row_tests;
 #[path = "setup_index_row_tests.rs"]
 pub(crate) mod setup_index_row_tests;
 #[path = "setup_relative_tests.rs"]

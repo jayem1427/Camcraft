@@ -57,6 +57,9 @@ impl SetOperationGeometry {
         if let Some(why) = prev.params.face_floor_stock_refusal() {
             return Err(CommandError::Invalid(why.into()));
         }
+        if let Some(why) = crate::hole_angles::line_refusal(world, name) {
+            return Err(CommandError::Invalid(why));
+        }
         if items.is_empty() {
             return Err(CommandError::Invalid(
                 "a selection needs at least one feature - revert the source to clear it".into(),

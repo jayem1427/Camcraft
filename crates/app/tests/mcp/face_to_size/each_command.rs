@@ -242,7 +242,7 @@ const BESIDE: &[&str] = &[
     "create_indexable_mill", "create_model_group", "create_shared_geometry", "delete_cut_recipe",
     "delete_library_component", "delete_model", "delete_model_group", "delete_pattern_folder", "delete_profile",
     "delete_setup", "delete_shared_geometry", "delete_tool", "delete_tool_component", "derive_fixture_profile",
-    "detect_holes", "detect_plate_grid", "detect_pockets", "detect_threads", "duplicate_model", "edit_machine",
+    "detect_holes", "detect_plate_grid", "detect_pockets", "detect_threads", "drill_other_angles", "duplicate_model", "edit_machine",
     "edit_pattern_folder", "edit_program_entry", "edit_sketch_recipe", "edit_user_holder", "electrode_from_faces",
     "export_agie_inspection", "export_fixture_dxf", "export_holders", "export_setup_sheet_pdf", "export_sim_job",
     "export_tool_holder_dxf", "export_tool_library", "face_to_size", "finish_setup_guide", "fit_stock",

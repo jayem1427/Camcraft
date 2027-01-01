@@ -79,6 +79,7 @@ pub struct HoldInputs {
 pub fn hold_inputs(world: &World, entity: &Entity) -> HoldInputs {
     let view = entity.entity_view(world);
     let (stamp, suppressed, setup) = view.try_get::<&Operation>(|o| (o.stamp, o.suppressed, o.setup.clone())).unwrap_or_default();
+    let suppressed = suppressed || crate::hole_angles::leader_of(world, entity).is_some_and(|(_, e)| e.entity_view(world).try_get::<&Operation>(|o| o.suppressed).unwrap_or_default());
     let review = view.try_get::<&OperationMeta>(|m| m.needs_review.len()).unwrap_or(0)
         + usize::from(crate::commands::turn_places::waits(world, entity)); // #8412: a change of its folder
     let (moves, cached) = model::with_toolpath(world, entity, |tp| (tp.path.len(), tp.warnings.len())).unwrap_or((0, 0));

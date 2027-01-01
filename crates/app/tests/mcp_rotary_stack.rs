@@ -132,3 +132,16 @@ fn a_setup_is_turned_by_the_rotary_over_mcp() {
     let why = c.refused("set_setup_index", json!({ "setup": "Setup2", "angle": null }));
     assert!(why.contains("states no rotary angle"), "{why}");
 }
+
+#[test]
+fn the_other_angles_of_a_drill_are_refused_by_name_over_mcp() {
+    let mut c = Client::new();
+    c.ok("load_machine", json!({ "builtin": "LinuxCNC 4-axis" }));
+    c.ok("add_setup", json!({ "name": "Setup1" }));
+    let why = c.refused("drill_other_angles", json!({ "name": "Nothing" }));
+    assert!(why.contains("'Nothing' is not in the document"), "{why}");
+    let why = c.refused("drill_other_angles", json!({ "name": "Setup1", "clear": 1 }));
+    assert!(why.contains("must be true or false"), "{why}");
+    let why = c.refused("drill_other_angles", json!({ "name": "Setup1", "clear": true }));
+    assert!(why.contains("drills no other angle"), "{why}");
+}

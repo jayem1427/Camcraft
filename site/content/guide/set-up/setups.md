@@ -343,6 +343,24 @@ CamCraft holds the program, and names the setup, when:
 
 An operation with a tilt of its own stays in the setup that has no angle.
 
+### One drill for the holes on each side
+
+A Drill, a Bore or a Thread operation can take the same holes at each other
+angle of the rotary. Make the operation and detect its holes. Then click
+**Drill other angles** under **Other angles** on its Geometry tab.
+
+CamCraft finds the holes of the same diameter that the rotary can turn up. It
+makes one turned setup and one line in the operation list for each angle, and
+it uses a turned setup that stands. A through hole is drilled from one side.
+
+Each line has the tool and the settings of the first operation. Change them
+there, then generate each line again. A line has only its own holes. The
+program keeps the tool, lifts Z and turns the rotary between the angles.
+
+After the part changes, click **Find other angles again**. A line that still
+fits keeps its path. **Take out other angles** deletes the lines and keeps the
+setups. An angle outside the travel of the rotary is named in the status line.
+
 ## Carrying stock to the next setup
 
 **New setup with this stock and work zero**, in the setup's menu, starts the

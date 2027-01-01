@@ -34,6 +34,9 @@ impl EditOperationLinks {
         if let Some(why) = prev.params.face_floor_stock_refusal() {
             return Err(CommandError::Invalid(why.into()));
         }
+        if let Some(why) = crate::hole_angles::line_refusal(world, name) {
+            return Err(CommandError::Invalid(why));
+        }
         let mut next = Operation {
             stamp: None,
             ..prev.clone()

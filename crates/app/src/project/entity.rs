@@ -414,6 +414,9 @@ pub struct OperationDto {
     /// absent reads false so existing projects keep user probes distinct.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub setup_work_offset_probe: bool,
+    /// The operation whose holes at another angle this one drills (`hole_angles`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle_of: Option<String>,
     pub tool: String,
     pub src: SrcDto,
     pub params: ParamsDto,

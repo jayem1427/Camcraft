@@ -11,17 +11,18 @@ use serde_json::{Map, Value, json};
 
 use super::setup_tools::{cmd_err, obj, setup_or_active};
 use super::tools::{Tool, req_str};
-use crate::commands::{SetSetupIndex, SetSetupNoseToAxis, SetSetupWcsFromPivot};
+use crate::commands::{DrillAngles, SetSetupIndex, SetSetupNoseToAxis, SetSetupWcsFromPivot};
 use crate::posting::swing_pivot;
 use crate::rotary_stack::{self, Rise};
 use crate::script::{Env, fnum};
-use crate::setup_index;
+use crate::{hole_angles, setup_index};
 
 pub(super) const TOOLS: &[Tool] = &[
     Tool { name: "get_rotary_stack", description: "Read how a setup's rotary is raised (#821): the rotary subplates in the setup and every plate under each (top down, with thicknesses), the setup's stated nose_to_axis if any, and the machine's work-turning rotaries' nose_to_axis - the figures the index-swing check judges with (the stated figure wins; else the machine's less the tallest stack). `refused` names why the check cannot judge (an imported plate with no stated thickness under a subplate, a stated figure that is no length).", schema: s_get, run: get_rotary_stack },
     Tool { name: "set_setup_nose_to_axis", description: "State a setup's own spindle-nose-to-rotary-centerline figure, mm, measured on the stack the rotary stands on (a subplate on a fixture plate) - it wins over the machine file's figure less the stack. null clears it. One undoable step; a figure that is not a length over zero (or over 5000 mm) is refused.", schema: s_set, run: set_setup_nose_to_axis },
     Tool { name: "set_setup_wcs_from_pivot", description: "State where a setup's WCS origin is from the point its work-turning rotary pivots about (#5455): [x, y, z] in mm along the document axes, the WCS origin less a point of the rotary's line (for two rotaries that turn the work, the point where their lines meet). [0, 0, 0] states that the origin is on the pivot. The index-swing check then measures what the work sweeps, and the tool tip's height, about that pivot. A post with no tool tip control turns the program about the work offset, so it refuses a tilted operation of a setup whose figure is off the rotary's line (#9837). null clears it: the post then refuses a setup whose rotary the swing checks judge, naming it (rotary pivot not stated, #6522). One undoable step; a coordinate that is not finite (or past 100000 mm) and a call that changes nothing are refused. get_rotary_stack reads it back as stated_wcs_from_pivot.", schema: s_set_pivot, run: set_setup_wcs_from_pivot },
     Tool { name: "set_setup_index", description: "Hold a setup in the clamping of another one, turned by the machine's rotary: `base` is the setup that clamps the part, `angle` the word that the control reads (G0 A90 is 90). The part turns in the setup, so each operation that needs no tilt of its own works there (Drill, Bore, Thread, 3D Pocket, 3D Finish and the 2D kinds), and the program turns the rotary in place of a stop for a re-clamp. Make the setup with its datum from `base` first (one machine, post, work offset and WCS origin; the origin is on the rotary's line). The axis, the sense and the travel come from the machine file; a machine with more than one rotary, or one that tilts the tool, is refused. `rotary` may be left out. angle null clears it: the part stays as it is turned. One undoable step. The post must read the angle (LinuxCNC does), else the program is refused.", schema: s_set_index, run: set_setup_index },
+    Tool { name: "drill_other_angles", description: "Drill the holes of each other angle that the machine's rotary reaches with one Drill, Bore or Thread operation. The holes of the operation say which diameters to take (run detect_holes first). For each angle with such a hole it makes the setup that the rotary turns to that angle (set_setup_index), or takes the one that stands, and a line: an operation with the holes of that angle. A line reads its tool and settings from the first operation, so edit the first one and generate each line again. A through hole is drilled from one side. Run it again after the part changed: a line that still fits is not touched. clear: true takes the lines out (the setups stay). Answers with the lines and with `skipped`, each angle outside the rotary's travel. One undoable step.", schema: s_drill_angles, run: drill_other_angles },
 ];
 
 fn rise_view(env: &Env, setup: Option<&str>) -> Value {
@@ -112,6 +113,38 @@ fn set_setup_index(env: &mut Env, a: &Map<String, Value>) -> Result<Value, Strin
         Some(t) => json!({ "setup": setup, "base": setup_index::clamping(world, &setup), "rotary": t.rotary, "angle": fnum(t.angle_deg) }),
         None => json!({ "setup": setup, "base": null, "rotary": null, "angle": null }),
     })
+}
+
+fn drill_other_angles(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
+    let name = req_str(a, "name")?.to_owned();
+    let world = env.session.world();
+    let clear = match a.get("clear") {
+        None | Some(Value::Null) => false,
+        Some(v) => v.as_bool().ok_or("\"clear\" must be true or false")?,
+    };
+    let cmd = if clear { DrillAngles::clear(world, &name) } else { DrillAngles::new(world, &name) }.map_err(cmd_err)?;
+    let skipped = cmd.plan().map(|p| p.skipped.clone()).unwrap_or_default();
+    env.session.execute(cmd);
+    let world = env.session.world();
+    let lines: Vec<Value> = hole_angles::lines_of(world, &name)
+        .into_iter()
+        .filter_map(|(line, e)| {
+            let op = crate::model::operation_of(world, &e)?;
+            let angle = setup_index::of(world, op.setup.as_deref()).map_or(0.0, |t| t.angle_deg);
+            Some(json!({ "operation": line, "setup": op.setup, "angle": fnum(angle), "holes": hole_angles::holes(&op.params).map_or(0, Vec::len) }))
+        })
+        .collect();
+    Ok(json!({ "operation": name, "lines": lines, "skipped": skipped }))
+}
+
+fn s_drill_angles() -> Value {
+    obj(
+        json!({
+            "name": { "type": "string", "description": "The Drill, Bore or Thread operation." },
+            "clear": { "type": "boolean", "description": "true takes the other angles out." }
+        }),
+        &["name"],
+    )
 }
 
 fn s_set_index() -> Value {
