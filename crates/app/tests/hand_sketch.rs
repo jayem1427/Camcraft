@@ -203,3 +203,35 @@ fn what_cannot_be_drawn_is_refused_and_nothing_is_placed() {
     let why = c.refused("move_dxf_profile", json!({ "name": "Sketch", "position": [1.0, 0.0] }));
     assert!(why.contains("Edit sketch"), "{why}");
 }
+
+/// The cut follows the lines and does not read the part; Verify reads it.
+#[test]
+fn a_cut_that_runs_into_the_part_is_caught() {
+    let mut c = Client::new("part");
+    let (lo, hi) = ([10.0, 10.0, 0.0], [40.0, 40.0, 9.0]);
+    let mut stl = String::from("solid part\n");
+    let p = |i: usize| [0, 1, 2].map(|k| if i >> k & 1 == 1 { hi[k] } else { lo[k] });
+    for quad in [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]] {
+        for t in [[0, 1, 2], [0, 2, 3]] {
+            stl += "facet normal 0 0 0\nouter loop\n";
+            for v in t.map(|n| p(quad[n])) {
+                stl += &format!("vertex {} {} {}\n", v[0], v[1], v[2]);
+            }
+            stl += "endloop\nendfacet\n";
+        }
+    }
+    let path = c.dir.join("part.stl");
+    std::fs::write(&path, stl + "endsolid part\n").expect("write");
+    c.ok("import_model", json!({ "path": path }));
+    for (cut, name, from, clean) in [("Cut round", "Round", [10.0, 10.0], true), ("Cut across", "Across", [20.0, 10.0], false)] {
+        c.ok("draw_sketch", json!({ "name": name, "shapes": [{ "rectangle": { "from": from, "to": [40.0, 40.0] } }] }));
+        let ids = c.chains(name);
+        c.contour(cut, name, &ids[0]);
+        let op = c.row("operations", "name", cut);
+        assert!(op["checks_against"].as_str().is_some_and(|s| s.contains("the part is not read here")), "{op}");
+        c.ok("generate", json!({ "name": cut }));
+        let v = c.ok("verify", json!({ "name": cut }));
+        let blocking = v["operations"][0]["blocking"].as_u64();
+        assert_eq!(blocking == Some(0), clean, "{name}: {v}");
+    }
+}
