@@ -282,3 +282,32 @@ fn a_project_file_keeps_the_lines_together() {
     let line = hole_angles::lines_of(&back, "Cross")[0].0.clone();
     assert!(why(EditOperationLinks::new(&back, &line, Some(DRILL), None)).contains("another angle"));
 }
+
+/// A Bore and a Thread take the other angles as a Drill does. After the
+/// drill, they use its turned setups, and each thread finds its drilled hole.
+#[test]
+fn a_bore_and_a_thread_take_the_same_angles() {
+    for (kind, tool) in [(OpType::Bore, support::MILL), (OpType::Thread, "TM-0600-P125")] {
+        let (world, mut h) = job(Rotary::A, 3600.0);
+        run(&world, &mut h, DrillAngles::new(&world, "Cross").expect("the drilled angles"));
+        program(&world, &mut h);
+        let drilled = hole_angles::holes(&op(&world, "Cross").params).cloned().expect("a drill");
+        let mut mill = catalog().into_iter().find(|(n, _)| *n == tool).map(|(_, t)| t).expect("catalog tool");
+        (mill.diameter, mill.flute_len) = (4.0, 50.0);
+        run(&world, &mut h, AddTool::new(&world, tool, mill).expect("add tool"));
+        let mut p = hole_angles::with_holes(seed_params(kind.ordinal()), drilled);
+        if let OpParams::Bore { clearance_z, top_z, bottom_z, .. } | OpParams::Thread { clearance_z, top_z, bottom_z, .. } = &mut p {
+            (*clearance_z, *top_z, *bottom_z) = (Height::fixed(45.0), Height::fixed(28.5), Height::fixed(FLAT - DEEP + 3.0).into());
+        }
+        run(&world, &mut h, CreateOperation::new(&world, "Next", tool, SrcRef::Entity("part".into()), p).expect("the operation"));
+        run(&world, &mut h, DrillAngles::new(&world, "Next").unwrap_or_else(|e| panic!("{kind:?}: {e}")));
+        assert_eq!(setup::names(&world).len(), 4, "{kind:?} uses the turned setups of the drill");
+        let mut names = vec!["Next".to_owned()];
+        names.extend(hole_angles::lines_of(&world, "Next").into_iter().map(|l| l.0));
+        assert_eq!(names.len(), 4, "{kind:?}");
+        for name in &names {
+            assert_eq!((op(&world, name).params.kind(), op(&world, name).tool.as_str()), (op(&world, "Next").params.kind(), tool));
+            run(&world, &mut h, GenerateOperation::new(&world, name).unwrap_or_else(|e| panic!("{kind:?} {name}: {e}")));
+        }
+    }
+}
