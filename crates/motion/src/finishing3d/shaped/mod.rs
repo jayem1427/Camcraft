@@ -35,6 +35,7 @@ mod merge;
 #[cfg(test)]
 mod merge_tests;
 mod outline;
+mod raster;
 #[cfg(test)]
 mod scan_tests;
 #[cfg(test)]
@@ -47,6 +48,7 @@ use crate::machining2d::{cut_levels_under, GenError};
 
 use contact::CONTACT_PAD;
 pub(crate) use emit::{emit, work_top, ShapedMotion};
+pub use raster::{shaped_raster, ShapedRaster};
 pub use job::{shaped_waterline, ShapedWaterline, TRAVEL_MARGIN};
 
 /// The most levels in one schedule, as in the ball ladder.

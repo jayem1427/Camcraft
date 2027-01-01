@@ -53,6 +53,11 @@ pub(super) fn raster(
             "the 3D Finish boundary pass starts at the raster's own first corner - clear the start and exit points, or turn the boundary pass off".into(),
         ));
     }
+    if *boundary_pass && super::finish_slope::of(params).is_some() {
+        return Err(GenError::Invalid(
+            "the 3D Finish boundary pass goes around every slope of the raster - set the slope range to 0 to 90, or turn the boundary pass off".into(),
+        ));
+    }
     if *boundary_pass {
         let feed = boundary_feed.unwrap_or(*feed);
         let (t, plan) = finishing3d::parallel_with_boundary_plan(drive, fp, direction_angle, feed)?;

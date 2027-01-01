@@ -172,7 +172,7 @@ pub(crate) fn copy_finish_problems(
         lathe_axis: None,
         corner_reliefs: &[],
         plunge_stepdown: None,
-        level_stepdown: *stepdown,
+        level_stepdown: super::finish3d_shaped::step_of(&job.params),
         thin_stock: None,
         cap_solids: &[],
         analytic_stock: false,
@@ -231,7 +231,7 @@ fn resolve_copy1_scope(
         None
     };
     let picked = super::finish_picks::limit(job.finish_picks.take(), &job.material.facets, "3D Finish", false)?;
-    compute_target_scope(
+    let scope = compute_target_scope(
         &region,
         clip_area.as_ref(),
         &forbidden,
@@ -239,5 +239,6 @@ fn resolve_copy1_scope(
         avoid_spec.as_ref(),
         r,
         (bottom_z, clearance_z),
-    )
+    )?;
+    super::finish_slope::scope(scope, &job.material.facets, super::finish_slope::of(&job.params))
 }

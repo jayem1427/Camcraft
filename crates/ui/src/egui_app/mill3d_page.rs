@@ -163,7 +163,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             fill_openings,
             gap_link,
             waterlines,
-            chord_tolerance, stock_to_leave, stepdown, pass_start, picks: _, boundary_pass, boundary_feed, holder_tilt,
+            chord_tolerance, stock_to_leave, stepdown, pass_start, picks: _, boundary_pass, boundary_feed, holder_tilt, slope_from, slope_to,
         } => {
             if tab == SEC_HEIGHTS {
                 height_editor(
@@ -207,7 +207,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                     // #6888: the scallop law sqrt(8 r tol) on the R3 reference ball, from the app's one seed.
                     let seed = auto_seed(kind, AutoField::Stepover, SeedInputs::new().tolerance(*tolerance));
                     auto_opt(ui, "Stepover", "Auto", stepover, "scallop law", seed, |ui, s| num(ui, u, s));
-                    hint(ui, "Auto: from cusp height and tool by the scallop law, times the slope's cosine. Stated: the flat-ground spacing; on a slope it follows the terrain's cosine");
+                    hint(ui, "Auto: from cusp height and tool by the scallop law, times the slope's cosine. Stated: the flat-ground spacing; on a slope it follows the terrain's cosine. A flat end mill or bull-nose needs a stated stepover");
                     if let Some(n) = cx.spacing_note.as_deref() { consequence(ui, n); }
                     // M2.5 C honesty: Geodesic carries no chord march
                     // to floor, and rides neither chain-ramp nor
@@ -306,10 +306,16 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                         let opts = [Seg::new(true, "Waterlines"), Seg::new(false, "Leave uncut")];
                         kit_segments(ui, "Steep flanks", waterlines, &opts, Look::Fill);
                     });
-                    hint(ui, "Waterlines: Z-level rings cut flanks steeper than 45 degrees after the shallow pass. Leave uncut: shallow pass only; steep flanks stay for another operation");
+                    hint(ui, "Waterlines: Z-level rings cut flanks steeper than 45 degrees after the shallow pass. Leave uncut: shallow pass only; steep flanks stay for another operation. The lines of a flat end mill or bull-nose cut the steep ground too, and need Leave uncut here");
                     if !*waterlines {
                         consequence(ui, "Steep flanks (>45 deg) stay uncut - only the shallow pass cuts. Check rest material downstream.");
                     }
+                }
+                prop_row(ui, "Slope from", |ui| num_unit_row(ui, slope_from, "°"));
+                prop_row(ui, "Slope to", |ui| num_unit_row(ui, slope_to, "°"));
+                hint(ui, "Degrees from horizontal: 0 is flat ground, 90 a vertical wall. The pass cuts only where the ball touches ground between the two; 0 to 90 is the whole part. Use two operations, such as 0 to 40 and 40 to 90, for a different tool or spacing on the steep ground");
+                if let Some(why) = (camcraft_app::finishing3d::SlopeRange { from: *slope_from, to: *slope_to }).refusal() {
+                    consequence(ui, &why);
                 }
                 // The land model (#1196): Off is the model itself.
                 auto_opt(ui, "Fill openings", "Off", fill_openings, "model surface", auto_seed(kind, AutoField::FillOpenings, SeedInputs::new()), |ui, d| num(ui, u, d));

@@ -106,6 +106,14 @@ pub enum Mode {
     Undercut,
 }
 
+/// What a flat or bull-nose 3D Finish steps by: the Z between its level
+/// loops, or the distance between its lines on the surface.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ShapedStep {
+    Levels(f64),
+    Lines(f64),
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct VerifyContext<'a> {
     pub region: &'a Region,
@@ -260,11 +268,11 @@ pub struct VerifyContext<'a> {
     /// `false` - every other op - keeps law (a) in force and every stored
     /// verdict byte-identical, the same discipline as `plunge_stepdown`.
     pub open_centerline: bool,
-    /// The stated stepdown of a flat or bull-nose Waterline (#1531): given,
-    /// law (f) measures that path's rest (`shaped_rest`) instead of
-    /// reporting it unmeasured. `None` - every other path - keeps every
-    /// verdict as it was.
-    pub level_stepdown: Option<f64>,
+    /// The stated step of a flat or bull-nose 3D Finish (#1531): given, law
+    /// (f) measures that path's rest (`shaped_rest`) instead of reporting
+    /// it unmeasured. `None` - every other path - keeps every verdict as it
+    /// was.
+    pub level_stepdown: Option<ShapedStep>,
     /// The real stock where the prism footprint `stock` misses it (#5681,
     /// law (d4)): a thin flange or skirt between two footprint slices.
     /// `None` - every prism stock and every kind that names none - keeps

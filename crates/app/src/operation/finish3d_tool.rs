@@ -1,6 +1,6 @@
 //! The 3D Finish tool law by pattern (#1531): a ball cuts every pattern;
-//! a flat end mill or bull-nose cuts the Waterline pattern only, at a
-//! stated stepdown. Asked by the commands that make, re-tool, retype or
+//! a flat end mill or bull-nose cuts the Waterline pattern, at a stated
+//! stepdown, and the Parallel pattern, at a stated stepover. Asked by the commands that make, re-tool, retype or
 //! edit the operation, by the tool problem the tree and the post read,
 //! and again by generation - a mismatch is refused by name, never cut.
 //!
@@ -9,7 +9,7 @@
 //!
 //! Provenance: Z-level finishing with flat and bull-nose cutters is
 //! general machining practice, read against our own generators (only
-//! the Waterline pattern plans with the cutter's own shape). No vendor
+//! those two patterns plan with the cutter's own shape). No vendor
 //! material consulted.
 
 use flecs_ecs::prelude::World;
@@ -21,20 +21,20 @@ use crate::tools::{Tool, ToolKind};
 use super::OpParams;
 
 /// Whether `kind` is a flat end mill or bull-nose: the tools 3D Finish
-/// takes in its Waterline pattern only.
+/// takes in its Waterline and Parallel patterns only.
 #[must_use]
 pub fn is_shaped(kind: ToolKind) -> bool {
     matches!(kind, ToolKind::EndMill | ToolKind::BullNose)
 }
 
 /// Why `tool` cannot cut a 3D Finish with this pattern. `None` when it
-/// can. A missing stepdown is generation's to name: a new Waterline
-/// states it after it is made.
+/// can. A missing stepdown or stepover is generation's to name: a new
+/// operation states it after it is made.
 #[must_use]
 pub fn refusal(tool: &str, def: &Tool, pattern: FinishPattern) -> Option<String> {
-    (is_shaped(def.kind) && pattern != FinishPattern::Waterline).then(|| {
+    (is_shaped(def.kind) && !matches!(pattern, FinishPattern::Waterline | FinishPattern::Parallel)).then(|| {
         format!(
-            "'{tool}' is a {}: the {pattern:?} pattern of 3D Finish cuts with a ball-nose - pick the Waterline pattern and state its stepdown, or use a ball-nose",
+            "'{tool}' is a {}: the {pattern:?} pattern of 3D Finish cuts with a ball-nose - pick the Parallel pattern and state its stepover, or the Waterline pattern and state its stepdown, or use a ball-nose",
             def.kind
         )
     })
@@ -83,7 +83,7 @@ pub fn door(world: &World, params: &OpParams, tool: &str) -> Option<String> {
 }
 
 /// A NEW 3D Finish made with a flat end mill or bull-nose takes the
-/// Waterline pattern, the one that cuts with it. Called where the op is
+/// Waterline pattern, which cuts the walls that these tools are for. Called where the op is
 /// made from the seed with a known tool (the ribbon's quick-add, MCP
 /// `add_operation` before its params patch); a pattern the caller
 /// states afterwards still wins, and meets [`door`].

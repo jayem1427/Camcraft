@@ -113,6 +113,8 @@ mod file;
 pub use file::*;
 mod adaptive_floor_version;
 pub use adaptive_floor_version::ADAPTIVE_FLOOR_PROJECT_VERSION;
+mod finish_slope_version;
+pub use finish_slope_version::FINISH_SLOPE_PROJECT_VERSION;
 mod floor_stock_version;
 pub use floor_stock_version::FLOOR_STOCK_PROJECT_VERSION;
 mod corner_relief_dto;

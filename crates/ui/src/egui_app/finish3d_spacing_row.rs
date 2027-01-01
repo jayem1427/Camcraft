@@ -11,7 +11,7 @@
 
 use super::fields::*;
 use camcraft_app::finishing3d::{FinishPattern, SpacingSource, line_spacing, spacing_accepted};
-use camcraft_app::operation::finish3d_tool::is_ball;
+use camcraft_app::operation::finish3d_tool::{is_ball, is_shaped};
 use camcraft_app::tools::Tool;
 
 /// The note under the Stepover row; `None` for a pattern whose spacing
@@ -36,6 +36,7 @@ pub(crate) fn spacing_note(u: Unit, pattern: FinishPattern, (stepover, steep): (
             fmt(cusp_height),
             fmt(value)
         ),
+        (SpacingSource::CuspHeight, None) if tool.is_some_and(|t| is_shaped(t.kind)) => "Spacing: a flat end mill or bull-nose needs a stated stepover.".to_string(),
         (SpacingSource::CuspHeight, None) => "Spacing: from the cusp height.".to_string(),
     })
 }
@@ -48,7 +49,7 @@ struct Key {
     stepover: Option<u64>,
     steep: Option<u64>,
     diameter: Option<u64>,
-    ball: bool,
+    kind: Option<camcraft_app::tools::ToolKind>,
     cusp: u64,
 }
 
@@ -69,7 +70,7 @@ impl SpacingNoteCache {
             stepover: steps.0.map(f64::to_bits),
             steep: steps.1.map(f64::to_bits),
             diameter: tool.map(|t| t.diameter.to_bits()),
-            ball: tool.is_some_and(|t| is_ball(t.kind)),
+            kind: tool.map(|t| t.kind),
             cusp: cusp.to_bits(),
         };
         if let Some((k, note)) = &self.entry

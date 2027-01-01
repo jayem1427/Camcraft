@@ -142,6 +142,48 @@ impl Turn {
     }
 }
 
+/// A straight move or an XY arc, read and cut by its parameter 0..1.
+pub(in crate::operation) struct Way {
+    m: Move,
+    turn: Option<Turn>,
+}
+
+impl Way {
+    /// `m` whole, or its chords where it is an arc of another plane.
+    pub(in crate::operation) fn of(m: &Move, tol: f64) -> Vec<Way> {
+        let turn = Turn::of(m);
+        if turn.is_some() || m.arc.is_none() {
+            return vec![Way { m: *m, turn }];
+        }
+        m.segments3(tol.min(ARC_TOL)).into_iter().map(|(from, to)| Way { m: Move { from, to, arc: None, ..*m }, turn: None }).collect()
+    }
+
+    pub(in crate::operation) fn len(&self) -> f64 {
+        let (dx, dy, dz) = (self.m.to.x - self.m.from.x, self.m.to.y - self.m.from.y, self.m.to.z - self.m.from.z);
+        match &self.turn {
+            Some(t) => (t.r.0.max(t.r.1) * t.d).hypot(dz),
+            None => dx.hypot(dy).hypot(dz),
+        }
+    }
+
+    /// The point at `u`; the move's own ends to the bit.
+    pub(in crate::operation) fn at(&self, u: f64) -> Point3 {
+        match &self.turn {
+            Some(t) => t.at(u),
+            None if u <= 0.0 => self.m.from,
+            None if u >= 1.0 => self.m.to,
+            None => super::lerp(self.m.from, self.m.to, u),
+        }
+    }
+
+    pub(in crate::operation) fn piece(&self, u0: f64, u1: f64) -> Move {
+        match &self.turn {
+            Some(t) => t.piece(u0, u1),
+            None => Move { from: self.at(u0), to: self.at(u1), ..self.m },
+        }
+    }
+}
+
 /// The distance from `p` to the segment `ab`.
 fn off_segment(p: Point2, a: Point2, b: Point2) -> f64 {
     let (ex, ey) = (b.x - a.x, b.y - a.y);

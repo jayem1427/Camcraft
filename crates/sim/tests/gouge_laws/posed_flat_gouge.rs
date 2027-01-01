@@ -282,7 +282,7 @@ fn judge_stepdown(path: &Toolpath, corner_r: f64) -> Vec<Warning> {
         gouge_tol: 0.01,
         z_tol: 1e-6,
         finish_tol: Some(0.05),
-        level_stepdown: Some(0.2),
+        level_stepdown: Some(camcraft_sim::verify::ShapedStep::Levels(0.2)),
         cutter: Some(Cutter { corner_r, ..Cutter::flat(&tool) }),
         ..Default::default()
     };

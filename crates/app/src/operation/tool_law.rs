@@ -162,8 +162,8 @@ mod guided;
 pub(super) use guided::{guided_cutter, guided_options};
 
 /// 3D Finish (#1531): the ball in every pattern, and a flat end mill or a
-/// bull-nose in the Waterline pattern only (`finish3d_tool` says which
-/// pattern, by name). The ball stays first: it is the kind a refusal
+/// bull-nose in the Waterline and Parallel patterns (`finish3d_tool` names
+/// them). The ball stays first: it is the kind a refusal
 /// suggests from the catalog.
 pub const FINISH_3D: &[ToolKind] = &[ToolKind::BallNose, ToolKind::EndMill, ToolKind::BullNose];
 

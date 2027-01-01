@@ -1931,9 +1931,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             super::predrilled_entry::say(&mut path, hole_notes);
             (region, path)
         }
-        // #1531: a flat end mill or bull-nose cuts the Waterline pattern
-        // with its own shape - whole Z-level loops at the stated stepdown,
-        // straight moves only, planned on the mesh the verdict reads
+        // #1531: a flat end mill or bull-nose cuts the Waterline and the
+        // Parallel pattern with its own shape - whole Z-level loops at the
+        // stated stepdown, or lines at the stated stepover - with straight
+        // moves only, planned on the mesh the verdict reads
         // (`finish3d_shaped`). Every other pattern refuses it by name.
         OpParams::Finish3D { .. } if super::finish3d_tool::is_shaped(tool.kind) => {
             let region = region_for_job(&mut picked_region, &mut section_z, &src, &params, m_gen, frame.as_ref())?;
@@ -2053,6 +2054,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 d * 0.5,
                 (fp.bottom_z, fp.clearance_z),
             )?;
+            let slope = super::finish_slope::of(&params);
+            finish_scope = super::finish_slope::scope(finish_scope, &m_gen.facets, slope)?;
             let clip = super::finish_clip::within_picks(clip_area, picked.footprint.as_ref(), d * 0.5)?;
             let clip = super::avoid::finish_centre_area(clip, &region, avoid_spec.as_ref(), &fp)?;
             // The land model (#1196): the path is PLANNED on the model
@@ -2200,7 +2203,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                         }
                     }),
                     None => Ok(whole),
-                }.map(|path| super::finish3d_boundary::certify(&link_ceil, path, drive, fp, clip.as_ref(), boundary_link.get())).map(|path| leave.lift(path))
+                }.map(|path| super::finish3d_boundary::certify(&link_ceil, path, drive, fp, clip.as_ref(), boundary_link.get())).and_then(|path| match slope {
+                    Some(range) => super::finish_slope::cut(path, drive, fp, range, leave.lowered(solid_top)),
+                    None => Ok(path),
+                }).map(|path| leave.lift(path))
             };
             let run = |fp: &Finish3DParams| run(fp).map_err(|e| leave.named(e));
             let mut path = finishing3d::center_cut_guard(tool.center_cutting, &solid, &fp_plan, run)?;
@@ -2211,8 +2217,8 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                     &path,
                     leave.lift_ends(ends),
                     &seam,
-                    "the area controls clip the raster",
-                    "clear the area controls ('Do not touch', the machining boundary) or the picks",
+                    if slope.is_some() { "the slope range or the area controls clip the raster" } else { "the area controls clip the raster" },
+                    if slope.is_some() { "clear the slope range, the area controls or the picks" } else { "clear the area controls ('Do not touch', the machining boundary) or the picks" },
                 )?;
             }
             if clip.is_some() && let Some(spec) = &avoid_spec {
@@ -5049,12 +5055,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 // #5811: a 2D Contour on open drawn centre-line chains lets
                 // its runs cross; the crossing law stands down for it.
                 open_centerline,
-                // #1531: a flat or bull-nose Waterline's stated stepdown;
+                // #1531: a flat or bull-nose 3D Finish's stated step;
                 // only law (f)'s flat and bull-nose branch reads it.
-                level_stepdown: match &params {
-                    OpParams::Finish3D { stepdown, .. } => *stepdown,
-                    _ => None,
-                },
+                level_stepdown: super::finish3d_shaped::step_of(&params),
                 // #5681 / #7469: law (d4) reads the real stock - the zone
                 // the sliced footprint misses, and for a feed plunge of a
                 // tool that is not centre-cutting the whole footprint, a

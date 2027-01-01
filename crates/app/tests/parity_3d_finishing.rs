@@ -1,18 +1,11 @@
-//! Fusion parity gaps A7 and B16, each as two kinds of test:
-//!
-//! - `today_*` tests pass now. They pin what the program does about the gap:
-//!   the refusal, the fixed rule or the workaround.
-//! - `want_*` tests are `#[ignore]`d and fail now. They state what the fix
-//!   must do, measured on the path, and need no edit when the fix lands
-//!   under the field names below. Run them with
-//!   `cargo test -p camcraft-app --test parity_3d_finishing -- --ignored`.
+//! Fusion parity gaps A7 and B16, closed: what each asked for, measured on the
+//! path (`want_*`), and what stays as it was (`today_*`).
 //!
 //! A7 (upstream #9751): 3D Finish takes a flat or bull-nose end mill in the
-//! Waterline pattern only. B16: 3D Finish has no slope range; the want tests
-//! name the fields `slope_from` and `slope_to`, degrees from horizontal.
+//! Waterline and the Parallel pattern. B16 is in `slope.rs`: a slope range on
+//! 3D Finish, `slope_from` and `slope_to`, degrees from horizontal.
 //!
-//! Every operation is made and edited by JSON patch, so the file compiles
-//! with and without the new fields.
+//! Every operation is made and edited by JSON patch, as an MCP client does.
 //!
 //! Provenance: our own prism of planes at known slopes; the drop-cutter
 //! measure is textbook geometry. No vendor material consulted.
@@ -31,7 +24,7 @@ use camcraft_app::stock::StockShape;
 use camcraft_app::tools::catalog;
 use camcraft_app::verify::Warning;
 use camcraft_app::world::new_world;
-use camcraft_app::{model, posting, project};
+use camcraft_app::{model, posting};
 
 const BALL: &str = "BN-0600";
 const FLAT: &str = "EM-0600-4FL";
@@ -265,41 +258,83 @@ fn assert_shaped_parallel(tool: &str, world: &World, h: &mut History) {
 }
 
 #[test]
-#[ignore = "known-fail #9751 | parity_3d_finishing | want_a7_parallel_with_a_flat_end_mill | A7 flat end mill, Parallel: "]
 fn want_a7_parallel_with_a_flat_end_mill() {
     let (world, mut h) = finish_world(&CONVEX, FLAT);
     let made = create(&world, &mut h, OpType::Finish3D, FLAT, model_src(), &lines(&CONVEX, SHAPED_STEP));
-    // known-fail-assert
     assert!(made.is_ok(), "A7 flat end mill, Parallel: {made:?}");
     assert_shaped_parallel(FLAT, &world, &mut h);
 }
 
 #[test]
-#[ignore = "known-fail #9751 | parity_3d_finishing | want_a7_parallel_with_a_bull_nose | A7 bull-nose, Parallel: "]
 fn want_a7_parallel_with_a_bull_nose() {
     let (world, mut h) = finish_world(&CONVEX, BULL);
     let made = create(&world, &mut h, OpType::Finish3D, BULL, model_src(), &lines(&CONVEX, SHAPED_STEP));
-    // known-fail-assert
     assert!(made.is_ok(), "A7 bull-nose, Parallel: {made:?}");
     assert_shaped_parallel(BULL, &world, &mut h);
 }
 
-/// The refusal names the tool and the pattern, at create and at edit.
+/// Each pattern that plans with a ball refuses these tools by name.
 #[test]
-fn today_a7_every_pattern_but_waterline_refuses_a_flat_and_a_bull_nose() {
+fn today_a7_the_other_patterns_refuse_a_flat_and_a_bull_nose() {
     for tool in [FLAT, BULL] {
         let (world, mut h) = finish_world(&CONVEX, tool);
-        let why = create(&world, &mut h, OpType::Finish3D, tool, model_src(), &lines(&CONVEX, SHAPED_STEP)).expect_err("refused today");
-        assert!(why.contains(tool) && why.contains("cuts with a ball-nose"), "{why}");
-        create(&world, &mut h, OpType::Finish3D, tool, model_src(), &waterline(&CONVEX)).expect("Waterline takes the tool");
-        for pattern in ["parallel", "parallel_multi", "scallop", "radial", "spiral", "contour", "flat", "steep_shallow", "flow"] {
+        create(&world, &mut h, OpType::Finish3D, tool, model_src(), &lines(&CONVEX, SHAPED_STEP)).expect("Parallel takes the tool");
+        edit(&world, &mut h, &waterline(&CONVEX)).expect("Waterline takes the tool");
+        for pattern in ["parallel_multi", "scallop", "radial", "spiral", "contour", "flat", "steep_shallow", "flow"] {
             let why = edit(&world, &mut h, &json!({ "pattern": pattern })).expect_err(pattern);
-            assert!(why.contains("cuts with a ball-nose"), "{pattern}: {why}");
+            assert!(why.contains(tool) && why.contains("cuts with a ball-nose") && why.contains("Parallel"), "{pattern}: {why}");
         }
     }
 }
 
-/// What the gap costs: the one pattern open to these tools leaves steps on a
+/// Lines across the slopes, and turned ones, stay out of the part too; the
+/// steps that they leave on a slope are a surface note, and the program posts.
+#[test]
+fn a7_lines_in_each_direction_stay_out_of_the_part() {
+    for tool in [FLAT, BULL] {
+        for (deg, step) in [(90.0, 1.0), (30.0, 1.0), (180.0, 2.0)] {
+            let (world, mut h) = finish_world(&SLOPES, tool);
+            let mut patch = lines(&SLOPES, step);
+            patch["direction_angle"] = json!(deg);
+            create(&world, &mut h, OpType::Finish3D, tool, model_src(), &patch).expect("made");
+            let (path, warns) = generate(&world, &mut h);
+            let tips = tips(&path);
+            let gouge = deepest_gouge(&SLOPES, tool, &tips);
+            assert!(gouge <= TOL, "{tool} at {deg}: cuts {gouge:.4} mm into the part");
+            println!("{tool} at {deg}: {:?}", warns.iter().map(ToString::to_string).collect::<Vec<_>>());
+            for (i, (slope, _)) in SLOPES.0.iter().enumerate() {
+                let left = left_on(&SLOPES, tool, &tips, i).1;
+                // Across the slope, a line stands a stepover's fall over the next.
+                assert!(left <= step * slope.to_radians().tan() + 1.0, "{tool} at {deg}: {left:.3} mm is left on plane {i}");
+            }
+        }
+    }
+}
+
+/// Each option that the lines of these tools do not read is refused by name.
+#[test]
+fn a7_an_option_that_is_not_read_is_refused() {
+    let (world, mut h) = finish_world(&CONVEX, BULL);
+    create(&world, &mut h, OpType::Finish3D, BULL, model_src(), &lines(&CONVEX, SHAPED_STEP)).expect("made");
+    for (patch, back, word) in [
+        (json!({ "stepover": null }), json!({ "stepover": 2.0 }), "stepover"),
+        (json!({ "waterlines": true }), json!({ "waterlines": false }), "steep flanks"),
+        (json!({ "stepdown": 1.0 }), json!({ "stepdown": null }), "stepdown"),
+        (json!({ "entry_ramp": true }), json!({ "entry_ramp": false }), "ramp"),
+        (json!({ "min_step": 0.1 }), json!({ "min_step": null }), "minimum step"),
+        (json!({ "slope_to": 30.0 }), json!({ "slope_to": 90.0 }), "slope range"),
+        (json!({ "boundary_pass": true }), json!({ "boundary_pass": false }), "boundary pass"),
+        (json!({ "stepover": 7.0 }), json!({ "stepover": 2.0 }), "diameter"),
+    ] {
+        edit(&world, &mut h, &patch).unwrap_or_else(|e| panic!("{word}: {e}"));
+        let why = GenerateOperation::new(&world, OP).err().expect(word).to_string();
+        assert!(why.contains(word), "{word}: {why}");
+        edit(&world, &mut h, &back).expect("back");
+    }
+    assert!(GenerateOperation::new(&world, OP).is_ok());
+}
+
+/// What the gap cost: the one pattern that was open to these tools leaves steps on a
 /// shallow plane, many times the cusp that Parallel would leave. The program
 /// posts, so the part and its stock do not stand in the way of the want tests.
 #[test]
@@ -317,123 +352,5 @@ fn today_a7_waterline_leaves_steps_on_a_shallow_plane() {
     }
 }
 
-// ---- B16: a slope range on 3D Finish ----
-
-const BALL_STEP: f64 = 0.5;
-/// At most this much (mm) stands on a plane that was cut, and at least
-/// `UNCUT` everywhere on one that no pass rode.
-const FINISHED: f64 = 0.1;
-const UNCUT: f64 = 0.25;
-
-/// The planes of `SLOPES` in `cut` are finished and the others untouched.
-fn assert_cut_only(path: &Toolpath, cut: &[usize], what: &str) {
-    let tips = tips(path);
-    let gouge = deepest_gouge(&SLOPES, BALL, &tips);
-    assert!(gouge <= TOL, "{what}: cuts {gouge:.4} mm into the part");
-    for (i, (deg, _)) in SLOPES.0.iter().enumerate() {
-        let (least, most) = left_on(&SLOPES, BALL, &tips, i);
-        if cut.contains(&i) {
-            assert!(most <= FINISHED, "{what}: plane {i} at {deg} degrees must be cut, {most:.3} mm is left");
-        } else {
-            assert!(least >= UNCUT, "{what}: plane {i} at {deg} degrees must not be cut, only {least:.3} mm is left");
-        }
-    }
-}
-
-/// A ball-nose Parallel with the rings on, limited to `from`..`to` degrees.
-fn ranged(from: f64, to: f64) -> Value {
-    let mut patch = lines(&SLOPES, BALL_STEP);
-    (patch["waterlines"], patch["slope_from"], patch["slope_to"]) = (json!(true), json!(from), json!(to));
-    patch
-}
-
-#[test]
-#[ignore = "parity gap B16, no upstream issue: 3D Finish has no slope range"]
-fn want_b16_a_shallow_range_cuts_the_shallow_planes_only() {
-    let (world, mut h) = finish_world(&SLOPES, BALL);
-    let made = create(&world, &mut h, OpType::Finish3D, BALL, model_src(), &ranged(0.0, 30.0));
-    assert!(made.is_ok(), "B16 slope range 0 to 30: {made:?}");
-    let (path, warns) = generate(&world, &mut h);
-    assert_cut_only(&path, &[0, 1, 4], "0 to 30 degrees");
-    // The planes outside the range are not this pass's rest.
-    assert_posts(&world, &warns, "0 to 30 degrees");
-}
-
-/// The range crosses 45 degrees: lines cut the 40 degree plane and rings the
-/// 55 degree one, in one operation.
-#[test]
-#[ignore = "parity gap B16, no upstream issue: 3D Finish has no slope range"]
-fn want_b16_a_steep_range_cuts_the_steep_planes_only() {
-    let (world, mut h) = finish_world(&SLOPES, BALL);
-    let made = create(&world, &mut h, OpType::Finish3D, BALL, model_src(), &ranged(30.0, 90.0));
-    assert!(made.is_ok(), "B16 slope range 30 to 90: {made:?}");
-    let (path, warns) = generate(&world, &mut h);
-    assert_cut_only(&path, &[2, 3], "30 to 90 degrees");
-    assert_posts(&world, &warns, "30 to 90 degrees");
-}
-
-#[test]
-#[ignore = "parity gap B16, no upstream issue: 3D Finish has no slope range"]
-fn want_b16_a_range_that_is_not_one_is_refused_by_name() {
-    let (world, mut h) = finish_world(&SLOPES, BALL);
-    let whole = create(&world, &mut h, OpType::Finish3D, BALL, model_src(), &ranged(0.0, 90.0));
-    assert!(whole.is_ok(), "B16 slope range 0 to 90: {whole:?}");
-    for (from, to) in [(50.0, 20.0), (30.0, 30.0), (-1.0, 45.0), (0.0, 91.0)] {
-        let why = edit(&world, &mut h, &json!({ "slope_from": from, "slope_to": to })).expect_err("not a range");
-        assert!(why.to_lowercase().contains("slope"), "{from} to {to}: {why}");
-    }
-}
-
-/// The only slope rule today: lines stop at 45 degrees and rings start there.
-/// Both programs post, so the want tests ask for nothing that the part or its
-/// stock rules out.
-#[test]
-fn today_b16_the_only_split_is_at_45_degrees() {
-    let (world, mut h) = finish_world(&SLOPES, BALL);
-    create(&world, &mut h, OpType::Finish3D, BALL, model_src(), &lines(&SLOPES, BALL_STEP)).expect("a ball-nose");
-    let (path, warns) = generate(&world, &mut h);
-    assert_cut_only(&path, &[0, 1, 2, 4], "waterlines off");
-    assert_posts(&world, &warns, "waterlines off");
-    edit(&world, &mut h, &json!({ "waterlines": true })).expect("rings on");
-    let (path, warns) = generate(&world, &mut h);
-    assert_cut_only(&path, &[0, 1, 2, 3, 4], "waterlines on");
-    assert_posts(&world, &warns, "waterlines on");
-    for key in ["slope_from", "slope_to"] {
-        let why = edit(&world, &mut h, &json!({ key: 30.0 })).expect_err("no such field today");
-        assert!(why.contains(&format!("unknown field {key}")), "{why}");
-    }
-}
-
-/// The picks of the faces that hold planes `of`.
-fn faces(world: &World, of: &[usize]) -> SrcRef {
-    let e = model::find_by_name(world, "part").expect("part");
-    let features = model::features_of(world, &e).expect("features");
-    // `Part::mesh` writes eight facets for each plane, its top two first.
-    let id = |plane: usize| features.faces.iter().find(|f| f.facets.contains(&(8 * plane as u32))).expect("a face").id;
-    SrcRef::Selection(of.iter().map(|&i| GeoSel { entity: "part".into(), feature: FeatureSel::Face(id(i)) }).collect())
-}
-
-/// The workaround is to pick the faces by hand. For shallow ground with the
-/// rings off it gives what the 0 to 30 degree range must give, so that want
-/// test can be met on this part. With the rings on, or for steep ground, it
-/// spills: picks hold the tool's centre within a radius of the faces, and do
-/// not read where the ball touches. A slope range must read the contact.
-#[test]
-fn today_b16_picked_faces_hold_a_shallow_pass_and_spill_on_a_steep_one() {
-    let run = |of: &[usize], rings: bool| {
-        let (world, mut h) = finish_world(&SLOPES, BALL);
-        let mut patch = lines(&SLOPES, BALL_STEP);
-        patch["waterlines"] = json!(rings);
-        create(&world, &mut h, OpType::Finish3D, BALL, faces(&world, of), &patch).expect("picked faces");
-        let (path, warns) = generate(&world, &mut h);
-        assert_posts(&world, &warns, "picked faces");
-        path
-    };
-    assert_cut_only(&run(&[0, 1, 4], false), &[0, 1, 4], "shallow faces, rings off");
-    for (of, spilled) in [(&[0, 1, 4][..], 3), (&[2, 3][..], 1)] {
-        let tips = tips(&run(of, true));
-        let (least, _) = left_on(&SLOPES, BALL, &tips, spilled);
-        println!("picked planes {of:?}: {least:.3} mm is left on plane {spilled}, which was not picked");
-        assert!(least < UNCUT, "{of:?}: {least}");
-    }
-}
+#[path = "parity_3d_finishing/slope.rs"]
+mod slope;
