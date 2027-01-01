@@ -431,6 +431,13 @@ CamCraft finds the holes of the same diameter that the rotary can turn up. It
 makes one turned setup and one line in the operation list for each angle, and
 it uses a turned setup that stands. A through hole is drilled from one side.
 
+A hole in the far wall of a cross bore starts inside the part. If its head
+pocket is on the other side, it leaves the first operation and is drilled from
+that side. A plain one stays in the first operation, which drills the two walls
+in one pass. To drill it from the other side, take it out of the hole list and
+click the button again. The status line names each such hole. After **Take out
+other angles**, detect the holes again to get a moved hole back.
+
 Each line has the tool and the settings of the first operation. Change them
 there, then generate each line again. A line has only its own holes. The
 program keeps the tool, lifts Z and turns the rotary between the angles.

@@ -20,8 +20,16 @@
 //!   the holes of the same diameters, and no other.
 //! - **A hole is drilled from one side.** A through hole is open at two
 //!   angles: the first operation keeps it, else the smaller angle has it.
+//! - **A hole belongs to a side that it opens on.** One that starts inside
+//!   the part (`side`) goes to the angle where it starts outside. Only a
+//!   plain hole that the first operation lists, and that its tool can get
+//!   to, stays there: one pass through two walls keeps them in line.
 //! - **Nothing is left out without a word.** An angle outside the rotary's
-//!   travel is named ([`Plan::skipped`]).
+//!   travel is named ([`Plan::skipped`]), and so is a hole that changes its
+//!   operation ([`Plan::notes`]).
+
+mod share;
+mod side;
 
 use std::collections::HashMap;
 
@@ -36,6 +44,8 @@ use crate::operation::{OpParams, SrcRef};
 use crate::schema::{Location, Operation, OperationMeta};
 use crate::setup_index::{self, IndexTurn};
 use crate::{setup, setup_align, setup_mount};
+use share::Seen;
+use side::Side;
 
 /// Two wall facets that turn less than this (a sine) state no direction.
 const MIN_TURN: f64 = 0.02;
@@ -46,8 +56,6 @@ const MIN_EDGES: usize = 6;
 const SAME_DEG: f64 = 0.02;
 /// The most angles that one part is searched at.
 const MAX_ANGLES: usize = 180;
-/// Two readings of one hole, mm.
-const SAME_MM: f64 = 0.05;
 
 /// The first operation of a line, if `entity` is a line.
 #[must_use]
@@ -185,6 +193,18 @@ pub struct Plan {
     pub turns: Vec<Turn>,
     /// Angles with such holes that the rotary cannot reach, in words.
     pub skipped: Vec<String>,
+    /// Holes of the first operation that a line has now: it gives them up.
+    pub moved: Vec<Hole>,
+    /// What the user has to know about holes that open on two sides.
+    pub notes: Vec<String>,
+}
+
+impl Plan {
+    /// The skipped angles and the notes as one text; empty: none.
+    #[must_use]
+    pub fn said(&self) -> String {
+        self.skipped.iter().chain(&self.notes).map(String::as_str).collect::<Vec<_>>().join("; ")
+    }
 }
 
 /// The directions of the round walls of `tris` that are square to the
@@ -284,44 +304,28 @@ pub fn plan(world: &World, name: &str) -> Result<Plan, String> {
     let tris = setup_align::facets_in(world, &model, Some(&base)).ok_or_else(|| format!("'{part}' has no mesh"))?;
     let here_deg = setup_index::of(world, Some(&here)).map_or(0.0, |t| t.angle_deg);
     let origin = crate::setup_turn::wcs_origin(world, &base);
-    let seen = |deg: f64| -> Result<(Location, Vec<Hole>), String> {
+    let fits = |h: &Hole| own.iter().any(|o| 2.0 * (o.radius - h.radius).abs() <= drilling::DIAMETER_GROUP_TOL);
+    let seen = |deg: f64| -> Result<Vec<Seen>, String> {
         let rot = setup_index::rotation(&m, &IndexTurn { rotary: rotary.clone(), angle_deg: deg })?;
         let at = setup_align::about_centre(rot, origin).unwrap_or_default();
         let to = |p: Point3| transform_point(p, at.pos, at.rot);
         let turned: Vec<Triangle> = tris.iter().map(|t| Triangle::new(to(t.a), to(t.b), to(t.c))).collect();
-        Ok((at, drilling::recognize(&turned)))
+        let (found, _, rings) = drilling::analyze(&turned);
+        Ok(found.into_iter().filter(|h| fits(h)).map(|h| Seen { mid: middle(&h, at), side: Side::of(&turned, &rings, &h), hole: h }).collect())
     };
-    let fits = |h: &Hole| own.iter().any(|o| 2.0 * (o.radius - h.radius).abs() <= drilling::DIAMETER_GROUP_TOL);
-    // The user chose among the holes of the first operation's own angle.
-    let (at, first) = seen(here_deg)?;
-    let mut taken: Vec<(Point3, f64)> = first.iter().map(|h| (middle(h, at), h.radius)).collect();
-    let mut out = Plan { base, turns: Vec::new(), skipped: Vec::new() };
+    let first = seen(here_deg)?;
+    let mut out = Plan { base, turns: Vec::new(), skipped: Vec::new(), moved: Vec::new(), notes: Vec::new() };
+    let mut turns: Vec<(f64, Vec<Seen>)> = Vec::new();
     for deg in angles(&m, &tris) {
         let same = (deg - here_deg).rem_euclid(360.0);
         if same.min(360.0 - same) <= SAME_DEG {
             continue;
         }
-        let Some(word) = in_travel(&m, &rotary, deg) else {
-            out.skipped.push(format!("{rotary} {deg} is outside the travel of {}", m.model));
-            continue;
-        };
-        let (at, found) = seen(word)?;
-        let mut mine = Vec::new();
-        for h in found.into_iter().filter(fits) {
-            let mid = middle(&h, at);
-            let known = taken.iter().any(|(p, r)| {
-                let d = *p - mid;
-                d.dot(d).sqrt() <= SAME_MM && (r - h.radius).abs() <= SAME_MM
-            });
-            if !known {
-                taken.push((mid, h.radius));
-                mine.push(h);
-            }
-        }
-        if !mine.is_empty() {
-            out.turns.push(Turn { at: IndexTurn { rotary: rotary.clone(), angle_deg: word }, holes: mine });
+        match in_travel(&m, &rotary, deg) {
+            Some(word) => turns.push((word, seen(word)?)),
+            None => out.skipped.push(format!("{rotary} {deg} is outside the travel of {}", m.model)),
         }
     }
+    share::share(own, &first, turns, &rotary, name, &mut out);
     Ok(out)
 }
-

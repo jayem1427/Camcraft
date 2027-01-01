@@ -261,3 +261,5 @@ mod f0_hole_wall_flats;
 mod f0_hole_wall_pins;
 #[path = "../hole_angles.rs"]
 mod f0_hole_angles;
+#[path = "../hole_angles_two_walls.rs"]
+mod f0_hole_angles_two_walls;
