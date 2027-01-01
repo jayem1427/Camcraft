@@ -253,6 +253,27 @@ fn a_bottom_z_a_hair_under_a_flat_floor_clears_that_floor() {
 }
 
 #[test]
+fn the_top_of_a_part_that_a_turn_moved_by_a_hair_is_no_floor() {
+    // A turned part leaves the corners of its top face a few ULP apart, and
+    // Top Z stands on the highest one. The rest of that face is not a floor
+    // under Top Z: no pass goes over it.
+    for tilt in [0.0, 4e-15, 1e-12, 1e-9] {
+        let mut f = block(3.5);
+        let low = |p: &mut Point3| if p.z == 0.0 && p.x < 0.0 { p.z -= tilt };
+        for t in &mut f {
+            low(&mut t.a);
+            low(&mut t.b);
+            low(&mut t.c);
+        }
+        let region = camcraft_motion::geometry::slice::project(&f, 64).expect("silhouette");
+        let t = pocket3d(&f, &region, &params(Entry3D::Plunge, PocketStrategy::Waterline, 1.0, -3.5)).expect("the hole");
+        let flat = t.moves.iter().filter(|m| m.from.z == m.to.z && m.from.x != m.to.x);
+        let high = flat.map(|m| m.to.z).filter(|z| *z < 4.0).fold(f64::NEG_INFINITY, f64::max);
+        assert!(high <= -0.9, "tilt {tilt}: a pass at {high}");
+    }
+}
+
+#[test]
 fn the_rotary_air_split_ladder_keeps_the_plain_level_law() {
     // #2088 floor discovery is the 3D Pocket's only. The air-split ladder
     // (the rotary wrap) keeps the plain law: the shallow hole that
