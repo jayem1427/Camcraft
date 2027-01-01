@@ -58,6 +58,10 @@ pub struct SketchDto {
     /// a drawing or a text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipe: Option<super::RecipeDto>,
+    /// The SolidCraft sketch a linked profile is (`part_sketch_dto`); absent
+    /// on every profile that lies on the stock.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<super::PartSketchDto>,
 }
 
 /// One primitive, mm and radians; `layer` indexes `SketchDto::layers`.
@@ -101,6 +105,7 @@ pub(super) fn collect(world: &World, entity: &flecs_ecs::prelude::Entity) -> Opt
         vertices: data.summary().vertices,
         skipped: data.summary().skipped.clone(),
         recipe: sketch.recipe.map(super::RecipeDto::from),
+        part: sketch.part.as_deref().map(super::PartSketchDto::from),
     })
 }
 
@@ -133,6 +138,9 @@ pub(super) fn validate(dto: &EntityDto, kind: EntityKind) -> Result<(), ProjectE
         return Err(corrupt(format!("DXF profile '{}' names an empty setup", dto.name)));
     }
     let at = Location { pos: Point3::new(dto.translation[0], dto.translation[1], dto.translation[2]), rot: dto.rotation };
+    if dto.sketch.as_ref().is_some_and(|s| s.part.is_some()) && at != Location::default() {
+        return Err(corrupt(format!("'{}' is a linked SolidCraft sketch with a placement of its own - it lies where its part has it", dto.name)));
+    }
     if crate::sketch::face_placement(at).is_none() {
         return Err(corrupt(format!(
             "DXF profile '{}' is placed off its stock face - a profile has no Z offset and no tilt",
@@ -174,7 +182,11 @@ fn read(name: &str, dto: &SketchDto) -> Result<Sketch, ProjectError> {
             return Err(bad(format!("its outline is not the outline of its {} recipe", recipe.shape())));
         }
     }
-    Ok(Sketch { setup: dto.setup.clone(), data: std::sync::Arc::new(data), recipe })
+    let part = match &dto.part {
+        Some(part) => Some(std::sync::Arc::new(part.read(data.primitives().len()).map_err(bad)?)),
+        None => None,
+    };
+    Ok(Sketch { setup: dto.setup.clone(), data: std::sync::Arc::new(data), recipe, part })
 }
 
 /// Every profile of the file, by name, read before any world write.

@@ -154,6 +154,7 @@ fn update(
         .with_step_source(import.step_source().map(str::to_string))
         .with_source(Some(source))
         .with_source_faces(import.source_faces())
+        .with_sketches(import.design_sketches())
         .with_brep_faces(import.brep_faces())
         .with_threads(import.threads()))
 }

@@ -45,7 +45,7 @@ pub(super) fn resolve(
     let mut strokes = TraceStrokes::default();
     let result = visit_src_chains(world, src, |name, pose, chain, _| {
         let pose = pose.ok_or_else(|| {
-            GenError::Invalid(format!("DXF profile '{name}' has no stock to lie on"))
+            GenError::Invalid(crate::sketch::no_pose(world, name))
         })?;
         let up = quat_rotate_point(pose.rot, Point3::new(0.0, 0.0, 1.0));
         if !up.is_finite() || up.x.hypot(up.y) > 1e-9 || up.z <= 0.0 {

@@ -146,6 +146,10 @@ pub struct Graded {
     /// (#6374); `None` for every other format. Records only: the facets are
     /// those of the mesh whether the scan ran or not.
     pub threads: Option<std::sync::Arc<camcraft_geometry::thread_scan::ThreadScan>>,
+    /// The sketches of a `.sc` design (`design_sketches`), for the linked
+    /// profiles on its model; `None` for every other format, and for a design
+    /// whose sketches could not be read (its note says why).
+    pub sketches: Option<std::sync::Arc<camcraft_geometry::design_sketches::DesignSketches>>,
 }
 
 impl Graded {
@@ -196,7 +200,7 @@ pub fn load_model_open_in(path: &Path, budget: usize, units: Option<Unit>) -> Re
     if format == Format::Stl {
         let mut mesh = gate(stl::parse_file(path)?)?;
         let notes = mesh_outward::turn_outward(&mut mesh)?.into_iter().collect();
-        return Ok(Graded { mesh, coarse_mm: None, file_tolerance: false, notes, open: None, step_source: None, source_faces: None, brep_faces: None, threads: None });
+        return Ok(Graded { mesh, coarse_mm: None, file_tolerance: false, notes, open: None, step_source: None, source_faces: None, brep_faces: None, threads: None, sketches: None });
     }
     let data = std::fs::read(path)?;
     parse_model_open_in(&data, format, budget, units)
@@ -226,16 +230,22 @@ pub fn parse_model_open_in(data: &[u8], format: Format, budget: usize, units: Op
     let mut source_faces = None;
     let mut brep_faces = None;
     let mut threads = None;
+    let mut sketches = None;
     let (mesh, coarse_mm, notes, open, file_tolerance) = match format {
         // #1456: the machining mesh is watertight and outward, at the chord cap.
         Format::Solidcraft => {
-            let (mesh, notes, faces) = camcraft_geometry::solidcraft::parse(data, budget, step::CHORD_CAP)
+            let (mesh, mut notes, faces) = camcraft_geometry::solidcraft::parse(data, budget, step::CHORD_CAP)
                 .map_err(|error| match error {
                     camcraft_geometry::solidcraft::SolidcraftError::TooLarge => ImportError::TooLarge,
                     camcraft_geometry::solidcraft::SolidcraftError::Refused(reason) => ImportError::Solidcraft(reason),
                 })?;
             // #3915: the facets land as parsed, so the record stays theirs.
             source_faces = faces.map(std::sync::Arc::new);
+            // The sketches never refuse the part.
+            match camcraft_geometry::design_sketches::parse(data) {
+                Ok(read) => sketches = Some(std::sync::Arc::new(read)),
+                Err(why) => notes.push(format!("Solidcraft: the sketches were not read: {why}")),
+            }
             (mesh, None, notes, None, false)
         }
         Format::Stl | Format::Obj => {
@@ -259,7 +269,7 @@ pub fn parse_model_open_in(data: &[u8], format: Format, budget: usize, units: Op
     let step_source = (format == Format::Step)
         .then(|| std::str::from_utf8(data).ok().map(str::to_owned))
         .flatten();
-    Ok(Graded { mesh: gate(mesh)?, coarse_mm, file_tolerance, notes, open, step_source, source_faces, brep_faces, threads })
+    Ok(Graded { mesh: gate(mesh)?, coarse_mm, file_tolerance, notes, open, step_source, source_faces, brep_faces, threads, sketches })
 }
 
 /// Belt-and-gate: each importer checks finiteness at the parse site, and

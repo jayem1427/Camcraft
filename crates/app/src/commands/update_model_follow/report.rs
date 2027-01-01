@@ -39,12 +39,19 @@ pub struct PickNote {
 pub struct FollowReport {
     pub followed: Vec<PickNote>,
     pub lost: Vec<PickNote>,
+    /// The linked SolidCraft sketches that took a new drawing or plane.
+    pub sketches: Vec<String>,
+    /// The linked sketches the design no longer gives, and why.
+    pub sketches_lost: Vec<(String, String)>,
 }
 
 impl FollowReport {
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.followed.is_empty() && self.lost.is_empty()
+        self.followed.is_empty()
+            && self.lost.is_empty()
+            && self.sketches.is_empty()
+            && self.sketches_lost.is_empty()
     }
 
     /// The window's phrase: how many picks followed, and each pick that
@@ -56,6 +63,18 @@ impl FollowReport {
             return None;
         }
         let mut parts: Vec<String> = Vec::new();
+        let quoted = |name: &String| format!("'{}'", clamp(&clean(name), NAME_SHOWN));
+        let n = self.sketches.len();
+        if n > 0 {
+            let mut each: Vec<String> = self.sketches.iter().take(STATUS_LOST).map(quoted).collect();
+            if n > STATUS_LOST {
+                each.push(format!("and {} more", n - STATUS_LOST));
+            }
+            parts.push(format!("sketch{} updated: {}", if n == 1 { "" } else { "es" }, each.join(", ")));
+        }
+        for (name, why) in self.sketches_lost.iter().take(STATUS_LOST) {
+            parts.push(format!("sketch {} lost its place: {}", quoted(name), clean(why)));
+        }
         let n = self.followed.len();
         if n > 0 {
             parts.push(format!("{n} pick{} followed by SolidCraft name", plural(n)));
@@ -102,10 +121,18 @@ impl FollowReport {
             }
             r
         };
-        Some(json!({
+        let mut out = json!({
             "followed": self.followed.iter().map(row).collect::<Vec<_>>(),
             "lost": self.lost.iter().map(row).collect::<Vec<_>>(),
-        }))
+        });
+        if !self.sketches.is_empty() {
+            out["sketches"] = json!(self.sketches);
+        }
+        if !self.sketches_lost.is_empty() {
+            let lost = self.sketches_lost.iter();
+            out["sketches_lost"] = lost.map(|(name, why)| json!({ "sketch": name, "why": why })).collect();
+        }
+        Some(out)
     }
 }
 

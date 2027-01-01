@@ -276,6 +276,16 @@ impl UpdateModel {
         self
     }
 
+    /// State the sketches of the design the new mesh came from, after
+    /// [`UpdateModel::with_source_faces`]: the model's linked sketches and the
+    /// picks on them follow. `None`: the new file gives none, so they lose
+    /// their place. Unstated (a repair of the same mesh), they stay.
+    #[must_use]
+    pub fn with_sketches(mut self, design: Option<&crate::geometry::design_sketches::DesignSketches>) -> Self {
+        self.follow.plan_sketches(design);
+        self
+    }
+
     /// Drop the plate snapshot, so apply/invert leave the plate's grid and
     /// its riders' mount markers alone. For `SetPlate`, which edits the
     /// grid and re-seats the riders itself (#826 review).

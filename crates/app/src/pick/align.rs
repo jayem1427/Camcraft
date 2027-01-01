@@ -269,7 +269,7 @@ pub(super) fn gone(world: &World, g: &GeoSel) -> String {
 /// Unit quaternion `[x, y, z, w]` whose rotation takes the world axes onto
 /// the columns `x, y, z` (Shepperd's method). `None` for a non-finite or
 /// degenerate matrix.
-pub(super) fn quat_from_axes(x: [f64; 3], y: [f64; 3], z: [f64; 3]) -> Option<[f64; 4]> {
+pub(crate) fn quat_from_axes(x: [f64; 3], y: [f64; 3], z: [f64; 3]) -> Option<[f64; 4]> {
     // m[row][col], columns are the frame's axes.
     let m = [[x[0], y[0], z[0]], [x[1], y[1], z[1]], [x[2], y[2], z[2]]];
     let tr = m[0][0] + m[1][1] + m[2][2];
