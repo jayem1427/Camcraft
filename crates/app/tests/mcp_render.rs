@@ -126,6 +126,7 @@ fn render_stock_is_a_deterministic_png_of_the_stock() {
     let dir = tmp_dir("png");
     let mut s = faced_job(&dir);
     let r = ok(&mut s, "render_stock", json!({ "width": 320, "height": 240 }));
+    assert!(r["structuredContent"].get("seen_from").is_none(), "one setup: nothing is hidden by the view");
     let (w, h, rgb, data) = decode(&r);
     assert_eq!((w, h), (320, 240));
     assert_eq!(rgb.len(), 320 * 240 * 3);
@@ -314,6 +315,7 @@ fn a_flipped_setup_renders_its_carried_body_and_reads_its_incoming_stock() {
     let body = json!({ "min": [-30.0, -30.0, -15.0], "max": [30.0, 30.0, 0.0] });
     let r = ok(&mut s, "render_stock", json!({ "width": 160, "height": 120 }));
     assert_eq!(r["structuredContent"]["stock_bounds"], body, "S2 active: the walls stop at the body");
+    assert_eq!(r["structuredContent"]["seen_from"]["setup"], "S2", "the picture says from where it looks");
     ok(&mut s, "activate_setup", json!({ "name": "S1" }));
     let again = ok(&mut s, "render_stock", json!({ "width": 160, "height": 120 }));
     assert_eq!(again["structuredContent"]["stock_bounds"], body, "S1 active: the same body, not refused");
