@@ -189,9 +189,13 @@ Three facts explain these numbers:
   refused by name and points to A 0, B 180. Type A 0 and B 180 for that
   face. The machine check and the post read this pose as A180.
 
-A tilted operation takes typed geometry or a whole model. It refuses a
-picked face or edge: "a tilted plane cannot yet index a picked selection -
-pick a whole model instead". That is why this part uses typed slots.
+A tilted operation also takes a picked face or edge. It reads the pick
+along the tool axis: a floor must be square to the tool, and the two edges
+of a slot are the sides that the tool sees. This part uses typed slots
+because the flats have no slot walls to pick. Two picks are refused on a
+tilted plane: a DXF sketch, and the edge of a Trace that follows an edge.
+The refusal is "a tilted plane cannot yet index a picked selection - pick a
+whole model instead".
 
 ## Check it
 

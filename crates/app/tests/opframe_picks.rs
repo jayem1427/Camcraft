@@ -372,7 +372,7 @@ fn aligned_stitched_open_runs_and_stamp_staleness() {
 }
 
 #[test]
-fn tilt_times_picks_and_unverified_stay_refused_and_area_passes_in_phase_two() {
+fn an_aligned_tilt_and_unverified_stay_refused_and_area_passes_in_phase_two() {
     let (world, mut h) = setup_world("block", cube(Point3::ZERO, Point3::new(20.0, 20.0, 10.0)), 40.0, 40.0, 30.0, -5.0);
     let top = face_by_normal_and_offset(&world, "block", [0.0, 0.0, 1.0], 10.0);
     let sel = SrcRef::Selection(vec![top]);
@@ -382,8 +382,9 @@ fn tilt_times_picks_and_unverified_stay_refused_and_area_passes_in_phase_two() {
         *tilt = Some(Tilt { basis_version: 1, a_deg: 30.0, b_deg: 0.0, origin: [0.0; 3] });
     }
     h.execute(&world, CreateOperation::new(&world, "TiltedPick", TOOL, sel.clone(), tilted_face).expect("create"));
-    let err = generate(&world, &op_of(&world, "TiltedPick"), "TiltedPick").expect_err("tilt x picks refuses");
-    assert!(err.to_string().contains("tilted plane cannot yet index a picked selection"), "{err}");
+    // #5797: the pick is read along the tool axis, and this face leans from it.
+    let err = generate(&world, &op_of(&world, "TiltedPick"), "TiltedPick").expect_err("a leaning face refuses");
+    assert!(err.to_string().contains("is not horizontal - a facing pass needs a floor"), "{err}");
 
     h.execute(&world, AlignPartToSetup::preset(&world, "Setup1", AlignPreset::FlipX).expect("flip"));
     let err = generate(&world, &op_of(&world, "TiltedPick"), "TiltedPick").expect_err("aligned tilt x picks refuses");

@@ -340,17 +340,9 @@ pub(super) fn collect_walk(world: &World, op: &Operation, op_name: &str, walk: O
             "the finish sequence cuts picked closed rings, picked open runs or a whole-model source, not a 3+2 tilt; turn the finish sequence off".into(),
         ));
     }
-    // The one refusal the wrap owes (M5.1 B): a picked selection is
-    // read as world geometry by the selection walk - projecting a pick
-    // onto a tilted plane is not implemented, and a shadow of the pick
-    // is not what was picked. Refused by name, never silently cut as
-    // a projection.
-    if frame.is_some() && matches!(op.src, SrcRef::Selection(_)) {
-        return Err(GenError::Invalid(
-            "a tilted plane cannot yet index a picked selection - pick a whole model instead"
-                .into(),
-        ));
-    }
+    // #5797: the picks are read on the tilted plane; a kind that cannot
+    // read them there is refused by name, never cut as a plan projection.
+    super::tilted_picks::check(&op.params, &op.src)?;
 
     // The arm-scoped world reads, precomputed under the same guards
     // that decide which arm runs them; each result surfaces at its
@@ -449,12 +441,11 @@ pub(super) fn collect_walk(world: &World, op: &Operation, op_name: &str, walk: O
         _ => None,
     };
     let chamfer_edge_z = match (&op.params, &op.src, &contour_sel) {
-        (OpParams::Chamfer2D { .. }, SrcRef::Selection(items), Some(Ok((_, runs, _)))) => super::chamfer_edge_z::of_runs(world, setup, items, runs),
+        (OpParams::Chamfer2D { .. }, SrcRef::Selection(items), Some(Ok((_, runs, _)))) => super::chamfer_edge_z::of_runs(world, setup, items, runs, frame.as_ref()),
         _ => Vec::new(),
     };
     let slot_bound = match (&op.params, &op.src) {
-        (OpParams::Slot { .. }, SrcRef::Selection(items)) if !items.is_empty() => Some(super::slot_pick::slot_bound_of(world, setup, items)),
-        (OpParams::TrochoidalSlot { .. }, SrcRef::Selection(items)) if !items.is_empty() => Some(super::slot_pick::slot_bound_of(world, setup, items)),
+        (OpParams::Slot { .. } | OpParams::TrochoidalSlot { .. }, SrcRef::Selection(items)) if !items.is_empty() => Some(super::slot_pick::slot_bound_in(world, setup, items, frame.as_ref())),
         _ => None,
     };
     let drive_chains = match &op.params {

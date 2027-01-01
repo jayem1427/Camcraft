@@ -1,7 +1,7 @@
 //! The region of each shown operation, built when its input changes and
 //! read from a cache on each other frame (#2235, #2201). The region
 //! outline, the region fill and the height-plane gate each ask
-//! `operation::region_of` for the same selected operation. Inside one
+//! `operation::plane_region_of` for the same selected operation. Inside one
 //! [`scene_scope`] the first answer is the answer for the whole scope.
 //! Across frames an answer is kept under its input (crates/ui/AGENTS.md
 //! "Frame cost"): the operation value and its generation stamp
@@ -76,7 +76,7 @@ pub fn scene_scope<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
-/// [`operation::region_of`] for the operation named `name`: asked once
+/// [`operation::plane_region_of`] for the operation named `name`: asked once
 /// per open scope, and built again only when the operation or its stamp
 /// moved since the kept answer. An operation whose stamp cannot resolve
 /// (a source or tool gone) is never kept: it is asked again each scope.
@@ -109,7 +109,7 @@ pub fn region_with_id(world: &World, name: &str, op: &Operation) -> (Option<Regi
         Some((region, fill_id)) => (region, fill_id),
         None => {
             CALLS.with(|n| n.set(n.get().saturating_add(1)));
-            let region = operation::region_of(world, op);
+            let region = operation::plane_region_of(world, op);
             let fill_id = stamp.map(|_| IDS.with(|n| {
                 n.set(n.get().saturating_add(1));
                 n.get()

@@ -32,14 +32,16 @@ pub(in crate::operation) fn pocket_ladder(
     }
     // Unresolvable heights are the generator's refusal of record (named
     // there, in its precedence); the region law simply stands down.
-    let (Some(t), Some(b)) =
-        (resolve_height(world, setup, Some(&sel), top), resolve_height(world, setup, Some(&sel), bottom))
-    else {
+    let frame = super::super::tilted_picks::plane(params)?;
+    let f = frame.as_ref();
+    let (Some(t), Some(b)) = (fold_height(world, setup, Some(&sel), f, top), fold_height(world, setup, Some(&sel), f, bottom)) else {
         return Ok(None);
     };
     let Some(b) = super::super::floor_stock::shift_bottom(params, b) else {
         return Ok(None);
     };
-    let mt = stock_top(world, setup, &material.facets, material.top, None);
-    Ok(Some((material.facets, ladder_planes(t, mt, b, params.ladder_stepdown(t, b, stepdown)))))
+    let mt = stock_top(world, setup, &material.facets, material.top, f);
+    let oz = f.map_or(0.0, |f| f.origin.z);
+    let part = f.map_or_else(|| material.facets.clone(), |f| f.local_facets(&material.facets));
+    Ok(Some((part, ladder_planes(t - oz, mt, b - oz, params.ladder_stepdown(t, b, stepdown)))))
 }

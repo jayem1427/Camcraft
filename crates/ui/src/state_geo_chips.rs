@@ -143,7 +143,7 @@ impl State {
         // Which stitched ring each pick took part in, from the stitcher's
         // own walk - the same one the region geometry is built through,
         // so a row's `· → ring k` cannot disagree with the preview.
-        let stitched = operation::stitched_rings(&self.world, &self.op_ui.geo);
+        let stitched = operation::stitched_rings_on(&self.world, &self.op_ui.geo, self.op_ui.params.tilt());
         // #6076: the Rotary Flow's guides read as the grouped sides -
         // the same walk generation joins the picks through, so a
         // chip's side name is the side the program cuts with.

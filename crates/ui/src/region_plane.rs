@@ -2,14 +2,13 @@
 //! and the translucent fill of each selected operation, and the plane
 //! they stand on. An operation without a tilt (or with an upright one)
 //! draws flat at its region level, as it always did. A 3+2-indexed
-//! operation draws in its OWN tilted plane: `operation::region_of` hands
-//! the region back as the world-XY shadow of the local region, cast from
-//! the local plane `operation::region_shadow_plane` names, and the level
+//! operation draws in its OWN tilted plane: `operation::plane_region_of`
+//! hands the region back in the plane's own XY, and the level
 //! `operation::region_z` gives is the fold coordinate the height planes
-//! read (`height_display::point`). [`RegionPlane::lift`] takes a shadow
-//! point back to the local plane and stands it at that level, so the
-//! fill, the outline and the height planes agree. Each operation reads
-//! its own frame: a selected op's tilt may differ from the open draft's.
+//! read (`height_display::point`). [`RegionPlane::lift`] stands a point of
+//! the region at that level, so the fill, the outline and the height planes
+//! agree, at 90 degrees too. Each operation reads its own frame: a selected
+//! op's tilt may differ from the open draft's.
 //!
 //! Display only: no generation, verify or post law reads this module.
 //!
@@ -34,40 +33,18 @@ use crate::work_turn::TurnView;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RegionPlane {
     frame: TiltedFrame,
-    /// The local Z the world shadow was cast from.
-    shadow: f64,
 }
 
 impl RegionPlane {
-    /// `Some(None)`: no tilt, or an upright one - the op draws flat,
-    /// exactly as before. `Some(Some(_))`: a tilted op's plane. `None`:
-    /// a tilt whose shadow plane cannot be read - nothing honest to draw
-    /// (`region_of` has no region then either).
-    pub(crate) fn of(state: &State, op: &Operation) -> Option<Option<Self>> {
-        let Some(frame) = tilted_frame(op) else { return Some(None) };
-        let shadow = operation::region_shadow_plane(&state.world, op, &frame)?;
-        // The tilt door refuses an edge-on plane; its shadow is no region.
-        (frame.axis[2].abs() > 1e-9 && shadow.is_finite()).then_some(Some(Self { frame, shadow }))
+    /// `None`: no tilt, or an upright one - the op draws flat.
+    pub(crate) fn of(op: &Operation) -> Option<Self> {
+        tilted_frame(op).map(|frame| Self { frame })
     }
 
-    /// A point of the world-XY shadow back on the tilted plane, standing
-    /// at fold level `z` (`region_z`, the height planes' coordinate).
+    /// A point of the plane's region, standing at fold level `z`
+    /// (`region_z`, the height planes' coordinate).
     pub(crate) fn lift(&self, p: Point2, z: f64) -> Point3 {
-        let f = &self.frame;
-        let dx = p.x - f.origin.x - self.shadow * f.axis[0];
-        let dy = p.y - f.origin.y - self.shadow * f.axis[1];
-        // u x v = axis: the XY part of the basis has determinant axis.z.
-        let det = f.axis[2];
-        let x = (dx * f.v[1] - dy * f.v[0]) / det;
-        let y = (f.u[0] * dy - f.u[1] * dx) / det;
-        crate::height_display::point(Some(f), x, y, z)
-    }
-
-    /// A point of the local plane as its world-XY shadow: where the
-    /// shadow region stands (an open boundary's side probe).
-    pub(crate) fn shadow(&self, p: Point2) -> Point2 {
-        let w = self.frame.to_world(Point3::new(p.x, p.y, self.shadow));
-        Point2::new(w.x, w.y)
+        crate::height_display::point(Some(&self.frame), p.x, p.y, z)
     }
 
     /// `src` folded with every bit of the plane: a cached fill answer
@@ -76,7 +53,7 @@ impl RegionPlane {
         let f = &self.frame;
         let mut h = DefaultHasher::new();
         src.hash(&mut h);
-        let o = [f.origin.x, f.origin.y, f.origin.z, self.shadow];
+        let o = [f.origin.x, f.origin.y, f.origin.z];
         o.iter().chain(&f.u).chain(&f.v).chain(&f.axis).for_each(|v| v.to_bits().hash(&mut h));
         h.finish()
     }
@@ -127,7 +104,7 @@ pub(crate) fn turned_flat(
 /// The selected operation's cutting region, in warning orange (our own
 /// display choice): "what gets cut", outlined even before the operation
 /// has ever been generated. The loops come straight from
-/// [`operation::region_of`] and the open runs a Contour pick list adds
+/// [`operation::plane_region_of`] and the open runs a Contour pick list adds
 /// from [`operation::chains_of`] - both the generators' own construction,
 /// one source each - so the outline cannot disagree with the path, and an
 /// operation whose source vanished shows nothing rather than a stale
@@ -148,9 +125,7 @@ pub(crate) fn region_lines(state: &State) -> Vec<[f32; 6]> {
 }
 
 /// Each shown outline: its level, its plane (`None`: flat), its points
-/// and whether it closes. A tilted op's open runs are not drawn: they are
-/// picks, which generation refuses under a tilt (`region_of` draws no
-/// region for them either).
+/// and whether it closes.
 pub(crate) fn visit_region_outlines(
     state: &State,
     includes_level: impl Fn(f64) -> bool,
@@ -170,7 +145,7 @@ pub(crate) fn visit_region_outlines(
             continue; // the region plane's source is gone - draw nothing
                       // rather than an outline at a guessed level
         };
-        let Some(plane) = RegionPlane::of(state, &op) else { continue };
+        let plane = RegionPlane::of(&op);
         if !includes_level(z) {
             continue;
         }
@@ -184,8 +159,8 @@ pub(crate) fn visit_region_outlines(
         }
         // Open runs have no closing chord.
         for run in crate::frame_memo::chains_of(&state.world, &name, &op) {
-            if run.len() >= 2 && tilted_frame(&op).is_none() {
-                visit(z, None, &run, false);
+            if run.len() >= 2 {
+                visit(z, plane.as_ref(), &run, false);
             }
         }
     }
@@ -224,15 +199,14 @@ pub(crate) fn shown_regions(state: &State) -> Vec<Shown> {
             (
                 crate::frame_memo::region_with_id(&state.world, &name, &op),
                 operation::region_z(&state.world, op.setup.as_deref(), Some(&op.src), &op.params),
-                RegionPlane::of(state, &op),
+                RegionPlane::of(&op),
             )
         });
         // The same display read: an operation that is refused has no region, so each still frame comes here.
         let runs = || {
-            tilted_frame(&op).is_none()
-                && !operation::display_heights(|| crate::frame_memo::chains_of(&state.world, &name, &op)).is_empty()
+            !operation::display_heights(|| crate::frame_memo::chains_of(&state.world, &name, &op)).is_empty()
         };
-        if let (Some(z), Some(plane)) = (z, plane)
+        if let Some(z) = z
             && (region.is_some() || runs())
         {
             out.push((z, region, fill_id, plane));

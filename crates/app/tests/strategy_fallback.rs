@@ -39,8 +39,7 @@ fn channel_job_tilted(tilt: Option<Tilt>) -> (Toolpath, Vec<camcraft_app::verify
         *bottom_z = Height { reference: HeightReference::BottomOfSelection, offset: 0.0 };
         *stepdown = 25.0; // one level: the debug lane stays fast
     }
-    // #3380: a tilted index takes a whole model, not a picked face
-    // ("a tilted plane cannot yet index a picked selection").
+    // #3380: the tilted job takes the whole model.
     let src = if tilt.is_some() { SrcRef::Entity(name.clone()) } else { sel(&name, top_face(&world, &name, -5.0)) };
     let a = AreaControls { containment: Some(Containment::Outside), extension: 4.0, ..Default::default() };
     operation::generate(&world, &op(src, p, a), "").expect("generates")

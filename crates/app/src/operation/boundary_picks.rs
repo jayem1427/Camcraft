@@ -327,6 +327,13 @@ pub fn extend_to_loop(world: &World, picks: &[GeoSel]) -> Result<Vec<GeoSel>, St
 /// to the first setup, or the document frame when none exists - the
 /// same transform the generators read for picks).
 pub fn extend_to_loop_in(world: &World, setup: Option<&str>, picks: &[GeoSel]) -> Result<Vec<GeoSel>, String> {
+    extend_to_loop_on(world, setup, None, picks)
+}
+
+/// [`extend_to_loop`] in `setup`, on the plane of a 3+2 index: the loop is
+/// that of the face nearest to square with the tool axis (#5797).
+pub fn extend_to_loop_on(world: &World, setup: Option<&str>, tilt: Option<Tilt>, picks: &[GeoSel]) -> Result<Vec<GeoSel>, String> {
+    let frame = tilt.and_then(|t| t.frame());
     let chains: Vec<&GeoSel> = picks.iter().filter(|g| matches!(g.feature, FeatureSel::Chain(_))).collect();
     let Some(first) = chains.first() else {
         return Err("pick an edge first - Extend to loop closes picked edges around their face".into());
@@ -349,7 +356,7 @@ pub fn extend_to_loop_in(world: &World, setup: Option<&str>, picks: &[GeoSel]) -
     let mut best: Option<(f64, f64, Vec<u32>)> = None;
     for face in &f.faces {
         let n = transform_point(Point3::new(face.normal[0], face.normal[1], face.normal[2]), Point3::ZERO, loc.rot);
-        let flat = n.z.abs();
+        let flat = frame.map_or(n, |f| f.dir_to_local(n)).z.abs();
         for l in face.loops.iter().filter(|l| !matches!(l.kind, LoopKind::Open)) {
             let Some(ring) = ring_edges(&map, &l.verts) else { continue };
             if !want.iter().all(|w| ring.contains(w)) {

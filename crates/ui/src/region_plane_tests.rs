@@ -215,6 +215,20 @@ fn a_tilted_face_fills_and_outlines_the_tilted_plane() {
     }
 }
 
+/// #5797: at 90 degrees the plane stands on edge over setup XY, where a
+/// shadow has no area. The fill and the outline are drawn all the same.
+#[test]
+fn a_face_at_90_degrees_draws_its_fill_and_outline() {
+    let mut state = doc(&[("face", face(Some(tilt(90.0))))]);
+    open(&mut state, "face");
+    let f = frame(90.0);
+    let (top, stock) = stock_in(&f);
+    let parts = fills(&state);
+    assert_eq!(parts.len(), 1, "one selected op, one fill");
+    near(on_plane(&f, top, &parts[0], "the fill"), stock, "the fill");
+    near(on_plane(&f, top, &outline(&state), "the outline"), stock, "the outline");
+}
+
 /// The user's case: a tilted Pocket with an open boundary on the part's
 /// edge. The preview fill, the end squares and the side arrows stand on
 /// the tilted plane; the squares sit on the chain's ends and the arrows
@@ -305,7 +319,7 @@ fn an_untilted_op_draws_flat_as_before() {
         }
     }
     assert_eq!(outline(&state), lines, "the outline is the flat loops");
-    assert!(RegionPlane::of(&state, &op).is_some_and(|p| p.is_none()), "no plane");
+    assert!(RegionPlane::of(&op).is_none(), "no plane");
 }
 
 /// The open draft's Top rectangle is dropped only where a FLAT outline

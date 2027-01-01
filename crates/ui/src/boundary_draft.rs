@@ -44,7 +44,7 @@ pub struct Preview {
     key: u64,
     pub z: f64,
     pub region: Option<Region>,
-    /// What the tool really sweeps (`operation::machined_footprint`):
+    /// What the tool really sweeps (`operation::plane_footprint`):
     /// the region for most kinds, Face's laid bounding band for Face -
     /// the viewport fills this, so it never promises a shape the kind's
     /// law does not follow.
@@ -233,7 +233,7 @@ fn picks_mut(state: &mut State, at: EntryRef) -> Option<&mut Vec<GeoSel>> {
 /// Close an entry's edge picks around their face loop.
 pub fn extend(state: &mut State, at: EntryRef) -> Result<(), String> {
     let picks = picks_mut(state, at).map(|p| p.clone()).ok_or("that boundary has no picks")?;
-    let closed = operation::extend_to_loop_in(&state.world, setup_of(state).as_deref(), &picks)?;
+    let closed = operation::extend_to_loop_on(&state.world, setup_of(state).as_deref(), state.op_ui.params.tilt(), &picks)?;
     if let Some(p) = picks_mut(state, at) {
         *p = closed;
     }
@@ -370,7 +370,7 @@ fn take_do_not_touch_pick(state: &mut State, pick: GeoSel, mods: PickMods) {
 
 /// Rebuild the machined-area preview when the draft or the document
 /// moved: the operation as it would be after Apply, through the same
-/// region law generation runs (`operation::region_of`).
+/// region law generation runs (`operation::plane_region_of`).
 pub fn refresh_preview(state: &mut State) {
     let live = model::find_by_name(&state.world, &state.op_ui.name).and_then(|e| model::operation_of(&state.world, &e));
     let Some(mut op) = live else {
@@ -386,13 +386,13 @@ pub fn refresh_preview(state: &mut State) {
     let z = operation::region_z(&state.world, op.setup.as_deref(), Some(&op.src), &op.params);
     let refusal = operation::area_pick_issue(&state.world, op.setup.as_deref(), &op.area, &op.params)
         .or_else(|| operation::area_refusal(&state.world, &op));
-    let region = if refusal.is_some() { None } else { operation::region_of(&state.world, &op) };
-    let footprint = if region.is_some() { operation::machined_footprint(&state.world, &op) } else { None };
+    let region = if refusal.is_some() { None } else { operation::plane_region_of(&state.world, &op) };
+    let footprint = if region.is_some() { operation::plane_footprint(&state.world, &op) } else { None };
     let refusal = refusal.or_else(|| {
         (region.is_none() && op.area.has_boundary_edits())
             .then(|| "the Boundary settings leave nothing to preview - Generate names the step".to_owned())
     });
-    let plane = crate::region_plane::RegionPlane::of(state, &op);
-    let fill = plane.and(z).and(footprint.as_ref().or(region.as_ref())).and_then(crate::boundary_viz::fill_of);
-    state.boundary_view.preview = z.map(|z| Preview { key, z, region, footprint, refusal, fill, plane: plane.flatten() });
+    let plane = crate::region_plane::RegionPlane::of(&op);
+    let fill = z.and(footprint.as_ref().or(region.as_ref())).and_then(crate::boundary_viz::fill_of);
+    state.boundary_view.preview = z.map(|z| Preview { key, z, region, footprint, refusal, fill, plane });
 }
