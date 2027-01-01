@@ -31,14 +31,16 @@ pub(super) struct Stock<'a> {
 }
 
 impl<'a> Stock<'a> {
-    /// The stock that comes into `setup` before its operation `name`; `None` where the carry is refused: each
-    /// operation of the setup refuses then.
-    pub(super) fn of(program: &'a Program<'a>, name: &str, setup: Option<&str>, tool_r: f64) -> Option<Self> {
-        let chain = crate::rest::entered_body(program.world, name, setup, tool_r).ok()?;
+    /// The stock that comes into `setup` before its operation `name`.
+    ///
+    /// # Errors
+    /// The chain cannot carry it: why. The fixtures are judged by the uncut block then (`turned`, #10286).
+    pub(super) fn of(program: &'a Program<'a>, name: &str, setup: Option<&str>, tool_r: f64) -> Result<Self, String> {
+        let chain = crate::rest::entered_body(program.world, name, setup, tool_r)?;
         // With no declared setup there is one hold: no chain crosses, and no stock is taken over.
         let setup = setup.unwrap_or_default().to_owned();
         let from = setup_stock::previous(program.world, &setup).unwrap_or_default();
-        Some(Self { program, setup, chain, from, way: OnceCell::new(), real: OnceCell::new() })
+        Ok(Self { program, setup, chain, from, way: OnceCell::new(), real: OnceCell::new() })
     }
 
     fn way(&self) -> &Way {
