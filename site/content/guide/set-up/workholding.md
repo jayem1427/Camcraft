@@ -295,6 +295,7 @@ Soft jaws for op 2 are an accessory in the second setup. See
 | Posted with a fixture drawn in the part or in the uncut stock | fixture "is drawn inside" the part or the stock, with a point | put the fixture where it stands on the machine, or correct its size, the model or the stock |
 | Fixture of a later setup drawn in stock that an earlier setup can have cut | "not checked for steel inside the work", with the fixture and the stock | make sure that the fixture stands where the stock is cut away |
 | Chuck jaw inside a carried setup's stock | fixture "stands inside the stock carried from" the earlier setup | move the fixture |
+| Fixture inside the block that a setup takes over, where that block stands turned off the machine axes | fixture "could not be judged against the stock carried from" the earlier setup | move the fixture clear of the uncut block, or give the setup its own stock |
 | A fixture is modelled over a gap | fixture "is modelled N mm over fixture ... and stands on nothing" | correct the heights, or press **Gap is right** in Issues |
 | Vise fitted before the earlier setup faced its seat side | "the stock that 'NAME' leaves starts N mm over its floor" | **Put the part in the vise** on its row in Issues |
 | Changed the stock after you fitted the vise | "the stock starts N mm over the parallels", or "a jaw stands N mm off the stock" | **Put the part in the vise** on its row in Issues |

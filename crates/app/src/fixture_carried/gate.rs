@@ -312,9 +312,9 @@ pub fn carried_fixture_verdicts_with(world: &World, mut work: ScanWork) -> Carri
         let tool_r = model::find_by_name(world, &op.tool)
             .and_then(|t| model::tool_of(world, &t))
             .map_or(0.0, |t| t.diameter * 0.5);
-        // A refused carry is refused by every op's own generation.
-        let Some(stock) = super::stock::Stock::of(&program, &name, setup.as_deref(), tool_r) else {
-            continue;
+        let stock = match super::stock::Stock::of(&program, &name, setup.as_deref(), tool_r) {
+            Ok(stock) => stock,
+            Err(why) => { problems.extend(super::turned::problems(&program, setup.as_deref(), &fixtures, &why)); continue }
         };
         let to = setup.as_deref().unwrap_or_default();
         for (fname, fe) in fixtures {
