@@ -275,11 +275,10 @@ fn a_turn_about_z_changes_no_proof_of_one_part() {
     assert!(at(-33.0, 27.0).0 > 0, "in the web of the second part");
 }
 
-/// Row H: Setup1 cut Y5 to Y20 away through the whole height, and the drill goes down there at each copy along X. In no folder the
-/// rapid under the uncut top is proved clear (#8921). The proof does not read copies, so in a folder the post holds that rapid, and
-/// the copies add nothing else.
+/// Row H: Setup1 cut Y5 to Y20 away through the whole height, and the drill goes down there at each copy along X. The post holds a rapid
+/// under the uncut top there in no folder too, and the copies add nothing to that.
 #[test]
-fn a_drill_in_the_room_that_an_earlier_setup_cut_is_held_in_a_folder_only() {
+fn a_drill_in_the_room_that_an_earlier_setup_cut_is_read_as_in_no_folder() {
     for y in [12.0, 16.0] {
         let mut d = super::super::cut_carry::trimmed(true);
         let w = &d.world;
@@ -291,10 +290,7 @@ fn a_drill_in_the_room_that_an_earlier_setup_cut_is_held_in_a_folder_only() {
             (tp.warnings.clone(), tp.path.notes.clone(), posting::post_setup_unwritten(&d.world).map(|_| ()).map_err(|e| format!("{e:?}")))
         };
         let alone = read(&d);
-        assert_eq!((&alone.0, &alone.2), (&vec![], &Ok(())), "at Y{y}");
         put_in_folder(&mut d, &["Op"], ([1.0, 0.0, 0.0], 2, 15.0), PatternOrder::ByTool, &[]);
-        let copies = read(&d);
-        assert!(!copies.0.is_empty() && copies.0.iter().all(|w| matches!(w, Warning::RapidInStock { .. })), "at Y{y}: {:?}", copies.0);
-        assert!(copies.2.is_err() && copies.1 == alone.1, "at Y{y}: {copies:?}");
+        assert_eq!(read(&d), alone, "at Y{y}");
     }
 }
