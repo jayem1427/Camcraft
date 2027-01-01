@@ -59,6 +59,7 @@ fn says(h: &Harness<'static, ShellUi>, words: &str) -> bool {
 fn cut_at(h: &mut Harness<'static, ShellUi>, t: f64) {
     h.state_mut().state.sim = Some(Sim { t, playing: false, speed: 1.0 });
     for _ in 0..600 {
+        crate::actions::ensure_field_view(&mut h.state_mut().state);
         h.run_steps(1);
         let st = &h.state().state;
         if matches!(st.field_view, Some(Ok(_))) && !crate::play_precalc::holds_playhead(st) {
