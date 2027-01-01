@@ -249,7 +249,7 @@ impl State {
         let built = if clear { DrillAngles::clear(&self.world, name) } else { DrillAngles::new(&self.world, name) };
         match built {
             Ok(c) => {
-                let skipped = c.plan().map(|p| p.skipped.join("; ")).unwrap_or_default();
+                let skipped = c.plan().map(camcraft_app::hole_angles::Plan::said).unwrap_or_default();
                 self.history.execute(&self.world, c);
                 self.doc_version += 1;
                 let also = camcraft_app::hole_angles::describe(&self.world, name);

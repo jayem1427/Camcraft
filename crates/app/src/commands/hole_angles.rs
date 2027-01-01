@@ -12,6 +12,8 @@
 //! - **All or nothing.** A step that is refused puts the document back.
 //! - **Run again, it keeps what still fits.** A line whose holes are the same
 //!   is not touched, so its path stays.
+//! - **No hole is in two lists.** A hole that goes to a line leaves the first
+//!   operation in the same step.
 //! - **Setups stay.** Other operations can use them.
 
 use flecs_ecs::prelude::World;
@@ -20,6 +22,7 @@ use crate::commands::{
     ActivateSetup, BatchCommand, Command, CommandError, CreateOperation, CreateSetup, DeleteOperation, EditOperationParams, RenameOperation, SetSetupIndex,
 };
 use crate::hole_angles::{self, Plan, Turn};
+use crate::operation::OpParams;
 use crate::schema::OperationMeta;
 use crate::{model, setup, setup_index};
 
@@ -76,10 +79,10 @@ impl DrillAngles {
     pub fn new(world: &World, name: &str) -> Result<Self, CommandError> {
         let plan = hole_angles::plan(world, name).map_err(CommandError::Invalid)?;
         if plan.turns.is_empty() && hole_angles::lines_of(world, name).is_empty() {
-            let skipped = if plan.skipped.is_empty() { String::new() } else { format!(" ({})", plan.skipped.join("; ")) };
-            return Err(CommandError::Invalid(format!("no other angle has a hole of the diameters of '{name}'{skipped}")));
+            return Err(CommandError::Invalid(format!("no other angle has a hole of the diameters of '{name}' to drill{}", why(&plan))));
         }
         let steps = staged(world, |s| {
+            give_up(s, name, &plan)?;
             let mut left = hole_angles::lines_of(world, name);
             for turn in &plan.turns {
                 let at = setup_of(s, &plan.base, turn)?;
@@ -95,7 +98,7 @@ impl DrillAngles {
             Ok(())
         })?;
         if steps.is_empty() {
-            return Err(CommandError::Invalid(format!("'{name}' already drills each angle")));
+            return Err(CommandError::Invalid(format!("'{name}' already drills each angle{}", why(&plan))));
         }
         Ok(Self { batch: BatchCommand::new("Drill other angles", steps), plan: Some(plan) })
     }
@@ -160,6 +163,26 @@ fn setup_of(s: &mut Staged<'_>, base: &str, turn: &Turn) -> Result<String, Comma
     let name = setup::active(world).ok_or_else(|| CommandError::Invalid("the new setup is not active".into()))?;
     s.run(SetSetupIndex::new(world, &name, base, &turn.at.rotary, turn.at.angle_deg)?);
     Ok(name)
+}
+
+/// The words of `plan` after a refusal.
+fn why(plan: &Plan) -> String {
+    let said = plan.said();
+    if said.is_empty() { said } else { format!(" ({said})") }
+}
+
+/// The holes that a line has now leave the list of the first operation.
+fn give_up(s: &mut Staged<'_>, name: &str, plan: &Plan) -> Result<(), CommandError> {
+    if plan.moved.is_empty() {
+        return Ok(());
+    }
+    let op = model::find_by_name(s.world, name).and_then(|e| model::stored_operation_of(s.world, &e));
+    let Some(mut op) = op else { return Ok(()) };
+    if let OpParams::Drill { holes, .. } | OpParams::Bore { holes, .. } | OpParams::Thread { holes, .. } = &mut op.params {
+        holes.retain(|h| !plan.moved.contains(h));
+    }
+    s.run(EditOperationParams::new(s.world, name, op.params)?);
+    Ok(())
 }
 
 /// A line that stands: its holes, if the part changed them.
