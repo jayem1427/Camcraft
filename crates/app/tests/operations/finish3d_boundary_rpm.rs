@@ -189,8 +189,8 @@ fn an_rpm_outside_the_machines_range_is_refused_by_name_at_generate() {
     h.execute(&world, LoadMachine::new(&world, "mill.mch".into(), Some(mill)).expect("mill"));
     let op = operation_with(&world, &mut h, params(true, Some(PASS_RPM)));
     let why = operation::generate(&world, &op, "Finish").expect_err("refused").to_string();
-    assert!(why.contains("Finish: the boundary pass runs 9000 rpm, above the machine's 8000"), "{why}");
-    assert!(why.contains("set the boundary pass rpm inside the machine's range, or clear it"), "{why}");
+    assert!(why.contains("Finish: the boundary pass or the entry ramp runs 9000 rpm, above the machine's 8000"), "{why}");
+    assert!(why.contains("set the rpm of the boundary pass or the entry ramp inside the machine's range, or clear it"), "{why}");
 }
 
 #[test]
