@@ -19,10 +19,14 @@
 //! - A chain with the very same curves is the same chain, however they moved:
 //!   its operation goes stale and needs no more. A chain that gained a curve
 //!   is a new outline, so its operation asks for a review.
+//! - An operation that cuts an open chain on a stated Left or Right also asks
+//!   for a review when the sketch was turned over or the direction the chain
+//!   is read in turned round: its side is then another one in the setup.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use crate::geometry::{Point3, quat_rotate_point};
 use crate::geometry::design_sketches::DesignSketches;
 use crate::geometry::sketch_chains::{ChainId, SketchChainRef};
 use crate::operation::{ChainSide, FeatureSel, SrcRef};
@@ -97,6 +101,12 @@ impl Follow {
                         ids.push(id);
                     }
                 });
+                // A whole profile names no chain, but its rows do.
+                for row in prev.params.chain_overrides().iter().filter(|r| r.entity == change.name) {
+                    if !ids.contains(&row.chain) {
+                        ids.push(row.chain);
+                    }
+                }
                 for id in ids {
                     // A pick lost before this update stays as it is.
                     let Some(was) = change.prev.data.chains().find(id) else { continue };
@@ -106,11 +116,13 @@ impl Follow {
                             && matches!(row.side, Some(ChainSide::Left | ChainSide::Right))
                     });
                     let curves = curve_ids(was, change.prev.part.as_deref());
-                    let names = vec![format!("{}: {}", change.name, listed(&curves))];
-                    match follow(&change.prev, &change.next, was, &curves, sided) {
-                        Ok((to, same)) => {
+                    let mut names = vec![format!("{}: {}", change.name, listed(&curves))];
+                    match follow(&change.prev, &change.next, was, &curves) {
+                        Ok(Followed { to, same, turned }) => {
                             moved.push((change.name.clone(), id, to));
-                            if !same {
+                            let turned = turned.filter(|_| sided);
+                            names.extend(turned.map(|t| format!("{t}, check its side")));
+                            if !same || turned.is_some() {
                                 grown.push(note(names, None));
                             }
                         }
@@ -199,16 +211,22 @@ fn listed(ids: &BTreeSet<&str>) -> String {
     format!("{}{more}", first.join(", "))
 }
 
-/// Where the chain `was` goes: its new id and whether it has the very same
-/// curves, or why it is lost. `sided`: the operation cuts it on a stated
-/// left or right, which reads the direction it was drawn in.
+/// Where a chain went.
+struct Followed {
+    to: ChainId,
+    /// It has the very same curves.
+    same: bool,
+    /// What turned, for a cut on a stated left or right.
+    turned: Option<&'static str>,
+}
+
+/// Where the chain `was` goes, or why it is lost.
 fn follow(
     prev: &Sketch,
     next: &Sketch,
     was: SketchChainRef<'_>,
     curves: &BTreeSet<&str>,
-    sided: bool,
-) -> Result<(ChainId, bool), String> {
+) -> Result<Followed, String> {
     let (old, new) = (prev.part.as_deref(), next.part.as_deref());
     let there: BTreeSet<&str> = new.map_or(&[][..], |p| &p.curve_ids).iter().map(String::as_str).collect();
     let gone: BTreeSet<&str> = curves.difference(&there).copied().collect();
@@ -238,10 +256,21 @@ fn follow(
     if joined {
         return Err("it was joined to another chain of the sketch".into());
     }
-    if sided && curves.iter().any(|id| heading(was, old, id) != heading(now, new, id)) {
-        return Err("its drawn direction turned round, and the operation cuts on a stated side of it".into());
-    }
-    Ok((now.id(), held.len() == curves.len()))
+    let turned = if old.zip(new).is_some_and(|(a, b)| turned_over(a, b)) {
+        Some("the sketch was turned over")
+    } else if curves.iter().any(|id| heading(was, old, id) != heading(now, new, id)) {
+        Some("its direction turned round")
+    } else {
+        None
+    };
+    Ok(Followed { to: now.id(), same: held.len() == curves.len(), turned })
+}
+
+/// Does the plane of the sketch now face the other way?
+fn turned_over(was: &PartSketch, now: &PartSketch) -> bool {
+    let normal = |p: &PartSketch| quat_rotate_point(p.at.rot, Point3::new(0.0, 0.0, 1.0));
+    let (a, b) = (normal(was), normal(now));
+    a.x * b.x + a.y * b.y + a.z * b.z < 0.0
 }
 
 /// Does the curve `id` run with the direction the chain is read in?

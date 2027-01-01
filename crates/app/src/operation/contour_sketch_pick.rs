@@ -242,6 +242,8 @@ pub(super) fn collect_chains(
         if !closed {
             if let Some(s) = ov.and_then(|o| o.side) {
                 match s {
+                    ChainSide::Left if crate::part_sketch::faces_down(pose) => open_side = Some(ChainSide::Right),
+                    ChainSide::Right if crate::part_sketch::faces_down(pose) => open_side = Some(ChainSide::Left),
                     ChainSide::Left | ChainSide::Right => open_side = Some(s),
                     ChainSide::Inside | ChainSide::Outside => {
                         open_side_err = Some(format!(
