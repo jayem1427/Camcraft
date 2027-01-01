@@ -7,7 +7,8 @@
 //! (part_sketch_dto), app::sketch (world_pose, view_pose), app::sketch_model,
 //! app::mcp::linked_sketch_tools.
 //! Provenance: our own plate and its script-added sketches
-//! (testdata/models/linked_sketches.py) over our own MCP server.
+//! (testdata/models/linked_sketches.py), and our own plate drawn and saved by
+//! SolidCraft 0.79.0 (solidcraft_0_79_plate*.json), over our own MCP server.
 
 use std::path::PathBuf;
 
@@ -18,6 +19,10 @@ use serde_json::{Value, json};
 const LINKED: &[u8] = include_bytes!("../../../testdata/models/linked_sketches.sc");
 const EDITED: &[u8] = include_bytes!("../../../testdata/models/linked_sketches_edited.sc");
 const TURNED: &[u8] = include_bytes!("../../../testdata/models/linked_sketches_turned.sc");
+/// Saved by SolidCraft 0.79.0 itself (commit 3cec21f4, its command-line
+/// program), from the command scripts of the same names (`.json`).
+const REAL: &[u8] = include_bytes!("../../../testdata/models/solidcraft_0_79_plate.sc");
+const REAL_EDITED: &[u8] = include_bytes!("../../../testdata/models/solidcraft_0_79_plate_edited.sc");
 const TOOL: &str = "EM-0400-2FL"; // a 4 mm end mill
 
 struct Client {
@@ -29,11 +34,16 @@ impl Client {
     /// The plate imported from its own copy of the design, with a stock 1 mm
     /// over it all round and 2 mm over its top, and a tool.
     fn new(tag: &str) -> Self {
+        Self::on(tag, LINKED)
+    }
+
+    /// The same on the design `bytes`.
+    fn on(tag: &str, bytes: &[u8]) -> Self {
         let dir = std::env::temp_dir().join(format!("camcraft-linked-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("temp dir");
         let mut c = Client { server: Server::new(), dir };
-        std::fs::write(c.design(), LINKED).expect("write");
+        std::fs::write(c.design(), bytes).expect("write");
         let design = c.design();
         c.ok("import_model", json!({ "path": design }));
         c.ok("set_stock", json!({ "box": { "dx": 162.0, "dy": 72.0, "dz": 17.0 }, "origin": [0.0, 0.0, 0.0] }));
@@ -393,4 +403,53 @@ fn a_part_turned_over_in_its_setup_keeps_the_side_of_an_open_cut() {
     c.ok("turn_part", json!({ "deg": [180.0, 0.0, 0.0] }));
     let ys = cut_y(&mut c, "Try");
     assert!(!ys.is_empty() && ys.iter().all(|y| (y - 28.0).abs() < 1e-6), "{ys:?}");
+}
+
+#[test]
+fn sketches_saved_by_solidcraft_itself_are_linked_cut_and_followed() {
+    let mut c = Client::on("real", REAL);
+    c.link(&["Pocket", "Spiral", "Grooves", "Side"]);
+    assert!(c.refused("list_features", json!({ "model": "Side", "kinds": ["chains"] })).contains("not square to the tool axis"));
+    let fixed = |z: f64| json!({ "reference": "fixed", "offset": z });
+    let open = |c: &mut Client, s: &str| c.chains(s).into_iter().filter(|(_, closed)| !closed).map(|(id, _)| id).collect::<Vec<_>>();
+    let wall = c.chains("Pocket").remove(0).0;
+    let spiral = open(&mut c, "Spiral").remove(0);
+    for (kind, op, sketch, id, top, bottom) in
+        [("2D Pocket", "Clear", "Pocket", &wall, 17.0, 11.0), ("Trace", "Mark", "Spiral", &spiral, 11.0, 10.8)]
+    {
+        c.ok("add_operation", json!({ "kind": kind, "tool": TOOL, "source": sketch, "name": op,
+            "params": { "clearance_z": fixed(25.0), "retract_z": fixed(20.0), "top_z": fixed(top), "bottom_z": fixed(bottom) } }));
+        c.ok("set_operation_geometry", json!({ "operation": op, "picks": [{ "model": sketch, "id": id }] }));
+    }
+    // Drawn on the top face, with the edges of that face projected.
+    let lines = open(&mut c, "Grooves");
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    for (i, id) in lines.iter().enumerate() {
+        c.contour(&format!("Groove{i}"), "Grooves", id, "left", [17.0, 15.0]);
+    }
+    c.ok("generate", json!({}));
+    for op in ["Clear", "Mark", "Groove0", "Groove1"] {
+        assert_eq!(c.status(op), "ok", "{op}: {:?}", findings(&mut c, op));
+    }
+    let out = c.dir.join("job.nc");
+    c.ok("post", json!({ "output": out }));
+
+    // In SolidCraft: a groove moved, the other deleted, the spiral's end and
+    // the circle moved, and the plate made 0.5 mm thinner.
+    let report = c.save(REAL_EDITED);
+    let lost = report["picks"]["lost"].as_array().cloned().unwrap_or_default();
+    assert_eq!(lost.len(), 1, "{report}");
+    let gone = lost[0]["operation"].as_str().expect("op").to_owned();
+    for op in ["Clear", "Mark", "Groove0", "Groove1"] {
+        assert_eq!(c.status(op), "stale", "{op}: the part that it is judged against changed");
+    }
+    near(origin(&c.profile("Grooves")), [0.0, 0.0, 14.5]);
+    assert_ne!(c.pick("Mark"), spiral);
+    c.ok("delete_operation", json!({ "name": gone }));
+    c.ok("generate", json!({}));
+    let left = if gone == "Groove0" { "Groove1" } else { "Groove0" };
+    for op in ["Clear", "Mark", left] {
+        assert_eq!(c.status(op), "ok", "{op}: {:?}", findings(&mut c, op));
+    }
+    c.ok("post", json!({ "output": out }));
 }
