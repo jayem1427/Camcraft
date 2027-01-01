@@ -34,6 +34,8 @@ pub(super) struct ResolvedSketchChain {
     pub(super) natural_auto: bool,
     pub(super) open_side: Option<super::ChainSide>,
     pub(super) reverse: bool,
+    /// CamCraft drew this path from a part, in the direction the user stated.
+    pub(super) from_part: bool,
     pub(super) authored_reversed: bool,
     pub(super) open_side_err: Option<String>,
     pub(super) auto_role_err: Option<String>,

@@ -156,7 +156,7 @@ when you need to return to an older build.
 
 ## Draw a clearing spiral or an outline from the part
 
-On the **Stock** page, open **Draw from the part**. Make the stock first.
+On the **Stock** page, open **Advanced** and find **Draw from the part**. Make the stock first.
 
 - **Clearing spiral** is the path of the tool's centre that clears the stock
   round the outside of the part. Choose the part and the tool, and give the

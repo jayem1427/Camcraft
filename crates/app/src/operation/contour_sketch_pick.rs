@@ -311,6 +311,7 @@ pub(super) fn collect_chains(
             natural_auto,
             open_side,
             reverse: ov.is_some_and(|o| o.reverse),
+            from_part: !closed && crate::sketch::find(world, entity_name).is_some_and(|(_, s)| s.drawn.is_some()),
             authored_reversed: chain.authored_reversed(),
             open_side_err,
             auto_role_err,

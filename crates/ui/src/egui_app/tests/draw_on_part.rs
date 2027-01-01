@@ -63,7 +63,7 @@ fn a_spiral_with_its_cut_is_drawn_held_when_the_part_changes_and_drawn_again() {
     put_part(&mut h, 10.0);
     rack(&mut h.state_mut().state, &[TOOL]);
     h.run();
-    type_number(&mut h, "Depth below stock top", "18");
+    type_number(&mut h, "Depth below top", "18");
     press(&mut h, "Add spiral and its cut");
     let spec = spec_of(&h, "Clearing spiral").unwrap_or_else(|| panic!("drawn: {}", h.state().state.status));
     assert_eq!(spec.depth, 18.0);
@@ -95,7 +95,7 @@ fn an_outline_is_drawn_and_takes_new_numbers_on_its_row() {
     h.get_by_label("Part outline").click();
     h.run();
     assert!(h.query_by_label("Add spiral and its cut").is_none());
-    type_number(&mut h, "Depth below stock top", "18");
+    type_number(&mut h, "Depth below top", "18");
     press(&mut h, "Draw only");
     let row = spec_of(&h, "Part outline").unwrap_or_else(|| panic!("drawn: {}", h.state().state.status));
     assert_eq!(row, DrawSpec { model: "block".into(), depth: 18.0, shape: DrawShape::Outline { distance: 0.0 } });

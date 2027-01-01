@@ -55,11 +55,11 @@ fn numbers(ui: &mut Ui, units: Unit, spec: &mut DrawSpec) -> bool {
     let mut length = |ui: &mut Ui, label: &str, value: &mut f64| {
         valid &= prop_row(ui, label, |ui| num_valid(ui, units, value));
     };
-    length(ui, "Depth below stock top", &mut spec.depth);
+    length(ui, "Depth below top", &mut spec.depth);
     match &mut spec.shape {
         DrawShape::Spiral { stepover, leave, climb, .. } => {
-            length(ui, "Stepover per round", stepover);
-            length(ui, "Stock to leave on the wall", leave);
+            length(ui, "Stepover", stepover);
+            length(ui, "Stock to leave", leave);
             let mut way = usize::from(!*climb);
             prop_row(ui, "Cut direction", |ui| combo(ui, "draw_direction", &mut way, &DIRECTIONS));
             *climb = way == 0;
@@ -114,21 +114,23 @@ pub(super) fn group_body(ui: &mut Ui, state: &mut State) {
             "Correct the highlighted numbers first"
         };
         let ready = valid && !parts.is_empty() && !(spiral && draft.tool.is_empty());
-        if spiral
-            && button_enabled(ui, ready, "Add spiral and its cut")
-                .on_hover_text("Draw the spiral on the stock top and add a 2D Contour that cuts it, down to the depth")
+        ui.horizontal_wrapped(|ui| {
+            if spiral
+                && button_enabled(ui, ready, "Add spiral and its cut")
+                    .on_hover_text("Draw the spiral on the stock top and add a 2D Contour that cuts it, down to the depth")
+                    .on_disabled_hover_text(help)
+                    .clicked()
+            {
+                state.pending.push_back(CommandKind::DrawOnPart { spec: spec.clone(), cut: true });
+            }
+            if button_enabled(ui, ready, "Draw only")
+                .on_hover_text("Draw it as a profile on the stock top, for an operation or a boundary of your own")
                 .on_disabled_hover_text(help)
                 .clicked()
-        {
-            state.pending.push_back(CommandKind::DrawOnPart { spec: spec.clone(), cut: true });
-        }
-        if button_enabled(ui, ready, "Draw only")
-            .on_hover_text("Draw it as a profile on the stock top, for an operation or a boundary of your own")
-            .on_disabled_hover_text(help)
-            .clicked()
-        {
-            state.pending.push_back(CommandKind::DrawOnPart { spec, cut: false });
-        }
+            {
+                state.pending.push_back(CommandKind::DrawOnPart { spec, cut: false });
+            }
+        });
         ui.data_mut(|data| data.insert_temp(id, draft));
     });
 }

@@ -114,6 +114,7 @@ impl Client {
     #[track_caller]
     fn cuts_clean(&mut self, op: &str) -> String {
         self.ok("generate", json!({ "name": op }));
+        assert_eq!(self.status(op), "ok", "nothing to review on a good cut");
         let v = self.ok("verify", json!({ "name": op }));
         assert_eq!(v["ok"], json!(true), "{v}");
         let out = self.dir.join("out.nc");

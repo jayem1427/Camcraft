@@ -230,7 +230,7 @@ pub(super) fn generate(
             error.map_msg(|message| format!("{}: {message}", item.label))
         } else { error }
     })?;
-    if item.open_side.is_none() {
+    if item.open_side.is_none() && (item.reverse || !item.from_part) {
         path.notes.push(format!("{}: open centerline cut {}", item.label,
             if item.reverse { "against its drawn direction (reversed)" } else { "in its drawn direction" }));
     }
