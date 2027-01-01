@@ -12,6 +12,7 @@ use flecs_ecs::prelude::World;
 
 pub use camcraft_tools::tool_table::{RowGauge, ToolTableEntry, ToolTableExportRow, ToolTableFormat, detect_format, parse_unit};
 
+use crate::commands::{ImportMode, ImportTools};
 use crate::model;
 use crate::tool_body;
 use crate::tool_library::{self, LibraryTool};
@@ -22,6 +23,16 @@ use crate::units::Unit;
 #[path = "tool_table_gauge.rs"]
 mod tool_table_gauge;
 
+/// A library or table that was read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableImport {
+    pub format: ToolTableFormat,
+    pub tools: Vec<LibraryTool>,
+    /// The tools the file names and that cannot come in, a LinuxCNC line
+    /// with no diameter. [`plan_import`] puts them in the import's report.
+    pub left_out: Vec<String>,
+}
+
 /// Parse a tool library or controller tool table file into [`LibraryTool`] rows.
 pub fn parse_import(
     text: &str,
@@ -29,35 +40,48 @@ pub fn parse_import(
     path: &Path,
     unit: Unit,
     explicit_unit: bool,
-) -> Result<(ToolTableFormat, Vec<LibraryTool>), String> {
+) -> Result<TableImport, String> {
     let format = explicit_format
         .or_else(|| detect_format(path, Some(text)))
         .unwrap_or(ToolTableFormat::CamTools);
-    match format {
+    let (entries, left_out) = match format {
         ToolTableFormat::CamTools => {
             if explicit_unit && unit != Unit::Millimeters {
                 return Err("camtools format stores millimetres only, not inch".into());
             }
-            let lib = tool_library::parse_tool_library(text)?;
-            Ok((ToolTableFormat::CamTools, lib))
+            return Ok(TableImport { format, tools: tool_library::parse_tool_library(text)?, left_out: Vec::new() });
         }
-        ToolTableFormat::PathPilot | ToolTableFormat::Hurco | ToolTableFormat::LinuxCnc => {
-            let entries = camcraft_tools::tool_table::parse_controller_table(format, text, unit)?;
-            let lib = entries
-                .into_iter()
-                .map(|e| LibraryTool {
-                    name: e.name,
-                    tool: e.tool,
-                    body: None,
-                    number: Some(e.number),
-                    renumber_on_clash: false,
-                    cutter: None,
-                    assembly: None,
-                })
-                .collect();
-            Ok((format, lib))
+        ToolTableFormat::LinuxCnc => {
+            let table = camcraft_tools::tool_table_linuxcnc::read(text, unit)?;
+            (table.entries, table.left_out)
         }
+        ToolTableFormat::PathPilot | ToolTableFormat::Hurco => {
+            (camcraft_tools::tool_table::parse_controller_table(format, text, unit)?, Vec::new())
+        }
+    };
+    let tools = entries
+        .into_iter()
+        .map(|e| LibraryTool { number: Some(e.number), ..LibraryTool::bare(e.name, e.tool) })
+        .collect();
+    Ok(TableImport { format, tools, left_out })
+}
+
+/// Plan the import of `table`, as `ImportTools::with_number_options` does.
+/// The report names the tools left out. A replace is refused when there are
+/// any: it would remove them from the document as tools the file lacks.
+pub fn plan_import(
+    world: &World,
+    table: TableImport,
+    mode: ImportMode,
+    holders: bool,
+    keep_file_numbers: bool,
+) -> Result<ImportTools, String> {
+    if mode == ImportMode::Replace && !table.left_out.is_empty() {
+        return Err(camcraft_tools::tool_table_linuxcnc::no_diameter(&table.left_out));
     }
+    ImportTools::with_number_options(world, table.tools, mode, holders, keep_file_numbers, false)
+        .map(|c| c.leaving_out(table.left_out))
+        .map_err(|e| e.to_string())
 }
 
 /// The unit of an export in `format`: the caller's explicit unit, else
@@ -137,7 +161,7 @@ pub fn parse_import_for(
     path: &Path,
     explicit_format: Option<ToolTableFormat>,
     explicit_unit: Option<Unit>,
-) -> Result<(ToolTableFormat, Vec<LibraryTool>), String> {
+) -> Result<TableImport, String> {
     let unit = explicit_unit.unwrap_or_else(|| crate::units::of(world));
     parse_import(text, explicit_format, path, unit, explicit_unit.is_some())
 }
@@ -216,7 +240,7 @@ mod tests {
         let TableExport { format, text, .. } = export_for_path(&w, path, None, None).expect("camtools export");
         assert_eq!(format, CamTools);
         assert!(export_for_path(&w, path, None, Some(Unit::Inches)).is_err());
-        let (format, _) = parse_import_for(&w, &text, path, None, None).expect("camtools import");
+        let TableImport { format, .. } = parse_import_for(&w, &text, path, None, None).expect("camtools import");
         assert_eq!(format, CamTools);
         assert!(parse_import_for(&w, &text, path, None, Some(Unit::Inches)).is_err());
     }

@@ -4,7 +4,7 @@
 
 use camcraft_geometry::geometry::units::Unit;
 use camcraft_tools::tool_table::{RowGauge, ToolTableExportRow, ToolTableFormat, detect_format, parse_controller_table};
-use camcraft_tools::tool_table_linuxcnc::{TableMerge, merge};
+use camcraft_tools::tool_table_linuxcnc::{self, TableMerge, merge};
 use camcraft_tools::tools::{Tool, ToolKind, catalog};
 use std::path::Path;
 
@@ -195,4 +195,29 @@ fn a_tool_that_agrees_proves_the_unit_and_an_unproved_one_is_noted() {
     assert!(merge(Some(small), &[row(2)], mm, false).is_err());
     assert!(merge(Some(small), &[row(2)], mm, true).expect("stated").text.starts_with(small));
     assert!(merge(Some("T1 P1 D1.9685 Z9 ; big\n"), &[row(1)], mm, true).is_err());
+}
+
+/// A library in inches gives 3.099999 for a 3.1 mm drill: the table keeps its
+/// own text and no tool is to measure. A real edit is still written.
+#[test]
+fn a_rounded_diameter_is_no_change_and_a_real_one_is() {
+    let line = "T2   P0   D+3.100000 Z+17.742489 ; drill\n";
+    for d in [0.122_047_2 * 25.4, 3.1 + 1e-6, 3.1 - 5e-4] {
+        let out = export(Some(line), &[(2, "drill", d)], Unit::Millimeters).expect("merge");
+        assert_eq!((out.text.as_str(), out.notes.len()), (line, 0), "{d}");
+    }
+    let out = export(Some(line), &[(2, "drill", 3.101)], Unit::Millimeters).expect("merge");
+    assert!(out.text.contains("D+3.101000") && out.notes.len() == 1, "{out:?}");
+    // In an inch table the limit is the same length, not the same number.
+    let out = export(Some("T2 P0 D0.2500 Z1 ; em\n"), &[(2, "em", 6.35 + 0.0025)], Unit::Inches).expect("merge");
+    assert!(out.text.contains("D+0.250098"), "{}", out.text);
+}
+
+#[test]
+fn a_table_reads_without_the_lines_that_state_no_diameter_and_names_them() {
+    let table = tool_table_linuxcnc::read(TABLE, Unit::Millimeters).expect("reads");
+    assert_eq!(table.entries.iter().map(|e| e.number).collect::<Vec<_>>(), [2, 3, 7, 16, 99]);
+    assert_eq!(table.left_out, ["T17 '3mm thread mill'"]);
+    let err = tool_table_linuxcnc::read("T17 P0 Z12 ; a\n", Unit::Millimeters).unwrap_err();
+    assert!(err.contains("T17"), "{err}");
 }

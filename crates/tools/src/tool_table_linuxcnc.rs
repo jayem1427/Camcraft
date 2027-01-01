@@ -25,8 +25,10 @@ const MAX_POCKET: u32 = 1000;
 /// LinuxCNC cuts a long comment when it writes the file. A comment of at
 /// least this many characters that starts the tool's name is that name.
 const CUT_COMMENT_MIN: usize = 30;
-/// Two diameters that agree to the six decimals the table writes.
-const SAME_D: f64 = 1e-6;
+/// Two diameters this near in mm are one diameter, and the table keeps its
+/// text: a library in inches gives 3.099999 for a 3.1 mm drill. An edit in
+/// the third decimal of a millimetre is still a change.
+const SAME_D_MM: f64 = 6e-4;
 /// Two diameters within 0.5 % are one cutter: a table can be typed with few
 /// decimals (0.236 in for 6 mm).
 const SAME_TOOL: f64 = 0.005;
@@ -39,6 +41,14 @@ pub struct TableMerge {
     pub text: String,
     /// One line for each tool whose length the control must measure.
     pub notes: Vec<String>,
+}
+
+/// A table that was read: its tools, and the named lines that state no
+/// diameter, each as `T17 'name'`. The caller must show those.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TableRead {
+    pub entries: Vec<ToolTableEntry>,
+    pub left_out: Vec<String>,
 }
 
 /// One line of the file: its words, and the comment after the first `;`.
@@ -102,11 +112,29 @@ pub(crate) fn looks_like(text: &str) -> bool {
         .is_some_and(|l| l.is_ok())
 }
 
+/// Every tool of the table, or a refusal that names each line without a
+/// diameter.
 pub(crate) fn parse(text: &str, unit: Unit) -> Result<Vec<ToolTableEntry>, String> {
+    let table = read(text, unit)?;
+    if table.left_out.is_empty() { Ok(table.entries) } else { Err(no_diameter(&table.left_out)) }
+}
+
+/// The refusal for the lines `left_out`.
+#[must_use]
+pub fn no_diameter(left_out: &[String]) -> String {
+    format!(
+        "the LinuxCNC tool table has no diameter (D) for {} - give each one its diameter, or remove its line",
+        left_out.join(", ")
+    )
+}
+
+/// Read the tools that the table states whole. A line with a name and no
+/// diameter is left out by name; each other fault refuses the table.
+pub fn read(text: &str, unit: Unit) -> Result<TableRead, String> {
     let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
     let mut seen: HashSet<u32> = HashSet::new();
     let mut entries: Vec<ToolTableEntry> = Vec::new();
-    let mut no_diameter: Vec<String> = Vec::new();
+    let mut left_out: Vec<String> = Vec::new();
     for (i, raw) in text.lines().enumerate() {
         let no = i.saturating_add(1);
         let Some(line) = read_line(raw, no)? else { continue };
@@ -126,7 +154,7 @@ pub(crate) fn parse(text: &str, unit: Unit) -> Result<Vec<ToolTableEntry>, Strin
         }
         if d == 0.0 {
             if !line.comment.is_empty() {
-                no_diameter.push(format!("T{number} '{name}'"));
+                left_out.push(format!("T{number} '{name}'"));
             }
             continue;
         }
@@ -138,16 +166,11 @@ pub(crate) fn parse(text: &str, unit: Unit) -> Result<Vec<ToolTableEntry>, Strin
         }
         entries.push(ToolTableEntry { number, name, tool });
     }
-    if !no_diameter.is_empty() {
-        return Err(format!(
-            "the LinuxCNC tool table has no diameter (D) for {} - give each one its diameter, or remove its line",
-            no_diameter.join(", ")
-        ));
-    }
     if entries.is_empty() {
-        return Err("the LinuxCNC tool table holds no tools".into());
+        return Err(if left_out.is_empty() { "the LinuxCNC tool table holds no tools".into() } else { no_diameter(&left_out) });
     }
-    Ok(entries)
+    crate::tool_table::disambiguate_names(&mut entries);
+    Ok(TableRead { entries, left_out })
 }
 
 /// The table states no cutter type: the comment is read as a PathPilot
@@ -217,7 +240,7 @@ pub fn merge(
             continue;
         };
         let old_d = line.get('D').filter(|v| *v > 0.0);
-        let same_d = old_d.is_some_and(|o| (o - d).abs() <= SAME_D);
+        let same_d = old_d.is_some_and(|o| (to_mm(o, unit) - to_mm(d, unit)).abs() <= SAME_D_MM);
         let same_name = names_the_same(line.comment, name);
         out.push_str(&edited(raw, (!same_d).then_some(d), (!same_name).then_some(name)));
         out.push_str(end);

@@ -319,6 +319,13 @@ impl ImportTools {
         Ok(ImportTools { steps, table, report })
     }
 
+    /// Name in the report the tools that the file has and the import left out.
+    #[must_use]
+    pub fn leaving_out(mut self, names: Vec<String>) -> Self {
+        self.report.left_out = names;
+        self
+    }
+
     #[must_use]
     pub fn report(&self) -> &ImportReport {
         &self.report
