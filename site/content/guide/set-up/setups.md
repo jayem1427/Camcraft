@@ -336,8 +336,9 @@ CamCraft holds the program, and names the setup, when:
 - the work zero, the work offset, the machine or the post of the two setups
   are no longer the same, or the work zero is off the line of the rotary;
 - the angle is outside the travel of the rotary;
-- the first setup has fixtures and the turned setup has none. Add them where
-  they stand after the turn;
+- a fixture of the first setup has no copy of the same shape in the turned
+  setup. Add a copy of each where it stands after the turn. CamCraft does not
+  check that place;
 - the post does not read a setup angle. The LinuxCNC post reads it;
 - the machine has more than one rotary, or the rotary tilts the tool.
 

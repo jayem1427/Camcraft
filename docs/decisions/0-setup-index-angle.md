@@ -1,4 +1,4 @@
-## #5436 - A setup can share a clamping and state the angle of a rotary
+## No issue yet - A setup can share a clamping and state the angle of a rotary
 
 A hole, a thread, a 3D pocket and a 3D finish carry no tilt. On a mill with a
 rotary, they could be cut on one side of the part only. A turned setup cut the
@@ -21,10 +21,11 @@ other sides, but the program stopped for a re-clamp and wrote the rotary at 0.
   declares `setupIndex = true` when it reads them. A script that declares
   nothing is refused. LinuxCNC declares it.
 - Two setups of one clamping have no stop between them.
+- Each fixture of the first setup has a copy in the turned setup, or the program
+  is held with the names of those that have none. A copy is known by its shape
+  (facets, area, volume). Its place is the user's word, as for each fixture.
 - A project with an angle is written as version 119, so that an older CamCraft
   refuses the file. It would post the turned setup at 0.
-- 3D Pocket no longer takes the top face of the part as a floor when a turn
-  left that face 0.000001 mm or less under Top Z (the allowance of #5795).
 
 **Why.** The moves of the setup are upright. So canned cycles, arcs, the
 simulation, rest machining and the collision checks work with no new code, and
@@ -37,7 +38,8 @@ one thing only is new in the program: the angle.
 - *Work the angle out from the part alignment.* An alignment that the user
   turned by eye would turn a rotary. The angle must be a statement.
 - *Carry the fixtures round with the part.* A vise and a chuck turn in
-  different ways. The setup is refused until they stand where they belong.
+  different ways. #5436 asks for one hold whose fixtures follow the turn. This
+  change does not do that, and does not close that issue.
 
 **Limits.** One rotary, and it turns the part. Two rotaries, a head that
 tilts, and the other post scripts are later steps.

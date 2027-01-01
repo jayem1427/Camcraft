@@ -1,4 +1,5 @@
-//! The index angle of a setup (#5436 is the shared hold beside it): "the
+//! The index angle of a setup (#5436, a hold whose fixtures follow the turn,
+//! is a later step and not done here): "the
 //! same clamping as Setup1, with the rotary at 90 degrees". The part turns
 //! in the setup, so each kind that a turned setup takes works at the angle,
 //! and the program turns the rotary in place of a stop for a re-clamp.
@@ -23,7 +24,8 @@
 //!   origin, and the two setups state the same origin and the same offset.
 //!   An origin off the line is refused (#5325).
 //! - **Same clamping.** Base and indexed setup run on one machine and one
-//!   post, and the fixtures of the base hold the part in both.
+//!   post. The fixtures of the base hold the part in both, so the indexed
+//!   setup has a copy of each (`setup_index_fixtures`).
 //! - **Refuse what is not verified.** A head that tilts, a machine with more
 //!   than one rotary, and an operation that turns a rotary itself.
 
@@ -247,10 +249,11 @@ pub fn problem(world: &World, declared: Option<&str>) -> Option<String> {
     if let Some(off) = crate::posting::pivot_line::off_line(world, Some(&name)) {
         return Some(format!("{head}, but its WCS origin is {off:.3} mm from the line of {} - put the origin on the line", turn.rotary));
     }
-    let held = |s: &str| crate::fixture::tagged(world, Some(s)).len();
-    if held(&base) > 0 && held(&name) == 0 {
+    let missing = fixtures::missing(world, &base, &name);
+    if !missing.is_empty() {
         return Some(format!(
-            "{head}, and the fixtures of '{base}' hold the part there too, but '{name}' has none, so no check sees them - add them to '{name}' where they stand after the turn"
+            "{head}, and '{base}' holds the part there too, but '{name}' has no copy of {}, so no check sees it - add it to '{name}' where it stands after the turn",
+            missing.iter().map(|n| format!("'{n}'")).collect::<Vec<_>>().join(", ")
         ));
     }
     None
@@ -318,6 +321,9 @@ pub fn program_problems(world: &World) -> Vec<String> {
     }
     seen
 }
+
+#[path = "setup_index_fixtures.rs"]
+mod fixtures;
 
 #[cfg(test)]
 #[path = "setup_index_tests.rs"]
