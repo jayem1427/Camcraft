@@ -190,8 +190,8 @@ Three facts explain these numbers:
   face. The machine check and the post read this pose as A180.
 
 A tilted operation also takes a picked face or edge. It reads the pick
-along the tool axis: a floor must be square to the tool, and the two edges
-of a slot are the sides that the tool sees. This part uses typed slots
+along the tool axis, as the tool sees the part. A face that the tool sees
+only from its edge bounds no area and is refused. This part uses typed slots
 because the flats have no slot walls to pick. Two picks are refused on a
 tilted plane: a DXF sketch, and the edge of a Trace that follows an edge.
 The refusal is "a tilted plane cannot yet index a picked selection - pick a
