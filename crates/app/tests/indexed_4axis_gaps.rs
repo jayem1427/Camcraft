@@ -431,3 +431,51 @@ wanted! {
     e10_pocket_3d_at_a90: Pocket3D, "gap E10: 3D Pocket carries no tilt";
     e10_finish_3d_at_a90: Finish3D, "gap E10: 3D Finish carries no tilt";
 }
+
+/// The A90 pocket on its picked floor, with the plane anchored at `origin`
+/// and every height read from the model and the pick, `over` mm too deep.
+fn picked_pocket(origin: [f64; 3], over: f64) -> Result<Cut, String> {
+    let (world, mut h) = document(Opening::Square, Pose::Indexed, FOUR_AXIS);
+    let (mut p, tool) = params(OpType::Pocket);
+    *p.tilt_slot().expect("a pocket tilts") = Some(Tilt { origin, ..a90() });
+    if let OpParams::Pocket { clearance_z, retract_z, top_z, bottom_z, .. } = &mut p {
+        let top = |up: f64| Height::of(HeightReference::TopOfModel, up);
+        (*clearance_z, *retract_z, *top_z) = (top(25.0), Some(top(10.0)), top(0.0));
+        *bottom_z = Height::of(HeightReference::BottomOfSelection, -over);
+    }
+    let src = source(&world, Pose::Indexed, OpType::Pocket);
+    run(&world, &mut h, Pose::Indexed, "Cut", tool, src, p)?;
+    cut(&world, Pose::Indexed, "Cut")
+}
+
+/// The plane origin is the user's choice (the guide puts it on the face):
+/// it must not move the cut.
+#[test]
+#[ignore = "gap E9 (#5797): picks are refused under a tilt"]
+fn e9_the_plane_origin_does_not_move_a_picked_pocket() {
+    let want = made(OpType::Pocket, Pose::Upright, FOUR_AXIS).expect("the upright reference");
+    for origin in [[0.0; 3], [4.0, -HALF, 3.0]] {
+        let got = picked_pocket(origin, 0.0).unwrap_or_else(|e| panic!("origin {origin:?}: {e}"));
+        same_cut(OpType::Pocket, &want, &got);
+    }
+}
+
+/// The stock simulation does not judge a tilted program, so the operation
+/// itself must keep out of the finished part. Upright, a Pocket set under
+/// its floor is refused and a Contour stops at the floor; so at A90.
+#[test]
+#[ignore = "gap E9 (#5797): picks are refused under a tilt"]
+fn e9_a_cut_set_under_the_picked_floor_at_a90_stays_out_of_the_part() {
+    let why = picked_pocket([0.0; 3], 1.0).err().unwrap_or_default();
+    assert!(why.contains("below the selected pocket's floor"), "pocket 1 mm too deep: {why:?}");
+    let (world, mut h) = document(Opening::Square, Pose::Indexed, FOUR_AXIS);
+    let (mut p, tool) = params(OpType::Contour);
+    index(&mut p).expect("a contour tilts");
+    if let OpParams::Contour { bottom_z, .. } = &mut p {
+        *bottom_z = Height::fixed(FLOOR - 1.0);
+    }
+    let src = source(&world, Pose::Indexed, OpType::Contour);
+    run(&world, &mut h, Pose::Indexed, "Cut", tool, src, p).expect("the contour generates");
+    let low = extent(&cut(&world, Pose::Indexed, "Cut").expect("a safe contour"))[4];
+    assert!(low >= FLOOR - 1e-6, "the contour cuts {} mm into the floor", FLOOR - low);
+}
