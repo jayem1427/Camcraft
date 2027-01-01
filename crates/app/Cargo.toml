@@ -227,4 +227,7 @@ name = "turning"
 name = "world_init_race"
 
 [[test]]
+name = "indexed_4axis_gaps"
+
+[[test]]
 name = "i18n_prefs"
