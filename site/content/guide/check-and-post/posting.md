@@ -618,7 +618,7 @@ Offset rings on 1 area". The rings do not keep the optimal load: they
 open with a cut at the full tool width, at the feed set for the Adaptive
 load. Read the toolpath notes for each area and its reason. To post,
 change the area or the tool until the Adaptive plan cuts it, or cut the
-area with a Pocket operation and a feed for a full-width cut. A
+area with a Pocket operation on the Offset rings strategy and a feed for a full-width cut. A
 "Pass starts at" fallback on a Pocket or Offset operation stays advisory.
 
 For part-source Engrave and Trace, simulation accepts the intended mark

@@ -366,7 +366,7 @@ pub(super) fn said(w: &Warning, tool: &Named, depth: Option<f64>, u: Unit, more:
             Said { apart: format!("{hole_mm:.4}/{drill_mm:.4}"), ..said }.weighs(hole_mm - drill_mm)
         }
         Warning::StrategyFallback { cause: FallbackCause::Adaptive, .. } => {
-            say("fallback adaptive", "Adaptive did not fit in some areas, and offset rings cut them", "change the area or the tool, or use a Pocket operation", None)
+            say("fallback adaptive", "Adaptive did not fit in some areas, and offset rings cut them", "change the area or the tool, or use a Pocket operation on Offset rings", None)
         }
         Warning::StrategyFallback { cause: FallbackCause::PassStart, .. } => {
             say("fallback start", "the chosen start side did not fit in some areas, and the Auto order cut them", "", None)

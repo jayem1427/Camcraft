@@ -5,7 +5,7 @@ the cause `Adaptive` now holds the post (`Warning::blocks_post`). Its text
 says why and what to do: "... the rings do not keep the optimal load and
 open with a full-width cut, so the post is held - the notes name each area
 and why; to post, change the area or the tool until the Adaptive plan cuts
-it, or cut it with a Pocket operation and a feed for a full-width cut".
+it, or cut it with a Pocket operation on the Offset rings strategy and a feed for a full-width cut".
 The cause `PassStart` (a Pocket or Offset op whose "Pass starts at" side
 was cut in the Auto order) stays advisory: those are rings that the user
 chose. The Checks tab places the held warning in the "not judged" class,

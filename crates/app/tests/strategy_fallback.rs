@@ -51,7 +51,7 @@ fn held_text(at: usize) -> String {
     format!(
         "Adaptive fell back to Offset rings on 1 area from move {at}: the rings do not keep the optimal load and open with a full-width cut, \
          so the post is held - the notes name each area and why; to post, change the area or the tool until the Adaptive plan cuts it, \
-         or cut it with a Pocket operation and a feed for a full-width cut"
+         or cut it with a Pocket operation on the Offset rings strategy and a feed for a full-width cut"
     )
 }
 
