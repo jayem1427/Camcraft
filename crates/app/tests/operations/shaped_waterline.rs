@@ -356,23 +356,23 @@ fn a_bull_nose_waterline_plans_clear_at_its_stepdown_and_posts() {
 }
 
 /// Before #1531 the refusal named only the ball-nose; now it names the
-/// pattern that cuts with the tool, at creation and at a pattern edit.
+/// patterns that cut with the tool, at creation and at a pattern edit.
 #[test]
-fn another_pattern_refuses_a_flat_tool_and_names_waterline() {
+fn another_pattern_refuses_a_flat_tool_and_names_the_two_that_take_it() {
     let (world, mut h) = world_with("EM-0600-4FL");
     let src = SrcRef::Entity("step".into());
-    let Err(err) = CreateOperation::new(&world, "P", "EM-0600-4FL", src.clone(), finish(FinishPattern::Parallel, None))
+    let Err(err) = CreateOperation::new(&world, "P", "EM-0600-4FL", src.clone(), finish(FinishPattern::Scallop, None))
     else {
-        panic!("a flat end mill cannot cut the Parallel pattern");
+        panic!("a flat end mill cannot cut the Scallop pattern");
     };
     let msg = err.to_string();
-    assert!(msg.contains("Parallel pattern") && msg.contains("pick the Waterline pattern"), "{msg}");
+    assert!(msg.contains("Scallop pattern") && msg.contains("pick the Parallel pattern") && msg.contains("or the Waterline pattern"), "{msg}");
     let made = CreateOperation::new(&world, "WL", "EM-0600-4FL", src, finish(FinishPattern::Waterline, Some(1.0)));
     h.execute(&world, made.expect("Waterline takes the flat end mill"));
     let Err(err) = EditOperationParams::new(&world, "WL", finish(FinishPattern::Contour, Some(1.0))) else {
         panic!("a pattern edit meets the same door");
     };
-    assert!(err.to_string().contains("pick the Waterline pattern"), "{err}");
+    assert!(err.to_string().contains("or the Waterline pattern"), "{err}");
 }
 
 /// A flat or bull-nose Waterline needs a stated stepdown, and a ball
