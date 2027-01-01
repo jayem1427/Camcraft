@@ -27,6 +27,8 @@ pub enum ModelUser {
     Stock(String),
     /// A linked SolidCraft sketch that lies on the model, by its name.
     Sketch(String),
+    /// A profile that CamCraft drew from the model, by its name.
+    Drawn(String),
 }
 
 impl fmt::Display for ModelUser {
@@ -35,6 +37,7 @@ impl fmt::Display for ModelUser {
             ModelUser::Operation(label) => write!(f, "operation '{label}'"),
             ModelUser::Stock(key) => write!(f, "stock '{key}'"),
             ModelUser::Sketch(name) => write!(f, "its linked sketch '{name}'"),
+            ModelUser::Drawn(name) => write!(f, "'{name}', which is drawn from it"),
         }
     }
 }
@@ -53,6 +56,9 @@ impl ModelUser {
             ModelUser::Sketch(_) => {
                 format!("model '{name}' is used by {self} - delete that sketch first; nothing deleted")
             }
+            ModelUser::Drawn(_) => {
+                format!("model '{name}' is used by {self} - delete that profile first; nothing deleted")
+            }
         }
     }
 
@@ -63,7 +69,7 @@ impl ModelUser {
             ModelUser::Operation(_) => {
                 format!("profile '{name}' is used by {self} - remove its profile references first; nothing deleted")
             }
-            ModelUser::Stock(_) | ModelUser::Sketch(_) => {
+            ModelUser::Stock(_) | ModelUser::Sketch(_) | ModelUser::Drawn(_) => {
                 format!("profile '{name}' is used by {self} - change that stock's source first; nothing deleted")
             }
         }
@@ -118,7 +124,11 @@ pub fn user_of(world: &World, name: &str) -> Option<ModelUser> {
             return Some(ModelUser::Stock(key));
         }
     }
-    crate::part_sketch::of_model(world, name).into_iter().next().map(|(sketch, _)| ModelUser::Sketch(sketch))
+    crate::part_sketch::of_model(world, name)
+        .into_iter()
+        .next()
+        .map(|(sketch, _)| ModelUser::Sketch(sketch))
+        .or_else(|| crate::drawn::of_model(world, name).map(ModelUser::Drawn))
 }
 
 /// The first from-model stock that is a copy of `name`: it changes with that model.

@@ -71,6 +71,11 @@ pub(crate) fn profile_view(world: &World, name: &str) -> Option<Value> {
             "id": p.feature,
             "problem": crate::part_sketch::problem(world, name, &profile),
         })),
+        // What CamCraft drew the profile from; null on every other one.
+        "drawn": profile.drawn.as_deref().map(|d| json!({
+            "drawing": crate::project::DrawSpecDto::from(d.spec.clone()),
+            "problem": crate::drawn::problem(world, name, &profile),
+        })),
     }))
 }
 

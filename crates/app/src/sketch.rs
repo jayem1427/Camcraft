@@ -19,6 +19,8 @@
 //!   a setup's part alignment does not move it.
 //! - **A linked SolidCraft sketch lies on its part instead**
 //!   (`part_sketch`), at its own height; the stock does not move it.
+//! - **A profile drawn from a part** (`drawn`) has no place once the part, the
+//!   stock or the tool is not what it was drawn from.
 //! - **No stock, no place.** A profile on the stock whose setup has no stock has no
 //!   world placement ([`world_pose`] is `None`); nothing guesses one.
 
@@ -183,15 +185,18 @@ fn turned_model_face(mesh: &[Triangle], alignment: Option<Location>, at: Locatio
 /// for a linked sketch that cannot be cut where it is ([`no_pose`] says why).
 #[must_use]
 pub fn world_pose(world: &World, entity: &Entity) -> Option<Location> {
-    let on_part = sketch_of(world, entity)?.part.is_some();
-    view_pose(world, entity).filter(|at| !on_part || crate::part_sketch::is_level(*at))
+    let sketch = sketch_of(world, entity)?;
+    if crate::drawn::is_out_of_date(world, &sketch) {
+        return None;
+    }
+    view_pose(world, entity).filter(|at| sketch.part.is_none() || crate::part_sketch::is_level(*at))
 }
 
 /// Why the profile `name` has no [`world_pose`], for a refusal.
 #[must_use]
 pub fn no_pose(world: &World, name: &str) -> String {
     find(world, name)
-        .and_then(|(_, sketch)| crate::part_sketch::problem(world, name, &sketch))
+        .and_then(|(_, sketch)| crate::part_sketch::problem(world, name, &sketch).or_else(|| crate::drawn::problem(world, name, &sketch)))
         .unwrap_or_else(|| format!("DXF profile '{name}' has no stock to lie on - set up stock first"))
 }
 

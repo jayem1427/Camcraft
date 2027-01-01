@@ -83,6 +83,7 @@ mod model_group_transform_tools;
 mod sketch_tools;
 mod sketch_recipe_tools;
 mod linked_sketch_tools;
+mod draw_tools;
 mod svg_tools;
 // #3072: typed text in an outline font as a profile of closed shapes.
 mod outline_text_tools;

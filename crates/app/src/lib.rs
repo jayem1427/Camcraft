@@ -227,6 +227,9 @@ pub use camcraft_geometry::sketch_recipe;
 pub use camcraft_geometry::dxf;
 // #5146: the drawing types the sketch and profile code holds, for app and ui callers.
 pub use camcraft_geometry::drawing;
+pub use camcraft_geometry::part_paths;
+// Profiles that CamCraft draws from a part: a clearing spiral, an outline.
+pub mod drawn;
 pub mod part_sketch;
 pub mod sketch;
 // #4476: hole patterns on the stock - the door of MCP and the Stock page.

@@ -62,6 +62,10 @@ pub struct SketchDto {
     /// on every profile that lies on the stock.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<super::PartSketchDto>,
+    /// What CamCraft drew the profile from (`drawn_dto`); absent on every
+    /// other profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drawn: Option<super::DrawnDto>,
 }
 
 /// One primitive, mm and radians; `layer` indexes `SketchDto::layers`.
@@ -106,6 +110,7 @@ pub(super) fn collect(world: &World, entity: &flecs_ecs::prelude::Entity) -> Opt
         skipped: data.summary().skipped.clone(),
         recipe: sketch.recipe.map(super::RecipeDto::from),
         part: sketch.part.as_deref().map(super::PartSketchDto::from),
+        drawn: sketch.drawn.as_deref().map(super::DrawnDto::from),
     })
 }
 
@@ -186,7 +191,14 @@ fn read(name: &str, dto: &SketchDto) -> Result<Sketch, ProjectError> {
         Some(part) => Some(std::sync::Arc::new(part.read(data.primitives().len()).map_err(bad)?)),
         None => None,
     };
-    Ok(Sketch { setup: dto.setup.clone(), data: std::sync::Arc::new(data), recipe, part })
+    if dto.drawn.is_some() && (recipe.is_some() || part.is_some()) {
+        return Err(bad("it is drawn from a part and from something else too".into()));
+    }
+    let drawn = match &dto.drawn {
+        Some(drawn) => Some(std::sync::Arc::new(drawn.read().map_err(bad)?)),
+        None => None,
+    };
+    Ok(Sketch { setup: dto.setup.clone(), data: std::sync::Arc::new(data), recipe, part, drawn })
 }
 
 /// Every profile of the file, by name, read before any world write.

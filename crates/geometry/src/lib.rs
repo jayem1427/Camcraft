@@ -64,6 +64,7 @@ pub mod sketch_data;
 // #4581: move chains between layers, split a drawing of several parts.
 pub mod sketch_edit;
 // #3194: shapes stated by their dimensions, compiled to sketch outlines.
+pub mod part_paths;
 pub mod sketch_recipe;
 // #1880: SVG drawings read as the same 2D primitives as DXF ones.
 pub mod svg;

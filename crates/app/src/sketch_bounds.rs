@@ -41,6 +41,21 @@ impl StockFootprint {
     }
 }
 
+/// The corners of the stock's outline on its top face, a convex shape; a round
+/// stock gives a polygon that holds the whole circle.
+pub(crate) fn stock_corners(world: &World, declared: Option<&str>) -> Option<Vec<Point2>> {
+    const SIDES: u32 = 64;
+    Some(match stock_footprint(world, declared)? {
+        StockFootprint::Box { min, max } => {
+            vec![Point2::new(min[0], min[1]), Point2::new(max[0], min[1]), Point2::new(max[0], max[1]), Point2::new(min[0], max[1])]
+        }
+        StockFootprint::Circle { radius } => {
+            let r = radius / (PI / f64::from(SIDES)).cos();
+            (0..SIDES).map(|k| TAU * f64::from(k) / f64::from(SIDES)).map(|a| Point2::new(r * a.cos(), r * a.sin())).collect()
+        }
+    })
+}
+
 fn stock_footprint(world: &World, declared: Option<&str>) -> Option<StockFootprint> {
     let stock = crate::setup::stock_entity(world, declared)?;
     let shape = model::stock_def_of(world, &stock)?;

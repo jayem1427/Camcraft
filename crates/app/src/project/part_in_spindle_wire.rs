@@ -120,7 +120,9 @@ pub(super) fn written_version(entities: &[EntityDto]) -> u32 {
     // A feed that nobody gave, on another kind than a Face, steps above it.
     let feeds = super::open_feeds_version::written(proposed, entities);
     // A linked SolidCraft sketch steps above every other step.
-    super::part_sketch_dto::written(feeds, entities)
+    let linked = super::part_sketch_dto::written(feeds, entities);
+    // A profile that CamCraft drew from a part steps above it.
+    super::drawn_dto::written(linked, entities)
 }
 
 /// #1449: the operation's saved approach says "pre-drilled only", on any

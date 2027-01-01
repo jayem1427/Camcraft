@@ -288,6 +288,19 @@ pub struct Sketch {
     /// The SolidCraft sketch this profile is (`crate::part_sketch`): it then
     /// lies on its part, not on the stock. `None` on every other profile.
     pub part: Option<std::sync::Arc<PartSketch>>,
+    /// What CamCraft drew this profile from (`crate::drawn`): the shape of a
+    /// part at a depth. `None` on every other profile.
+    pub drawn: Option<std::sync::Arc<Drawn>>,
+}
+
+/// What a profile that CamCraft drew from a part was drawn from. Written only
+/// by `DrawOnPart`, `RedrawOnPart` and the project loader.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Drawn {
+    pub spec: crate::drawn::DrawSpec,
+    /// The digest of the part, the stock and the tool as they were drawn from
+    /// (`drawn::inputs`): a different one now and nothing is cut from this.
+    pub inputs: u64,
 }
 
 /// What links a profile to the SolidCraft sketch it was read from. Written

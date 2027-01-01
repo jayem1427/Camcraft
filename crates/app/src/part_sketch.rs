@@ -59,6 +59,7 @@ pub fn linked(model: &str, setup: Option<String>, from: &DesignSketch) -> Option
             curve_ids: from.curve_ids.clone(),
             lost: None,
         })),
+        drawn: None,
     })
 }
 
@@ -105,6 +106,9 @@ pub fn problem(world: &World, name: &str, sketch: &Sketch) -> Option<String> {
 /// The refusal for an edit that would part the profile from its design.
 #[must_use]
 pub fn edit_refusal(name: &str, sketch: &Sketch) -> Option<String> {
+    if let Some(drawn) = sketch.drawn.as_deref() {
+        return Some(crate::drawn::edit_refusal(name, drawn));
+    }
     sketch.part.as_deref().map(|part| {
         format!(
             "'{name}' is a SolidCraft sketch of '{}': it lies on the part and follows the design - change it in SolidCraft and save",
