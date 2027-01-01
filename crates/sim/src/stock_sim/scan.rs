@@ -258,7 +258,7 @@ pub(super) fn envelope_scan_lift(
     // between two passes, and what stands outside every ball there is
     // the spacing's own scallop - unless no ball could touch the point
     // at all (a crease narrower than the ball), which is excused.
-    let lat = super::ridge_scan::Lattice { part: &part, x0, y0, cell, nx, ny };
+    let lat = super::ridge_scan::Lattice { part: &part, x0, y0, cell, nx, ny, scope };
     let ridge = super::ridge_scan::ridge_rest(facets, &segs, &arcs, &rings, &lat, (r, tol, floor, skin));
     rep.rest_mm = ridge.rest_mm;
     if let Some(at) = ridge.rest_at

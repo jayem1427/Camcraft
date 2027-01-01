@@ -2,7 +2,7 @@
 //! Provenance: our own project grammar and command validation rules.
 
 use super::*;
-use crate::cut_recipe::{ADAPTIVE_FLOOR_VERSION, FLOOR_STOCK_VERSION, PARAMS_STEP_VERSION};
+use crate::cut_recipe::{ADAPTIVE_FLOOR_VERSION, FINISH_SLOPE_VERSION, FLOOR_STOCK_VERSION, PARAMS_STEP_VERSION};
 
 /// A `ParamsDto` key whose presence steps the project file version and the
 /// cut recipe library version (#10006).
@@ -59,6 +59,7 @@ pub(crate) const PARAMS_STEPS: &[ParamsStep] = &[
     ParamsStep { key: "picks.tabs", project_version: super::contour_tab_version::CONTOUR_TAB_PROJECT_VERSION, recipe_version: PARAMS_STEP_VERSION, check: has_tab_positions },
     ParamsStep { key: "deep_peck", project_version: super::deep_peck_version::DEEP_PECK_PROJECT_VERSION, recipe_version: PARAMS_STEP_VERSION, check: has_deep_peck },
     ParamsStep { key: "adaptive2_d.floor_stock", project_version: super::adaptive_floor_version::ADAPTIVE_FLOOR_PROJECT_VERSION, recipe_version: ADAPTIVE_FLOOR_VERSION, check: super::adaptive_floor_version::needs },
+    ParamsStep { key: "finish3d.slope_from and slope_to", project_version: super::finish_slope_version::FINISH_SLOPE_PROJECT_VERSION, recipe_version: FINISH_SLOPE_VERSION, check: super::finish_slope_version::needs },
 ];
 
 /// Select the version that can represent all records in the document.

@@ -163,7 +163,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
             fill_openings,
             gap_link,
             waterlines,
-            chord_tolerance, stock_to_leave, stepdown, pass_start, picks: _, boundary_pass, boundary_feed, holder_tilt,
+            chord_tolerance, stock_to_leave, stepdown, pass_start, picks: _, boundary_pass, boundary_feed, holder_tilt, slope_from, slope_to,
         } => {
             if tab == SEC_HEIGHTS {
                 height_editor(
@@ -310,6 +310,12 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                     if !*waterlines {
                         consequence(ui, "Steep flanks (>45 deg) stay uncut - only the shallow pass cuts. Check rest material downstream.");
                     }
+                }
+                prop_row(ui, "Slope from", |ui| num_unit_row(ui, slope_from, "°"));
+                prop_row(ui, "Slope to", |ui| num_unit_row(ui, slope_to, "°"));
+                hint(ui, "Degrees from horizontal: 0 is flat ground, 90 a vertical wall. The pass cuts only where the ball touches ground between the two; 0 to 90 is the whole part. Use two operations, such as 0 to 40 and 40 to 90, for a different tool or spacing on the steep ground");
+                if let Some(why) = (camcraft_app::finishing3d::SlopeRange { from: *slope_from, to: *slope_to }).refusal() {
+                    consequence(ui, &why);
                 }
                 // The land model (#1196): Off is the model itself.
                 auto_opt(ui, "Fill openings", "Off", fill_openings, "model surface", auto_seed(kind, AutoField::FillOpenings, SeedInputs::new()), |ui, d| num(ui, u, d));

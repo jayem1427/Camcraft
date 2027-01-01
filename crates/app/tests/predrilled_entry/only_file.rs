@@ -108,7 +108,9 @@ fn each_key_steps_the_file_to_its_own_version_and_both_keys_to_the_higher_one() 
     const { assert!(project::PART_SKETCH_PROJECT_VERSION > project::SETUP_INDEX_PROJECT_VERSION) };
     // The step of the 2D Adaptive floor stock (v121) stands above it.
     const { assert!(project::ADAPTIVE_FLOOR_PROJECT_VERSION > project::PART_SKETCH_PROJECT_VERSION) };
-    assert_eq!(project::NEWEST_PROJECT_VERSION, project::ADAPTIVE_FLOOR_PROJECT_VERSION);
+    // The step of the 3D Finish slope range (v122) stands above it.
+    const { assert!(project::FINISH_SLOPE_PROJECT_VERSION > project::ADAPTIVE_FLOOR_PROJECT_VERSION) };
+    assert_eq!(project::NEWEST_PROJECT_VERSION, project::FINISH_SLOPE_PROJECT_VERSION);
     let saved = |p: OpParams| {
         let (world, mut h) = world();
         create(&world, &mut h, "P1", "EM-0400-2FL", p);

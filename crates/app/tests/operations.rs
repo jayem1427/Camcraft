@@ -4329,7 +4329,7 @@ fn finish_params(top_z: f64, bottom_z: f64, tolerance: f64) -> OpParams {
         stepdown: None,
         picks: Default::default(),
         boundary_pass: false,
-        boundary_feed: None,
+        boundary_feed: None, slope_from: 0.0, slope_to: 90.0,
     }
 }
 

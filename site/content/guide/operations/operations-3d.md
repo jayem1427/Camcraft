@@ -329,6 +329,7 @@ Protected items stay highlighted while the operation is selected.
 | Passes | Ramp angle (when ramping) | 45° |
 | Passes | Steep stepover (Steep and shallow only) | Auto |
 | Passes | Reference ball (Pencil only) | None: every concave corner |
+| Passes | Slope from / Slope to | 0° / 90°: every slope |
 | Feeds | Boundary pass first (Parallel only) | off |
 | Feeds | Boundary feed (with the boundary pass) | Auto: the operation's feed |
 
@@ -396,6 +397,18 @@ note. A bull-nose cannot form an inside corner tighter than its corner radius:
 the stock left there is named and holds the post, as with Waterline. Boundary
 settings, picked faces, start and exit points, ramps and **Stock to leave**
 need a ball-nose.
+
+**Slope from** and **Slope to** limit the pass to ground between the two
+slopes, in degrees from horizontal: 0 is flat ground and 90 is a vertical
+wall. The pass keeps each cut whose ball touches ground of the range, and the
+pattern keeps its own rules in the range: with Parallel and the rings on, 30
+to 90 cuts a 40° face with lines and a 55° face with rings. Use two
+operations, such as 0 to 40 and 40 to 90, to give the steep ground its own
+tool or stepover. A face at the limit is cut by both. Ground outside the
+range is not reported as uncut; give it an operation of its own. The limits
+must be 0 or more, 90 or less, and rising. The range needs a ball-nose, and
+does not run with **Boundary pass first**. The cuts outside the range are
+taken out of the finished path, so the tool can lift more often at a border.
 
 **Fill openings** is **Off** by default: the path follows the model,
 holes and all. Give it a width, and closed holes and pockets that a disk of

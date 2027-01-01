@@ -1,4 +1,4 @@
-//! Conditional project-file version (v98; v120 on a 2D Adaptive) and round-trip tests for #4718 floor stock.
+//! Conditional project-file version (v98; v121 on a 2D Adaptive) and round-trip tests for #4718 floor stock.
 
 use camcraft_app::commands::{AddTool, CreateOperation, History, SetStock};
 use camcraft_app::model;
@@ -21,7 +21,7 @@ fn catalog_tool(name: &str) -> Tool {
 fn floor_stock_project_version_is_conditional_and_round_trips() {
     const TOOL: &str = "EM-0400-2FL";
     assert_eq!(project::FLOOR_STOCK_PROJECT_VERSION, 98);
-    assert_eq!(project::ADAPTIVE_FLOOR_PROJECT_VERSION, 120);
+    assert_eq!(project::ADAPTIVE_FLOOR_PROJECT_VERSION, 121);
     for kind in [OpType::Face, OpType::Contour, OpType::Pocket, OpType::Adaptive2D] {
         for allowance in [0.0, -0.0, 0.5, -0.5] {
             let world = new_world();

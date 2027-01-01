@@ -61,6 +61,8 @@ pub(super) static FINISH3D: &[Group] = &[
             param("steep_stepover", "Steep stepover"),
             param("pencil_reference", "Reference ball"),
             param("waterlines", "Steep flanks"),
+            param("slope_from", "Slope from"),
+            param("slope_to", "Slope to"),
             param("fill_openings", "Fill openings"),
             param("holder_tilt", "Holder tilt"),
             param("tolerance", "Cusp height"),

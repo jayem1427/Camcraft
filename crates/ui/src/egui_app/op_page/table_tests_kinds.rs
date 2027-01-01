@@ -45,6 +45,8 @@ fn each_field_of_a_finish3d_has_a_control() {
         picks: _,
         boundary_pass: _,
         boundary_feed: _,
+        slope_from: _,
+        slope_to: _,
     } = seed_params(OpType::Finish3D.ordinal())
     else {
         panic!("the seed of a 3D Finish is a 3D Finish");
@@ -52,7 +54,7 @@ fn each_field_of_a_finish3d_has_a_control() {
     let names = [
         "pattern", "stock_to_leave", "direction_angle", "stepover", "tolerance", "chord_tolerance", "clearance_z", "retract_z", "top_z", "bottom_z", "feed",
         "plunge_feed", "climb", "ramp", "min_step", "ramp_angle", "entry_ramp", "steep_stepover", "pencil_reference", "fill_openings",
-        "gap_link", "waterlines", "stepdown", "pass_start", "holder_tilt", "picks", "boundary_pass", "boundary_feed",
+        "gap_link", "waterlines", "stepdown", "pass_start", "holder_tilt", "picks", "boundary_pass", "boundary_feed", "slope_from", "slope_to",
     ];
     each_field_has_a_control(OpType::Finish3D, "finish3d", &names);
     let k = OpType::Finish3D;

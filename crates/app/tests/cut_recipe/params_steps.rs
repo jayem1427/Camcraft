@@ -153,13 +153,28 @@ fn highest_version_wins_with_spindle_rpm_and_in_mixed_libraries() {
     }
 }
 
+/// A slope range on a 3D Finish steps the library to version 7: an older
+/// release drops it, and the recipe then cuts every slope.
+#[test]
+fn a_slope_range_steps_the_library_to_version_7() {
+    for (key, limit) in [("slope_from", 40.0), ("slope_to", 30.0)] {
+        let keyed = with_json_patch(OpType::Finish3D, key, |v| v["finish3d"][key] = json!(limit));
+        let text = cut_recipe::to_text(&[plain(OpType::Finish3D, "plain"), keyed.clone()]).expect("write");
+        assert_eq!((version_of(&text), cut_recipe::FINISH_SLOPE_VERSION), (7, 7), "{key}");
+        assert_eq!(cut_recipe::parse(&text).expect("parse")[1], keyed, "{key}");
+    }
+    let text = cut_recipe::to_text(&[plain(OpType::Finish3D, "plain")]).expect("write");
+    assert_eq!(version_of(&text), cut_recipe::VERSION);
+    assert!(!text.contains("slope_"), "{text}");
+}
+
 #[test]
 fn version_above_newest_is_refused_naming_supported_versions() {
     let text = cut_recipe::to_text(&[plain(OpType::Face, "f")]).expect("write");
     let mut doc: Value = serde_json::from_str(&text).expect("json");
-    doc["version"] = json!(7);
+    doc["version"] = json!(8);
     let err = cut_recipe::parse(&doc.to_string()).expect_err("v7 refused");
-    assert_eq!(err, "cut recipe library version Some(7) is not 1, 2, 3, 4, 5 or 6");
+    assert_eq!(err, "cut recipe library version Some(8) is not 1, 2, 3, 4, 5, 6 or 7");
 }
 
 #[test]

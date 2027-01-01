@@ -89,6 +89,7 @@ fn refusal(params: &OpParams, job: &Job, off: Unsupported) -> Option<String> {
         (chord_tolerance.is_some(), "with a stated chord tolerance - set it to Auto"),
         // #5623: the tilt turns the tool about a ball's centre; this tool has none.
         (holder_tilt.is_some(), "with a holder tilt, which needs a ball-nose tool - set it to Off"),
+        (super::finish_slope::of(params).is_some(), "with a slope range - set it to 0 to 90"),
         (*boundary_pass, "with the boundary pass - turn it off"),
         (off.area_controls, "inside area controls - reset them"),
         (off.picked_faces, "on picked faces - clear the picks"),

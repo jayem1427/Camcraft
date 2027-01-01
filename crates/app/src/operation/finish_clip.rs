@@ -20,7 +20,7 @@ use super::*;
 use crate::cl::{Move, MoveKind};
 
 #[path = "finish_clip_arcs.rs"]
-mod arcs;
+pub(super) mod arcs;
 
 /// Below this (mm^2) the centre area is nothing.
 const AREA_EPS: f64 = 1e-4;
@@ -208,11 +208,17 @@ fn runs(path: &Toolpath, allow: &Region, tol: f64) -> Vec<Vec<Move>> {
 /// along `finish_entry::ramp_into` where it fits. A path left with no cut at all
 /// refuses by name.
 pub(super) fn clip_path(path: Toolpath, allow: &Region, fp: &Finish3DParams, ramp_top: f64) -> Result<Toolpath, GenError> {
+    let kept = runs(&path, allow, fp.tolerance);
+    relink(path, kept, fp, ramp_top).ok_or_else(|| GenError::Empty("the Boundary settings leave none of the finishing path inside the area - relax them".into()))
+}
+
+/// The kept `runs` of `path` joined by the links of [`clip_path`]; `None` with no cut left.
+pub(super) fn relink(path: Toolpath, runs: Vec<Vec<Move>>, fp: &Finish3DParams, ramp_top: f64) -> Option<Toolpath> {
     let clearance = fp.clearance_z;
     let mut out: Vec<Move> = Vec::with_capacity(path.moves.len());
     let mut pos: Option<Point3> = None;
     let mut kept = 0usize;
-    for run in runs(&path, allow, fp.tolerance) {
+    for run in runs {
         let Some(first) = run.first() else { continue };
         let ramp = (fp.entry_ramp && ramp_top.is_finite())
             .then(|| super::finish_entry::ramp_into(&run, ramp_top, fp.ramp_angle, fp.tolerance.min(crate::geo2d::ARC_TOL)))
@@ -231,16 +237,14 @@ pub(super) fn clip_path(path: Toolpath, allow: &Region, fp: &Finish3DParams, ram
         out.extend(run);
     }
     if kept == 0 {
-        return Err(GenError::Empty(
-            "the Boundary settings leave none of the finishing path inside the area - relax them".into(),
-        ));
+        return None;
     }
     if let Some(p) = pos
         && p.z < clearance
     {
         out.push(Move { rotary: None, kind: MoveKind::Rapid, from: p, to: Point3::new(p.x, p.y, clearance), feed: None, arc: None, axis: None });
     }
-    Ok(Toolpath { moves: out, cycles: path.cycles, notes: path.notes, comps: path.comps, threads: Vec::new(), probes: path.probes, breaks: path.breaks, plasma: path.plasma, skipped: path.skipped, lost: path.lost })
+    Some(Toolpath { moves: out, cycles: path.cycles, notes: path.notes, comps: path.comps, threads: Vec::new(), probes: path.probes, breaks: path.breaks, plasma: path.plasma, skipped: path.skipped, lost: path.lost })
 }
 
 #[cfg(test)]
