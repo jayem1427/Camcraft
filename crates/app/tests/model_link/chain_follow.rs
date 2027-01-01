@@ -167,7 +167,7 @@ fn a_chain_pick_that_cannot_follow_stays_is_named_and_is_refused_at_generate() {
 }
 
 #[test]
-fn a_carried_chain_and_a_model_without_a_record_behave_as_today() {
+fn a_carried_chain_is_silent_and_a_lost_chain_without_names_is_only_reported() {
     // The x = -20 top edge keeps its id, and its pick.
     let world = part_world(Some(plain(&block(40.0))));
     let left = left_edge(&world);
@@ -190,7 +190,7 @@ fn a_carried_chain_and_a_model_without_a_record_behave_as_today() {
     assert_eq!(src_of(&world, OP), vec![on_part(left)]);
     assert!(report.is_empty() && review_of(&world, OP).is_empty());
 
-    // No record on the old model: nothing follows, the phrase is today's.
+    // No record on the old model: nothing follows, and the lost chain is named.
     let world = part_world(None);
     let front = front_edge(&world);
     land_op(
@@ -210,15 +210,17 @@ fn a_carried_chain_and_a_model_without_a_record_behave_as_today() {
         Some(reversed(&block(50.0), None)),
     );
     assert_eq!(src_of(&world, OP), vec![on_part(front)]);
-    assert!(report.is_empty() && review_of(&world, OP).is_empty());
-    assert!(!summary.contains("pick"), "{summary}");
+    assert!(report.followed.is_empty() && review_of(&world, OP).is_empty());
+    assert_eq!((report.lost.len(), report.lost[0].kind), (1, "edge"));
+    assert!(summary.contains("1 pick could not follow: edge in '"), "{summary}");
 
     // An update with no record (an STL, a STEP): nothing follows.
     let (world, mut h) = contoured();
     let front = front_edge(&world);
     let (report, _) = reimport(&world, &mut h, block(50.0), None);
     assert_eq!(src_of(&world, OP), vec![on_part(front)]);
-    assert!(report.is_empty() && review_of(&world, OP).is_empty());
+    assert!(report.followed.is_empty() && review_of(&world, OP).is_empty());
+    assert_eq!((report.lost.len(), report.lost[0].kind), (1, "edge"));
 }
 
 #[test]

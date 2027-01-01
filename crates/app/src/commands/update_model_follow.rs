@@ -7,14 +7,19 @@
 //!
 //! ## The law here
 //!
-//! - The follow runs only when the old model and the new mesh both hold a
-//!   source face record, and only from `UpdateModel::with_source_faces` -
+//! - A pick follows only when the old model and the new mesh both hold a
+//!   source face record. The plan runs only from `UpdateModel::with_source_faces` -
 //!   the step that brings the new record - never from `UpdateModel::new`.
 //! - It rewrites only `Face`, `Patch` and `Chain` picks on this model,
 //!   stored inside operations (`stores`); a carried pick is untouched. A
 //!   chain follows the faces its edges join (#4215, `chains`). Setup WCS
 //!   and alignment picks, fixture-locate picks and electrodes are not
 //!   followed (D7).
+//! - With no source face record on one side (a STEP, STL or OBJ model)
+//!   nothing follows and no operation changes, but each pick that the old
+//!   model had and the new one does not is reported lost (`missing`). The
+//!   question is the one the stale check asks (`PickIds`), on the pick
+//!   graph of each mesh, so the report and the refusal agree.
 //! - It is visible, never assumed (`revision`'s law): each operation with
 //!   a followed pick gets one `needs_review` line, which holds the post
 //!   until the user marks the operation reviewed; each pick that could
@@ -33,9 +38,11 @@ use crate::geometry::Triangle;
 use crate::geometry::feature;
 use crate::model;
 use crate::operation::FeatureSel;
+use crate::pick::SourcePartition;
 use crate::schema::{Operation, OperationMeta};
 
 mod chains;
+mod missing;
 mod report;
 mod stores;
 
@@ -54,8 +61,7 @@ struct OpChange {
     next_meta: OperationMeta,
 }
 
-/// An operation that holds a `Face`, `Patch` or `Chain` pick on the
-/// model, as it stood at construction: key, label, definition and meta.
+/// An operation that holds a pick on the model, as it stood at construction: key, label, definition and meta.
 type Held = (String, String, Operation, OperationMeta);
 
 /// The follow of one `UpdateModel`: the snapshot taken at construction,
@@ -63,6 +69,10 @@ type Held = (String, String, Operation, OperationMeta);
 #[derive(Default)]
 pub(crate) struct Follow {
     old: Option<Arc<SourceFaces>>,
+    /// The source faces of the old facets, for the ids of its edge picks.
+    old_part: Option<SourcePartition>,
+    /// The last plan had no names to follow on one side.
+    nameless: bool,
     held: Vec<Held>,
     changes: Vec<OpChange>,
     report: FollowReport,
@@ -70,29 +80,24 @@ pub(crate) struct Follow {
 
 impl Follow {
     /// Snapshot the old record of model `name` and every operation that
-    /// holds a `Face`, `Patch` or `Chain` pick on it. A model with no record
-    /// snapshots nothing: no follow can come of it.
+    /// holds a pick on it.
     pub(crate) fn snapshot(world: &World, name: &str) -> Self {
         let Some(entity) = model::find_by_name(world, name) else {
-            return Self::default();
-        };
-        let Some(old) = crate::source_faces::of(world, &entity) else {
             return Self::default();
         };
         let held = crate::setup::operation_order(world)
             .into_iter()
             .filter_map(|(key, e)| {
                 let op = model::stored_operation_of(world, &e)?;
-                let holds =
-                    stores::holds_face_pick(&op, name) || chains::holds_chain_pick(&op, name);
-                holds.then(|| {
+                stores::holds_pick(&op, name).then(|| {
                     let label = model::operation_label(world, &key, &e);
                     (key, label, op, model::operation_meta_of(world, &e))
                 })
             })
             .collect();
         Follow {
-            old: Some(old),
+            old: crate::source_faces::of(world, &entity),
+            old_part: crate::pick::source_partition(world, &entity),
             held,
             ..Self::default()
         }
@@ -100,7 +105,9 @@ impl Follow {
 
     /// Decide the follow from the old facets to the new ones, with the
     /// new record. Called again, it starts over. Nothing follows unless
-    /// both records tile the facets they ride.
+    /// both records tile the facets they ride. When they do not, the picks
+    /// that are gone are reported instead, and [`Follow::with_partition`]
+    /// may make that report again.
     pub(crate) fn plan(
         &mut self,
         name: &str,
@@ -110,19 +117,50 @@ impl Follow {
     ) {
         self.changes.clear();
         self.report = FollowReport::default();
+        self.nameless = !self.by_name(name, old_facets, new_facets, new);
+        if self.nameless {
+            let part = new.cloned().map(SourcePartition::of_names);
+            self.report.lost = self.missing(name, old_facets, new_facets, part.as_ref());
+        }
+    }
+
+    /// The B-rep faces of the new mesh arrived (a STEP import states them
+    /// after the names): they decide the ids of its edge picks (#6582), so
+    /// a report made without them is made again.
+    pub(crate) fn with_partition(
+        &mut self,
+        name: &str,
+        old_facets: Option<&Arc<[Triangle]>>,
+        new_facets: &Arc<[Triangle]>,
+        part: &SourcePartition,
+    ) {
+        if self.nameless {
+            self.report.lost = self.missing(name, old_facets, new_facets, Some(part));
+        }
+    }
+
+    /// The follow by SolidCraft name. `false`: one side has no names that
+    /// can be read, and nothing was decided.
+    fn by_name(
+        &mut self,
+        name: &str,
+        old_facets: Option<&Arc<[Triangle]>>,
+        new_facets: &Arc<[Triangle]>,
+        new: Option<&Arc<SourceFaces>>,
+    ) -> bool {
         let (Some(old), Some(new), Some(old_facets)) =
             (self.old.as_deref(), new.map(Arc::as_ref), old_facets)
         else {
-            return;
+            return false;
         };
         if self.held.is_empty() {
-            return;
+            return true;
         }
         if !old.tiles(old_facets.len()) || !new.tiles(new_facets.len()) {
             tracing::warn!(
                 "model '{name}': a source face record does not tile its facets; no pick follows by name"
             );
-            return;
+            return false;
         }
         // Built here, not from the features caches: the record names facets
         // by position, and this read needs no memo. The ids come out the
@@ -133,7 +171,7 @@ impl Follow {
             feature::features_of_facets(new_facets),
         );
         let (Some(ra), Some(rb)) = (Revision::new(&fa, old), Revision::new(&fb, new)) else {
-            return;
+            return false;
         };
         let mut chain_follow =
             chains::Chains::new((&fa, &old_facets[..], old), (&fb, &new_facets[..], new));
@@ -216,6 +254,7 @@ impl Follow {
             followed: followed_all,
             lost,
         };
+        true
     }
 
     /// `true`: land the followed picks and the review lines (apply);

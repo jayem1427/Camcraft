@@ -243,6 +243,10 @@ re-import report names it (an edge as, for example, `edge 'F2:bottom |
 F2:side:a'`), the operation reads as needing review, and generation still
 refuses the lost pick by name.
 
+A STEP, STL or OBJ file has no such names, so a pick stays only while its
+own geometry is unchanged. The re-import report names each pick that the
+new file lost, with its operation. Pick those again.
+
 **Save As** into another folder keeps each relative link on the same file.
 Before the save, CamCraft writes each relative link again relative to the
 new folder (`parts/x.stl` saved from `old/` into `new/` becomes

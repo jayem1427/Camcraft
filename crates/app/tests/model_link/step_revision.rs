@@ -3,7 +3,8 @@
 //! (`follow`, `chain_follow`); a STEP file has none, so a pick lives only
 //! while the geometry it hashes stands still. These pins are the map of that,
 //! over the real linked-file route (`LinkedModelUpdate`): a pick survives or
-//! it is lost, never a pick of a different feature, and what the user is told.
+//! it is lost, never a pick of a different feature, and the import names each
+//! lost pick.
 //!
 //! The `#[ignore]`d tests at the end state the behaviour wanted instead. They
 //! fail today; run them with `-- --ignored step_revision`.
@@ -225,11 +226,10 @@ fn a_moved_cad_origin_loses_every_pick() {
 }
 
 /// The lost pick is refused by name at generate and the operation is Stale,
-/// so nothing wrong posts. But the re-import says nothing about the pick: no
-/// report, no count in the phrase, no review line. The `.sc` route says all
-/// three (`follow`).
+/// so nothing wrong posts, and the re-import names the pick. The operation
+/// gets no review line: nothing in it changed.
 #[test]
-fn a_lost_step_pick_blocks_the_operation_but_the_import_does_not_report_it() {
+fn a_lost_step_pick_blocks_the_operation_and_the_import_names_it() {
     // TOOL is a 10 mm end mill, so the hole here is 16 mm wide.
     let base = Plate { holes: vec![(42.0, 20.0, 16.0)], ..Plate::base() };
     let mut job = Job::new("report", &base);
@@ -246,11 +246,51 @@ fn a_lost_step_pick_blocks_the_operation_but_the_import_does_not_report_it() {
     assert!(refusal.contains("no longer"), "{refusal}");
     assert!(posting::verification_gate(&job.world).iter().any(|p| p.contains(OP)), "the post waits");
 
-    assert_eq!(picks, None, "the import answer has no pick report for a STEP file");
-    assert!(!phrase.contains("pick"), "{phrase}");
+    let picks = picks.expect("the import answer names the lost pick");
+    assert_eq!(picks["followed"], serde_json::json!([]));
+    assert_eq!(picks["lost"].as_array().map(Vec::len), Some(1));
+    assert_eq!((&picks["lost"][0]["operation"], &picks["lost"][0]["pick"]), (&OP.into(), &"edge".into()));
+    assert!(phrase.contains("1 pick could not follow: edge in '"), "{phrase}");
     assert!(model::operation_meta_of(&job.world, &entity).needs_review.is_empty());
     assert!(job.history.undo(&job.world));
     assert_eq!(job.status(), OpStatus::Ok, "undo brings the old part, the pick and the path back");
+}
+
+/// The report and the model agree: with one operation on each pick, the
+/// import names the operations whose pick is gone, each once, and no other.
+/// The edge picks are made in every unit a click takes.
+#[test]
+fn the_import_names_exactly_the_picks_that_are_gone() {
+    use super::source_names::land_op;
+    let base = Plate::base();
+    for (tag, next) in [
+        ("names-same", Plate::base()),
+        ("names-hole", Plate { holes: vec![(45.0, 20.0, 11.0)], ..Plate::base() }),
+        ("names-longer", Plate { length: 70.0, ..Plate::base() }),
+        ("names-ledge", Plate { ledge: 7.0, ..Plate::base() }),
+        ("names-origin", Plate { origin: [1.0, 0.0, 0.0], ..Plate::base() }),
+    ] {
+        let mut job = Job::new(tag, &base);
+        let mut picks: Vec<(String, FeatureSel)> =
+            PICKS.iter().map(|what| ((*what).to_owned(), pick_of(&job.world, &base, what).expect("in the base plate"))).collect();
+        let graph = pick::graph_of(&job.world, PART).expect("a pick graph");
+        for &edge in &graph.edges {
+            for unit in [EdgeUnit::Run, EdgeUnit::Segment] {
+                let click = FeaturePick { entity: PART.into(), target: PickTarget::Edge { edge }, at: [0.0; 3], surface: None };
+                picks.push((format!("edge {edge} {unit:?}"), pick::selection_of(&graph, &click, unit).expect("an edge pick")));
+            }
+        }
+        for (key, pick) in &picks {
+            land_op(&job.world, key, op(source(pick.clone()), pocket(10.0, 5.0), AreaControls::default()));
+        }
+        let (_, report) = job.revise(&next, Export::default());
+        let gone: BTreeSet<String> = picks.iter().filter(|(_, pick)| !stands(&job.world, pick)).map(|(key, _)| key.clone()).collect();
+        let lost = report.map_or_else(Vec::new, |r| r["lost"].as_array().cloned().unwrap_or_default());
+        let named: BTreeSet<String> = lost.iter().filter_map(|r| r["operation"].as_str().map(str::to_owned)).collect();
+        assert_eq!(named, gone, "{tag}");
+        assert_eq!(lost.len(), gone.len(), "{tag}: each once");
+        assert_eq!(gone.is_empty(), tag == "names-same", "{tag}");
+    }
 }
 
 /// A height follows the part when it is measured from the model, or from a
@@ -321,18 +361,4 @@ fn target_step_picks_follow_a_size_change() {
 fn target_step_picks_follow_a_moved_cad_origin() {
     let shifted = Plate { origin: [1.0, 0.0, 0.0], ..Plate::base() };
     assert_eq!(followed_after("target-origin", &shifted), set(&PICKS));
-}
-
-#[test]
-#[ignore = "target A8: the import does not report lost STEP picks yet"]
-fn target_the_import_names_each_lost_step_pick() {
-    use super::source_names::land_op;
-    let base = Plate::base();
-    let mut job = Job::new("target-report", &base);
-    let wall = pick_of(&job.world, &base, "hole wall").expect("the wall");
-    land_op(&job.world, OP, op(source(wall), pocket(10.0, 5.0), AreaControls::default()));
-    let (phrase, picks) = job.revise(&Plate { holes: vec![(45.0, 20.0, 11.0)], ..Plate::base() }, Export::default());
-    let picks = picks.expect("a pick report");
-    assert_eq!(picks["lost"][0]["operation"], OP);
-    assert!(phrase.contains("1 pick could not follow"), "{phrase}");
 }

@@ -25,10 +25,11 @@ pub struct PickNote {
     pub operation: String,
     /// The operation's label, as people see it.
     pub label: String,
-    /// `"face"`, `"curved face"` or `"edge"` (#4215).
+    /// `"face"`, `"curved face"`, `"edge"` (#4215) or `"vertex"`.
     pub kind: &'static str,
     /// The face's SolidCraft names before the import, sorted; for an
     /// edge, the names of the two faces at each of its edges, as `a | b`.
+    /// Empty on a model without names (STEP, STL, OBJ).
     pub names: Vec<String>,
     /// Why it did not follow; `None` for a followed pick.
     pub why: Option<String>,
