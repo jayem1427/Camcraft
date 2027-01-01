@@ -1,4 +1,4 @@
-//! E9 (#5797): picked faces and edges under a tilt, one job for each kind
+//! #5797: picked faces and edges under a tilt, one job for each kind
 //! that reads them on its plane.
 
 use camcraft_app::commands::{CreateOperation, EditOperationParams, GenerateOperation};
@@ -79,6 +79,31 @@ fn the_preview_draws_the_picked_region_on_the_plane() {
         }
         Ok(())
     });
+}
+
+/// The world shadow stands where the region does, whichever way the height
+/// is stated: a number, the top of the part or the top of the picks.
+#[test]
+fn a_height_from_the_geometry_casts_the_same_shadow() {
+    let pose = Pose::Indexed(35.0, 0.0);
+    let shadow = |top: Height| {
+        let (world, mut h) = document(Opening::Square, pose, FOUR_AXIS);
+        let (mut p, tool) = params(OpType::Contour, Pick::Rim);
+        index(&mut p, pose).expect("the kind tilts");
+        if let OpParams::Contour { top_z, .. } = &mut p {
+            *top_z = top;
+        }
+        add_tool(&world, &mut h, tool);
+        h.execute(&world, CreateOperation::new(&world, "Cut", tool, source(&world, pose, Pick::Rim), p).expect("create"));
+        let op = model::find_by_name(&world, "Cut").and_then(|e| model::operation_of(&world, &e)).expect("op");
+        let (lo, hi) = operation::region_of(&world, &op).expect("a shadow").bounds().expect("bounds");
+        [lo.x, lo.y, hi.x, hi.y]
+    };
+    let want = shadow(Height::fixed(HALF));
+    for reference in [HeightReference::TopOfModel, HeightReference::TopOfSelection] {
+        let got = shadow(Height::of(reference, 0.0));
+        assert!(want.iter().zip(&got).all(|(w, g)| (w - g).abs() < 1e-4), "{reference:?}: {got:?}, want {want:?}");
+    }
 }
 
 /// The other way to say it: the stock is the source, and the pocket floor is

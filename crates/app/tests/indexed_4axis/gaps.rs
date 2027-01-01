@@ -1,4 +1,4 @@
-//! E10: the kinds that carry no tilt, and the way round it that holds today.
+//! The kinds that carry no tilt, and the way round it that holds today.
 
 use camcraft_app::operation::OpType;
 
@@ -24,7 +24,7 @@ fn every_kind_cuts_and_posts_upright() {
     });
 }
 
-/// The state of E10 today. This test fails when a fix lands: drop the fixed
+/// The state of these kinds today. This test fails when a fix lands: drop the fixed
 /// kind here and the `#[ignore]` on its test below.
 #[test]
 fn hole_and_3d_kinds_have_no_tilt_today() {
@@ -33,7 +33,7 @@ fn hole_and_3d_kinds_have_no_tilt_today() {
     }
 }
 
-/// E9 and E10 workaround with a setup for each face: turn the part in the
+/// The workaround with a setup for each face: turn the part in the
 /// setup instead of tilting the operation. Every kind then works, picks and
 /// holes included, but not V-Carve. The program names no A, so the operator turns A first.
 #[test]
@@ -57,7 +57,7 @@ fn a_turned_setup_on_the_4_axis_machine_file_turns_a_back_to_zero() {
     assert!(!c.nc.contains("A90") && !c.nc.contains("A-90"), "{}", c.nc);
 }
 
-// ---- E10: wanted, fails today ----
+// ---- Wanted, fails today ----
 
 macro_rules! wanted {
     ($($name:ident: $at:literal, $row:literal;)*) => {$(
@@ -70,9 +70,9 @@ macro_rules! wanted {
 }
 
 wanted! {
-    drill_at_a90: 0, "gap E10: Drill carries no tilt";
-    bore_at_a90: 1, "gap E10: Bore carries no tilt";
-    thread_at_a90: 2, "gap E10: Thread carries no tilt";
-    pocket_3d_at_a90: 3, "gap E10: 3D Pocket carries no tilt";
-    finish_3d_at_a90: 4, "gap E10: 3D Finish carries no tilt";
+    drill_at_a90: 0, "gap: Drill carries no tilt";
+    bore_at_a90: 1, "gap: Bore carries no tilt";
+    thread_at_a90: 2, "gap: Thread carries no tilt";
+    pocket_3d_at_a90: 3, "gap: 3D Pocket carries no tilt";
+    finish_3d_at_a90: 4, "gap: 3D Finish carries no tilt";
 }

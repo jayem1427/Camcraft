@@ -1,8 +1,8 @@
 //! Indexed (A-tilted) operations on the shipped LinuxCNC 4-axis machine and
-//! post: parity rows E9 and E10.
+//! post.
 //!
-//! - E9 (#5797): a tilted operation takes picked faces and edges. `picks`.
-//! - E10: Drill, Bore, Thread and the 3D kinds carry no tilt yet. `gaps`.
+//! - #5797: a tilted operation takes picked faces and edges. `picks`.
+//! - Drill, Bore, Thread and the 3D kinds carry no tilt yet. `gaps`.
 //!
 //! One method for every kind. A 30 mm cube with one opening in its top is
 //! cut upright (the reference). The same cube is then turned so that the
