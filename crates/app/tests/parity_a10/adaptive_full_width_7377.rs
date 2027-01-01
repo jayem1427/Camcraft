@@ -98,7 +98,6 @@ fn longest_slot(moves: &[camcraft_app::cl::Move]) -> f64 {
 }
 
 #[test]
-#[ignore = "red until upstream #7377 is repaired"]
 fn an_adaptive_that_cuts_a_full_width_slot_holds_the_post() {
     let w = adaptive();
     let t = model::toolpath_of(&w, &model::find_by_name(&w, "A").expect("op")).expect("path");
