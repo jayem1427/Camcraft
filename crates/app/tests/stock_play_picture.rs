@@ -357,7 +357,7 @@ fn a_program_with_no_twin_op_keeps_the_layer_mode_off() {
     let (base, _) = PackedBase::of(&play.view().stock, None).expect("packs");
     let kept = play.set_layer(base.meta.clone(), failing_after(0)).expect("the layer mode is asked");
     assert_eq!(kept.len(), 1, "the drill stays on the field: {kept:?}");
-    assert!(kept[0].contains("Drill1") && kept[0].contains("drill op has no twin"), "the reason names the op: {kept:?}");
+    assert!(kept[0].contains("Drill1") && kept[0].contains("a drill op") && kept[0].ends_with("has no twin"), "the reason names the op: {kept:?}");
     assert!(!play.layer_on(), "no op for the layer: the mode is off");
     play.seek_to(play.total() / 2, 0.0).expect("seek");
     assert!(play.layer_frame().expect("no layer, no fault").is_none(), "the frame is the field's own");
