@@ -32,6 +32,7 @@ impl Approach {
         equal_steps: false,
         typed_hole: None,
         ramp_feed: 0.0,
+        ramp_rpm: None,
         plunge_feed: 0.0,
         retract_feed: None,
         lead_feed_pct: 100.0,
@@ -112,6 +113,9 @@ impl Approach {
         }
         if !feed(self.ramp_feed) || !feed(self.plunge_feed) {
             return Err("the entry feeds must be zero (the op's feed) or positive");
+        }
+        if self.ramp_rpm.is_some_and(|v| !(v.is_finite() && v > 0.0 && v <= 1.0e6)) {
+            return Err("the entry ramp rpm must be a positive spindle speed (leave it out for the operation's own)");
         }
         if let Some(why) = crate::fed_retract::retract_feed_refusal(self.retract_feed) {
             return Err(why);

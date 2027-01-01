@@ -95,6 +95,7 @@ pub mod slot_floor;
 pub mod finish3d_tool;
 mod finish3d_shaped;
 mod finish3d_boundary;
+pub(crate) mod ramp_spindle;
 mod trochoid_op;
 pub use trochoid_op::TROCHOIDAL_SLOT_NO_PASS_ORDER;
 mod failure;

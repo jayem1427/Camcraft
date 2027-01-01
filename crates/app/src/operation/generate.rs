@@ -4766,6 +4766,11 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
     // draws. The seed is in the path's own (3+2 or yaw) frame.
     let mut path = path;
     path.seat_approach(Point3::new(0.0, 0.0, hl.clearance));
+    // The entry ramp's own rpm: its lifts are judged by every law below.
+    let path = super::ramp_spindle::applied(path, &params).map_err(|e| match &yaw_ctx {
+        Some((yw, _)) => yw.exit_err(e),
+        None => e,
+    })?;
     let (region, path, relief_zones, finish_scope) = if let Some((yw, saved)) = yaw_ctx {
         material.facets = saved.material_facets;
         stock_facets = saved.stock_facets;

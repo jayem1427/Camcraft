@@ -157,13 +157,14 @@ fn judge(world: &World, name: &str, op: &Operation, tool: &Tool, rpm: f64, feeds
     };
     let mut worst: Option<(f64, &PostedFeed, f64, f64)> = None;
     for f in feeds {
-        let per = f.feed / (rpm * edges);
+        let per = f.feed / (f.rpm.unwrap_or(rpm) * edges);
         let limit = if f.cut == Cut::Pass { side } else { full };
         if f.feed.is_finite() && f.feed > 0.0 && per > limit + 1e-9 && worst.as_ref().is_none_or(|w| per / limit > w.0 + 1e-9) {
             worst = Some((per / limit, f, per, limit));
         }
     }
-    let (factor, PostedFeed { feed, what, .. }, per, limit) = worst?;
+    let (factor, PostedFeed { feed, what, rpm: own, .. }, per, limit) = worst?;
+    let rpm = own.unwrap_or(rpm);
     Some((
         factor,
         format!(

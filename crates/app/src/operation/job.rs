@@ -288,6 +288,7 @@ pub(super) fn collect_walk(world: &World, op: &Operation, op_name: &str, walk: O
     // whose model is virtual - never cut for want of a solid to check against.
     let boundary_rpm = super::finish3d_boundary::rpm(&op.params);
     let refusal = crate::machine::setup_spindle_change_problem(world, setup, op_name, boundary_rpm)
+        .or_else(|| crate::machine::setup_spindle_change_problem(world, setup, op_name, super::ramp_spindle::rpm(&op.params)))
         .or_else(|| crate::setup_align::generation_problem(world, op))
         .or_else(|| crate::setup_wcs_tilt::generation_problem(world, op))
         .or_else(|| crate::sketch_model::generation_problem(world, op));

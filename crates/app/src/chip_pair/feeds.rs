@@ -36,14 +36,16 @@ pub struct PostedFeed {
     /// `true`: the kind always posts it. `false`: only some paths do (an
     /// entry that a job does not need), so a generated path decides.
     pub always: bool,
+    /// The spindle speed of these moves where it is not the operation's.
+    pub rpm: Option<f64>,
 }
 
 const fn pass(feed: f64, what: &'static str) -> PostedFeed {
-    PostedFeed { feed, what, cut: Cut::Pass, always: true }
+    PostedFeed { feed, what, cut: Cut::Pass, always: true, rpm: None }
 }
 
 const fn full(feed: f64, what: &'static str) -> PostedFeed {
-    PostedFeed { feed, what, cut: Cut::Full, always: false }
+    PostedFeed { feed, what, cut: Cut::Full, always: false, rpm: None }
 }
 
 /// The two feeds of a kind with no level links.
@@ -59,7 +61,7 @@ fn ladder(feed: f64, plunge: f64, links: &Links) -> Vec<PostedFeed> {
     if a.plunge_feed > 0.0 {
         out.push(full(a.plunge(plunge), "entry plunge feed"));
     }
-    out.push(full(a.descent_feed(feed), "ramp entry feed"));
+    out.push(PostedFeed { rpm: a.ramp_rpm, ..full(a.descent_feed(feed), "ramp entry feed") });
     out.push(full(a.lead_feed(feed), "lead-in feed"));
     out
 }

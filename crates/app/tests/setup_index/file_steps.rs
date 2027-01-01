@@ -110,7 +110,7 @@ fn a_file_of_a_single_fix_branch_opens_whole() {
 #[test]
 fn files_of_the_older_versions_open_and_a_newer_one_does_not() {
     let mut file: Value = serde_json::from_str(&saved([false; 4])).expect("json");
-    for v in [88, 101, 102, 103, 104, 108, 109, 110, 112, 116, 118, 119, 120, 121, 122] {
+    for v in [88, 101, 102, 103, 104, 108, 109, 110, 112, 116, 118, 119, 120, 121, 122, 123, 124, 125, 900] {
         file["version"] = json!(v);
         let world = new_world();
         if let Err(why) = project::open(&world, &file.to_string()) {
@@ -120,4 +120,24 @@ fn files_of_the_older_versions_open_and_a_newer_one_does_not() {
     }
     file["version"] = json!(project::NEWEST_PROJECT_VERSION + 1);
     assert!(project::open(&new_world(), &file.to_string()).is_err());
+}
+
+/// The entry ramp's own rpm steps the file above the other four. An earlier
+/// local build wrote that step as v900: its file opens whole, and the next
+/// save gives it the number of this sequence.
+#[test]
+fn a_ramp_rpm_steps_the_file_and_the_file_of_the_first_build_opens() {
+    let world = opened(&saved([true; 4]));
+    let mut h = camcraft_app::commands::History::default();
+    let patch = json!({ "links": { "approach": { "ramp_rpm": 12_000.0 } } });
+    run(&world, &mut h, EditOperationParams::with_params_patch(&world, "Rough", &patch).expect("rpm"));
+    let text = project::save_text(&world).expect("save");
+    assert_eq!((version(&text), project::RAMP_RPM_PROJECT_VERSION), (125, 125));
+    let mut first: Value = serde_json::from_str(&text).expect("json");
+    first["version"] = json!(900);
+    for file in [text.clone(), first.to_string()] {
+        let back = opened(&file);
+        assert_eq!(held(&back), [true; 4]);
+        assert_eq!(project::save_text(&back).expect("save"), text);
+    }
 }

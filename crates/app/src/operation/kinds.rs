@@ -164,7 +164,7 @@ fn feed_of(p: &OpParams) -> f64 {
     }
 }
 
-fn plunge_of(p: &OpParams) -> f64 {
+pub(super) fn plunge_of(p: &OpParams) -> f64 {
     match p {
         OpParams::Face { plunge_feed, .. }
         | OpParams::Contour { plunge_feed, .. }

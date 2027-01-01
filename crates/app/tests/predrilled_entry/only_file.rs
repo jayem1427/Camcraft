@@ -110,7 +110,12 @@ fn each_key_steps_the_file_to_its_own_version_and_both_keys_to_the_higher_one() 
     const { assert!(project::ADAPTIVE_FLOOR_PROJECT_VERSION > project::PART_SKETCH_PROJECT_VERSION) };
     // The step of the 3D Finish slope range (v122) stands above it.
     const { assert!(project::FINISH_SLOPE_PROJECT_VERSION > project::ADAPTIVE_FLOOR_PROJECT_VERSION) };
-    assert_eq!(project::NEWEST_PROJECT_VERSION, project::FINISH_SLOPE_PROJECT_VERSION);
+    // The profiles drawn from a part (v123) and the sketches drawn by hand (v124) stand above it.
+    const { assert!(project::DRAWN_PROJECT_VERSION > project::FINISH_SLOPE_PROJECT_VERSION) };
+    const { assert!(project::HAND_SKETCH_PROJECT_VERSION > project::DRAWN_PROJECT_VERSION) };
+    // The step of the entry ramp's own rpm (v125) stands above it.
+    const { assert!(project::RAMP_RPM_PROJECT_VERSION > project::HAND_SKETCH_PROJECT_VERSION) };
+    assert_eq!(project::NEWEST_PROJECT_VERSION, project::RAMP_RPM_PROJECT_VERSION);
     let saved = |p: OpParams| {
         let (world, mut h) = world();
         create(&world, &mut h, "P1", "EM-0400-2FL", p);

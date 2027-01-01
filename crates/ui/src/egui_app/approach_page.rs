@@ -156,11 +156,17 @@ pub(crate) const RETRACT_FEED_LABEL: &str = "Retract feed";
 /// The entry moves' own feeds. `retract_kind` is the kind whose page draws
 /// the retract feed row - 2D Pocket, since #4719 - and `None` for the pages
 /// that do not.
-pub(super) fn feeds_group(ui: &mut Ui, u: Unit, a: &mut Approach, retract_kind: Option<OpType>) {
+pub(super) fn feeds_group(ui: &mut Ui, u: Unit, a: &mut Approach, retract_kind: Option<OpType>, ramp_rpm: bool) {
     group(ui, "Entry feeds", None, |ui| {
         auto_value(ui, "Ramp / helix / arc feed", "Auto", &mut a.ramp_feed, "cutting feed", 300.0, |ui, v| {
             num_feed(ui, u, v);
         });
+        if ramp_rpm {
+            // 0 is Auto here; the field itself is absent for the operation's own speed.
+            let mut rpm = a.ramp_rpm.unwrap_or(0.0);
+            auto_value(ui, "Helix spindle speed", "Auto", &mut rpm, "operation speed", 12_000.0, |ui, v| num_unit(ui, v, "rpm"));
+            a.ramp_rpm = (rpm > 0.0).then_some(rpm);
+        }
         auto_value(ui, "Entry plunge feed", "Auto", &mut a.plunge_feed, "plunge feed", 150.0, |ui, v| num_feed(ui, u, v));
         if let Some(kind) = retract_kind {
             auto_opt(ui, RETRACT_FEED_LABEL, "Rapid", &mut a.retract_feed, "rapid", auto_seed(kind, AutoField::RetractFeed, SeedInputs::new()), |ui, v| num_feed(ui, u, v));

@@ -168,13 +168,25 @@ fn a_slope_range_steps_the_library_to_version_7() {
     assert!(!text.contains("slope_"), "{text}");
 }
 
+/// An entry ramp rpm steps the library to version 8: an older release drops
+/// it, and the ramp then runs at the operation's speed.
+#[test]
+fn an_entry_ramp_rpm_steps_the_library_to_version_8() {
+    for (kind, tag) in [(OpType::Pocket, "pocket"), (OpType::Adaptive2D, "adaptive2_d"), (OpType::Pocket3D, "pocket3d")] {
+        let keyed = with_json_patch(kind, tag, |v| v[tag]["links"]["approach"]["ramp_rpm"] = json!(12_000.0));
+        let text = cut_recipe::to_text(std::slice::from_ref(&keyed)).expect("write");
+        assert_eq!((version_of(&text), cut_recipe::RAMP_RPM_VERSION), (8, 8), "{tag}");
+        assert_eq!(cut_recipe::parse(&text).expect("parse"), [keyed], "{tag}");
+    }
+}
+
 #[test]
 fn version_above_newest_is_refused_naming_supported_versions() {
     let text = cut_recipe::to_text(&[plain(OpType::Face, "f")]).expect("write");
     let mut doc: Value = serde_json::from_str(&text).expect("json");
-    doc["version"] = json!(8);
-    let err = cut_recipe::parse(&doc.to_string()).expect_err("v7 refused");
-    assert_eq!(err, "cut recipe library version Some(8) is not 1, 2, 3, 4, 5, 6 or 7");
+    doc["version"] = json!(9);
+    let err = cut_recipe::parse(&doc.to_string()).expect_err("v9 refused");
+    assert_eq!(err, "cut recipe library version Some(9) is not 1, 2, 3, 4, 5, 6, 7 or 8");
 }
 
 #[test]

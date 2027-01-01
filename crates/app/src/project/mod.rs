@@ -136,6 +136,8 @@ mod skipped_hatch_version;
 pub use setup_index_version::SETUP_INDEX_PROJECT_VERSION;
 pub use skipped_hatch_version::SKIPPED_HATCH_PROJECT_VERSION;
 mod proposed_stock_version;
+mod ramp_rpm_version;
+pub use ramp_rpm_version::RAMP_RPM_PROJECT_VERSION;
 pub use proposed_stock_version::PROPOSED_STOCK_PROJECT_VERSION;
 pub use max_chip_load_version::MAX_CHIP_LOAD_PROJECT_VERSION;
 // #7882: the contour tab position step (v104).

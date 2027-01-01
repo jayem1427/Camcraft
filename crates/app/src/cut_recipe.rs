@@ -10,7 +10,8 @@
 //! override (version 3, #7206), open feeds on a non-Face operation
 //! (version 4), or any of the seven other `ParamsDto` keys with a project
 //! step (version 5, #10006), a nonzero floor allowance on a 2D Adaptive
-//! (version 6), or a slope range on a 3D Finish (version 7), so an older reader refuses the file rather
+//! (version 6), a slope range on a 3D Finish (version 7), or an entry ramp rpm
+//! (version 8), so an older reader refuses the file rather
 //! than drop the value. An invalid entry causes the reader to refuse the whole file
 //! by entry name. Save -> load -> save is byte-stable. Parameters are
 //! written in the same form as in a `.camproj` (`project::ParamsDto`).
@@ -51,6 +52,9 @@ pub const PARAMS_STEP_VERSION: u64 = 5;
 pub const ADAPTIVE_FLOOR_VERSION: u64 = 6;
 /// A recipe of a 3D Finish has a slope range. An older release drops it and cuts every slope.
 pub const FINISH_SLOPE_VERSION: u64 = 7;
+/// A recipe states an entry ramp rpm. An older release drops it and runs the ramp at the
+/// operation's speed.
+pub const RAMP_RPM_VERSION: u64 = 8;
 
 /// One saved recipe.
 #[derive(Clone, Debug, PartialEq)]
@@ -194,10 +198,10 @@ pub fn parse(text: &str) -> Result<Vec<CutRecipe>, String> {
     }
     let version = doc.get("version").and_then(Value::as_u64);
     match version {
-        Some(VERSION | FLOOR_STOCK_VERSION | SPINDLE_RPM_VERSION | OPEN_FEEDS_VERSION | PARAMS_STEP_VERSION | ADAPTIVE_FLOOR_VERSION | FINISH_SLOPE_VERSION) => {}
+        Some(VERSION | FLOOR_STOCK_VERSION | SPINDLE_RPM_VERSION | OPEN_FEEDS_VERSION | PARAMS_STEP_VERSION | ADAPTIVE_FLOOR_VERSION | FINISH_SLOPE_VERSION | RAMP_RPM_VERSION) => {}
         other => {
             return Err(format!(
-                "cut recipe library version {other:?} is not {VERSION}, {FLOOR_STOCK_VERSION}, {SPINDLE_RPM_VERSION}, {OPEN_FEEDS_VERSION}, {PARAMS_STEP_VERSION}, {ADAPTIVE_FLOOR_VERSION} or {FINISH_SLOPE_VERSION}"
+                "cut recipe library version {other:?} is not {VERSION}, {FLOOR_STOCK_VERSION}, {SPINDLE_RPM_VERSION}, {OPEN_FEEDS_VERSION}, {PARAMS_STEP_VERSION}, {ADAPTIVE_FLOOR_VERSION}, {FINISH_SLOPE_VERSION} or {RAMP_RPM_VERSION}"
             ));
         }
     }
