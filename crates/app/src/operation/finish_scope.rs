@@ -103,9 +103,9 @@ pub(crate) fn copy_finish_problems(
     shift: [f64; 3],
     at: &str,
 ) -> Vec<String> {
-    let OpParams::Finish3D { stepdown, .. } = &op.params else {
+    if !matches!(op.params, OpParams::Finish3D { .. }) {
         return Vec::new();
-    };
+    }
     if !shift.iter().all(|v| v.is_finite()) || shift[2].abs() > 1e-9 {
         return vec![format!("{at}: cannot verify 3D Finish pattern copy with non-planar offset {shift:?}")];
     }
