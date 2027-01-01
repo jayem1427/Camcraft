@@ -14,6 +14,9 @@ use camcraft_app::stock_sim::PreviewCamera;
 use super::{preview_camera, StockEye, Turn};
 use crate::viewport::Camera;
 
+/// The eye's camera, projection and work turn.
+type Carried = (PreviewCamera, [[f32; 4]; 4], Option<Turn>);
+
 impl StockEye {
     /// Where the scene holds the field's frame (`None`: the same frame).
     /// Said before each `prepare`. A picture of another place is dropped.
@@ -31,7 +34,7 @@ impl StockEye {
         cam: &Camera,
         mvp: &[[f32; 4]; 4],
         turn: Option<Turn>,
-    ) -> Result<(PreviewCamera, [[f32; 4]; 4], Option<Turn>), String> {
+    ) -> Result<Carried, String> {
         let pcam = preview_camera(cam).ok_or("the camera basis is degenerate")?;
         Ok(match self.placed {
             None => (pcam, *mvp, turn),
