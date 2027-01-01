@@ -1,7 +1,7 @@
 //! Solidcraft design import (#1456): the final body a `.sc` design keeps in
 //! its model cache, as a checked solidcore solid in millimetres. Only the
-//! cached final body is read - no parameters, sketches or feature history -
-//! and only when the cache is provably this document's: every version is
+//! cached final body is read - no parameters or feature history; the solved
+//! sketches are read apart from it, by `sketches` - and only when the cache is provably this document's: every version is
 //! one we read, the cache's SHA-256 digests match the document and the
 //! payload, and the body slice decodes. Anything else is refused by name,
 //! never shown stale or in part. In model cache formats 10 and 12, SolidCraft's
@@ -21,6 +21,7 @@ mod cache;
 mod names;
 mod packed;
 mod sha256;
+mod sketches;
 mod zip;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -33,6 +34,10 @@ use crate::solidcore_impl::SolidcoreKernel;
 use crate::solidcore_step::{RecordSource, StepSolid, build_record};
 
 pub use names::{MAX_NAME_BYTES, NAMES_FORMAT, SourceName};
+pub use sketches::{
+    DesignSketch, DesignSketches, SketchCurve, SketchPlane, SketchShape, SkippedSketch,
+    import_sketches,
+};
 pub use sha256::{hex_digest, Sha256};
 pub use zip::looks_like_zip;
 

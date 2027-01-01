@@ -13,6 +13,7 @@ mod curves;
 mod dictionaries;
 mod document_writer;
 mod entities;
+mod fitter;
 mod insert;
 mod insert_curve;
 mod insert_place;
@@ -24,6 +25,7 @@ mod types;
 mod writer;
 
 pub use curves::{CURVE_MAX_RADIUS_MM, CURVE_TOLERANCE_MM};
+pub(crate) use fitter::Fitter;
 pub use document_writer::{write, write_bytes};
 pub use insert::MAX_BLOCK_DEPTH;
 pub use reader::{parse, parse_with_limits};

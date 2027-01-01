@@ -26,6 +26,8 @@ mod release_fixture;
 mod record_v5;
 #[path = "solidcraft_import/packed_cache.rs"]
 mod packed_cache;
+#[path = "solidcraft_import/sketches.rs"]
+mod sketches;
 // #6707: a body in a component is refused by name.
 #[path = "solidcraft_import/components.rs"]
 mod components;

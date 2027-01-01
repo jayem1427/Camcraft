@@ -45,7 +45,7 @@ fn index(v: Option<&Value>, len: usize, what: &str) -> Result<usize, KernelError
         .ok_or_else(|| refused(format!("model cache: {what} out of range")))
 }
 
-fn list<'a>(v: &'a Value, key: &str, cap: usize) -> Result<&'a Vec<Value>, KernelError> {
+pub(super) fn list<'a>(v: &'a Value, key: &str, cap: usize) -> Result<&'a Vec<Value>, KernelError> {
     v.get(key)
         .and_then(Value::as_array)
         .filter(|l| l.len() <= cap)
@@ -105,6 +105,39 @@ pub fn check_key(manifest: &Value, document: &[u8]) -> Result<(), KernelError> {
     Ok(())
 }
 
+/// The final state of `model`: the last feature not skipped names it.
+pub(super) fn final_state(model: &Value) -> Result<&Value, KernelError> {
+    let features = list(model, "features", usize::MAX)?;
+    let states = list(model, "states", usize::MAX)?;
+    let last = features
+        .iter()
+        .rev()
+        .find(|f| f.get("skipped").and_then(Value::as_bool) == Some(false))
+        .ok_or_else(|| refused("the design has no evaluated feature, so no body"))?;
+    states
+        .get(index(last.get("state"), states.len(), "final state")?)
+        .ok_or_else(|| refused("model cache: final state missing"))
+}
+
+/// The places that `runs` (`[first, count]` each) name in a list of `len`.
+/// A state names a place once, so more places than the list holds is damage.
+pub(super) fn runs(runs: &Value, len: usize, what: &str) -> Result<Vec<usize>, KernelError> {
+    let bad = || refused(format!("model cache: {what} run out of range"));
+    let mut out = Vec::new();
+    for run in runs.as_array().ok_or_else(bad)? {
+        let first = index(run.get(0), len, &format!("{what} run"))?;
+        let end = run
+            .get(1)
+            .and_then(Value::as_u64)
+            .and_then(|n| usize::try_from(n).ok())
+            .and_then(|n| first.checked_add(n))
+            .filter(|end| *end <= len && out.len() + (end - first) <= len)
+            .ok_or_else(bad)?;
+        out.extend(first..end);
+    }
+    Ok(out)
+}
+
 /// The final state's single body, decoded from `payload`.
 pub fn final_body(manifest: &Value, payload: &[u8]) -> Result<FinalBody, KernelError> {
     if text(manifest, "payload") != hex_digest(payload) {
@@ -154,18 +187,8 @@ pub fn final_body(manifest: &Value, payload: &[u8]) -> Result<FinalBody, KernelE
     let model = manifest
         .get("model")
         .ok_or_else(|| refused("model cache: no model records"))?;
-    let features = list(model, "features", usize::MAX)?;
-    let states = list(model, "states", usize::MAX)?;
     let model_bodies = list(model, "model_bodies", MAX_RECORDS)?;
-    // The final state: the last feature not skipped names it.
-    let last = features
-        .iter()
-        .rev()
-        .find(|f| f.get("skipped").and_then(Value::as_bool) == Some(false))
-        .ok_or_else(|| refused("the design has no evaluated feature, so no body"))?;
-    let state = states
-        .get(index(last.get("state"), states.len(), "final state")?)
-        .ok_or_else(|| refused("model cache: final state missing"))?;
+    let state = final_state(model)?;
     let mut held = Vec::new();
     for run in state
         .get("bodies")
