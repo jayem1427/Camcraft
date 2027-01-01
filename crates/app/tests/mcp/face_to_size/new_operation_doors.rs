@@ -42,7 +42,8 @@ fn each_kind_with_the_two_feeds_takes_the_marks_or_is_named_here() {
 #[test]
 fn each_door_that_makes_an_operation_is_known() {
     const MARKS: [&str; 5] = ["app/src/mcp/edit.rs", "app/src/mcp/pockets.rs", "app/src/commands/sketch_recipe.rs", "app/src/hole_pattern_op.rs", "ui/src/state.rs"];
-    const OTHERS: [(&str, &str); 8] = [
+    const OTHERS: [(&str, &str); 9] = [
+        ("app/src/commands/hole_angles.rs", "a line reads the feeds and the marks of its first operation"),
         ("app/src/commands/face_to_size.rs", "marks what its request does not name (#9636)"),
         ("app/src/commands/operation/recipe.rs", "the marks of the recipe"),
         ("app/src/commands/operation/params_patch/ctor.rs", "the patch door of add_operation"),
