@@ -11,15 +11,17 @@ use serde_json::{Map, Value, json};
 
 use super::setup_tools::{cmd_err, obj, setup_or_active};
 use super::tools::{Tool, req_str};
-use crate::commands::{SetSetupNoseToAxis, SetSetupWcsFromPivot};
+use crate::commands::{SetSetupIndex, SetSetupNoseToAxis, SetSetupWcsFromPivot};
 use crate::posting::swing_pivot;
 use crate::rotary_stack::{self, Rise};
 use crate::script::{Env, fnum};
+use crate::setup_index;
 
 pub(super) const TOOLS: &[Tool] = &[
     Tool { name: "get_rotary_stack", description: "Read how a setup's rotary is raised (#821): the rotary subplates in the setup and every plate under each (top down, with thicknesses), the setup's stated nose_to_axis if any, and the machine's work-turning rotaries' nose_to_axis - the figures the index-swing check judges with (the stated figure wins; else the machine's less the tallest stack). `refused` names why the check cannot judge (an imported plate with no stated thickness under a subplate, a stated figure that is no length).", schema: s_get, run: get_rotary_stack },
     Tool { name: "set_setup_nose_to_axis", description: "State a setup's own spindle-nose-to-rotary-centerline figure, mm, measured on the stack the rotary stands on (a subplate on a fixture plate) - it wins over the machine file's figure less the stack. null clears it. One undoable step; a figure that is not a length over zero (or over 5000 mm) is refused.", schema: s_set, run: set_setup_nose_to_axis },
     Tool { name: "set_setup_wcs_from_pivot", description: "State where a setup's WCS origin is from the point its work-turning rotary pivots about (#5455): [x, y, z] in mm along the document axes, the WCS origin less a point of the rotary's line (for two rotaries that turn the work, the point where their lines meet). [0, 0, 0] states that the origin is on the pivot. The index-swing check then measures what the work sweeps, and the tool tip's height, about that pivot. A post with no tool tip control turns the program about the work offset, so it refuses a tilted operation of a setup whose figure is off the rotary's line (#9837). null clears it: the post then refuses a setup whose rotary the swing checks judge, naming it (rotary pivot not stated, #6522). One undoable step; a coordinate that is not finite (or past 100000 mm) and a call that changes nothing are refused. get_rotary_stack reads it back as stated_wcs_from_pivot.", schema: s_set_pivot, run: set_setup_wcs_from_pivot },
+    Tool { name: "set_setup_index", description: "Hold a setup in the clamping of another one, turned by the machine's rotary: `base` is the setup that clamps the part, `angle` the word that the control reads (G0 A90 is 90). The part turns in the setup, so each operation that needs no tilt of its own works there (Drill, Bore, Thread, 3D Pocket, 3D Finish and the 2D kinds), and the program turns the rotary in place of a stop for a re-clamp. Make the setup with its datum from `base` first (one machine, post, work offset and WCS origin; the origin is on the rotary's line). The axis, the sense and the travel come from the machine file; a machine with more than one rotary, or one that tilts the tool, is refused. `rotary` may be left out. angle null clears it: the part stays as it is turned. One undoable step. The post must read the angle (LinuxCNC does), else the program is refused.", schema: s_set_index, run: set_setup_index },
 ];
 
 fn rise_view(env: &Env, setup: Option<&str>) -> Value {
@@ -81,6 +83,47 @@ fn set_setup_wcs_from_pivot(env: &mut Env, a: &Map<String, Value>) -> Result<Val
     let cmd = SetSetupWcsFromPivot::new(env.session.world(), &setup, next).map_err(cmd_err)?;
     env.session.execute(cmd);
     Ok(rise_view(env, Some(&setup)))
+}
+
+fn set_setup_index(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
+    let setup = req_str(a, "setup")?.to_owned();
+    let world = env.session.world();
+    let angle = match a.get("angle") {
+        None => return Err("\"angle\" is required: degrees, or null to clear".into()),
+        Some(Value::Null) => None,
+        Some(v) => Some(v.as_f64().ok_or("\"angle\" must be a number of degrees or null")?),
+    };
+    let cmd = match angle {
+        None => SetSetupIndex::clear(world, &setup),
+        Some(deg) => {
+            let offer = setup_index::offer(world, &setup);
+            let given = |key: &str| a.get(key).and_then(Value::as_str).map(str::to_owned);
+            let base = given("base").or_else(|| offer.as_ref().map(|o| o.0.clone())).ok_or("\"base\" is required: the setup that clamps the part")?;
+            let rotary = given("rotary")
+                .or_else(|| offer.map(|o| o.1))
+                .ok_or("the machine states no lone rotary that turns the part - name one in \"rotary\"")?;
+            SetSetupIndex::new(world, &setup, &base, &rotary, deg)
+        }
+    }
+    .map_err(cmd_err)?;
+    env.session.execute(cmd);
+    let world = env.session.world();
+    Ok(match setup_index::of(world, Some(&setup)) {
+        Some(t) => json!({ "setup": setup, "base": setup_index::clamping(world, &setup), "rotary": t.rotary, "angle": fnum(t.angle_deg) }),
+        None => json!({ "setup": setup, "base": null, "rotary": null, "angle": null }),
+    })
+}
+
+fn s_set_index() -> Value {
+    obj(
+        json!({
+            "setup": { "type": "string", "description": "The setup that the rotary turns." },
+            "base": { "type": "string", "description": "The setup that clamps the part; defaults to the one before `setup`." },
+            "rotary": { "type": "string", "description": "The rotary's name in the machine file (A, B, C); defaults to the machine's one rotary." },
+            "angle": { "type": ["number", "null"], "description": "The angle word, degrees; null clears it." }
+        }),
+        &["setup", "angle"],
+    )
 }
 
 fn s_set_pivot() -> Value {

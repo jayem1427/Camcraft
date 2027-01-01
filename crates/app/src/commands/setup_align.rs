@@ -116,6 +116,7 @@ pub struct AlignPartToSetup {
 impl AlignPartToSetup {
     /// Any rigid transform document -> setup frame; `None` clears.
     pub fn new(world: &World, setup: &str, alignment: Option<Location>) -> Result<Self, CommandError> {
+        super::setup_index::not_indexed(world, setup)?;
         Self::build(world, setup, alignment, false, None)
     }
 
@@ -129,6 +130,7 @@ impl AlignPartToSetup {
     /// cylinder stock keeps its allowance on each side round the part
     /// (`crate::stock_follow`) instead of re-fitting the turned block.
     pub fn locating(world: &World, setup: &str, alignment: Option<Location>) -> Result<Self, CommandError> {
+        super::setup_index::not_indexed(world, setup)?;
         Self::build(world, setup, alignment, true, None)
     }
 

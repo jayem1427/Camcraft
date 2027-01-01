@@ -113,3 +113,22 @@ fn a_subplate_is_pinned_on_a_plate_and_raises_the_rotary_over_mcp() {
     let st = c.ok("get_rotary_stack", json!({}));
     assert_eq!(st["stack"]["layers"].as_array().map(Vec::len), Some(1), "undoing the place leaves the subplate alone: {st}");
 }
+
+#[test]
+fn a_setup_is_turned_by_the_rotary_over_mcp() {
+    let mut c = Client::new();
+    c.ok("load_machine", json!({ "builtin": "LinuxCNC 4-axis" }));
+    c.ok("add_setup", json!({ "name": "Setup1" }));
+    c.ok("add_setup", json!({ "name": "Setup2", "datum_from": "Setup1" }));
+    let why = c.refused("set_setup_index", json!({ "setup": "Setup2" }));
+    assert!(why.contains("\"angle\" is required"), "{why}");
+    let why = c.refused("set_setup_index", json!({ "setup": "Setup1", "angle": 90.0 }));
+    assert!(why.contains("\"base\" is required"), "{why}");
+    let why = c.refused("set_setup_index", json!({ "setup": "Setup2", "rotary": "B", "angle": 90.0 }));
+    assert!(why.contains("states no rotary B"), "{why}");
+    let set = c.ok("set_setup_index", json!({ "setup": "Setup2", "angle": 90.0 }));
+    assert_eq!(set, json!({ "setup": "Setup2", "base": "Setup1", "rotary": "A", "angle": 90.0 }));
+    c.ok("undo", json!({}));
+    let why = c.refused("set_setup_index", json!({ "setup": "Setup2", "angle": null }));
+    assert!(why.contains("states no rotary angle"), "{why}");
+}

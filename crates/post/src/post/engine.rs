@@ -270,6 +270,10 @@ pub fn run_program_with<'a>(
                         super::AfterOperation::describe_word(value.as_str().unwrap_or(""))
                     ));
                 }
+                if name == super::setup_index::ANGLE && !s.reads_setup_index() {
+                    let op = base.get("OperationName").and_then(Value::as_str).unwrap_or("");
+                    warnings.push(super::setup_index::undeclared(op, value));
+                }
                 if name == "Pallet" && let Some(w) = super::pallet::check(&mut s, &base, value)? { warnings.push(w); }
                 // A C-axis live-tool section (issue #33) posted through a
                 // script that cannot voice it would come out as XYZ for

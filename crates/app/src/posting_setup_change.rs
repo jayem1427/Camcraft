@@ -21,6 +21,8 @@
 //! - **One word per gap.** An operation that ends with Go home at a setup
 //!   change is refused by name: the post writes one after-action there,
 //!   and a trip home is not a pause.
+//! - **A rotary is not a re-clamp.** Two setups of one clamping
+//!   (`setup_index`) have no stop between them: the post turns the rotary.
 //! - **Per mount.** A boundary is between two setups of one file's
 //!   program (one mount: one machine, and one post unless an explicit
 //!   script posts them all); the last operation of a mount gets no stop,
@@ -85,8 +87,8 @@ pub(super) fn fold(
         let Some((next, _)) = rest.iter().find(|(_, m)| m == mount) else {
             continue;
         };
-        if next == setup {
-            continue;
+        if next == setup || crate::setup_index::same_clamping(world, next, setup) {
+            continue; // the rotary turns the part, and the operator does not touch it
         }
         let now = afters.get(name).copied().unwrap_or_default();
         let merged = match (now, stop) {

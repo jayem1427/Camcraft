@@ -32,7 +32,7 @@ pub(super) const ONLY_READS: [&str; 30] = [
 /// the document: they wait for a number that is typed. `get_job` returns the
 /// document as it stands; the page's edits are not in it until they are applied.
 #[cfg(test)]
-const LEAVES_THE_PAGE: [&str; 169] = [
+const LEAVES_THE_PAGE: [&str; 170] = [
     "import_model", "set_tool_holder", "add_tool", "edit_tool", "delete_tool", "export_tool_library",
     "import_tool_library", "set_stock", "add_operation", "edit_operation", "detect_holes", "detect_pockets",
     "delete_operation", "set_tool", "set_operation_geometry", "set_operation_area", "set_operation_do_not_touch",
@@ -53,7 +53,7 @@ const LEAVES_THE_PAGE: [&str; 169] = [
     "attach_tool_body_piece", "remove_tool_body_piece", "set_lathe_insert_zone", "clear_tool_body",
     "add_fixture_plate", "set_fixture_plate", "place_on_plate", "detect_plate_grid", "add_mod_vise_pair",
     "set_mod_jaw", "refit_mod_vise", "set_units", "set_planner", "fit_stock", "pick_in_box", "set_setup_nose_to_axis",
-    "set_setup_wcs_from_pivot", "set_setup_trunnion", "set_thread_infeed", "set_workholding_max_rpm", "set_sheet_job",
+    "set_setup_wcs_from_pivot", "set_setup_index", "set_setup_trunnion", "set_thread_infeed", "set_workholding_max_rpm", "set_sheet_job",
     "finish_setup_guide", "set_setup_stock_source", "set_part_in_spindle", "set_table_station", "face_to_size",
     "rename_operation", "reorder_operation", "reorder_setup", "mark_operation_reviewed", "add_program_entry",
     "edit_program_entry", "set_operation_suppressed", "create_pattern_folder", "edit_pattern_folder",

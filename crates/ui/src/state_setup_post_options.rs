@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use camcraft_app::commands::{
     Command, CommandError, PostSettingsEdit, SetPostOptions, SetPostScriptOptions, SetPostSettings,
-    SetSetupNoseToAxis, SetSetupPostOptions, SetSetupPostScriptOptions, SetSetupTrunnion, SetSetupWcsFromPivot,
+    SetSetupIndex, SetSetupNoseToAxis, SetSetupPostOptions, SetSetupPostScriptOptions, SetSetupTrunnion, SetSetupWcsFromPivot,
 };
 use camcraft_app::post::options::OptionValue;
 use camcraft_app::posting::job::PostRequest;
@@ -225,6 +225,19 @@ impl State {
         };
         let c = SetSetupWcsFromPivot::new(&self.world, setup, value);
         self.setup_figure(c, done, "WCS origin from the rotary pivot");
+    }
+
+    /// `setup` shares the clamping of a base, turned by a rotary, or states
+    /// no angle any more.
+    pub(super) fn set_setup_index(&mut self, setup: &str, turn: Option<(String, String, f64)>) {
+        let (c, done) = match turn {
+            Some((base, rotary, deg)) => {
+                let done = format!("{setup}: clamped as {base}, {rotary} at {deg}\u{b0}");
+                (SetSetupIndex::new(&self.world, setup, &base, &rotary, deg), done)
+            }
+            None => (SetSetupIndex::clear(&self.world, setup), format!("{setup} states no rotary angle; the part stays as it is")),
+        };
+        self.setup_figure(c, done, "rotary angle");
     }
 
     /// One setup figure's command: run it as one undo step and say `done`,

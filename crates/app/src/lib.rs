@@ -239,6 +239,8 @@ pub mod setup;
 pub mod setup_offsets;
 // #326: the part's alignment per setup.
 pub mod setup_align;
+/// The index angle of a setup: the same clamping, turned by a rotary.
+pub mod setup_index;
 // #343: each setup's own machine and post, and the one-mount law.
 pub mod setup_mount;
 // #6542: where a setup's post came from (machine, user or default).

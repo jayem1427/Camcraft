@@ -54,7 +54,20 @@ impl SetSetupRelative {
     /// Y, then Z, degrees) in `parent`'s frame about the parts' centre.
     /// All zero is "the same as `parent`".
     pub fn link(world: &World, name: &str, parent: &str, deg: [f64; 3]) -> Result<Self, CommandError> {
-        let prev_link = held_link(world, name)?;
+        super::setup_index::not_indexed(world, name)?;
+        Self::check_link(world, name, parent)?;
+        let rot = setup_relative::rotation(deg).map_err(CommandError::Invalid)?;
+        let next = setup_relative::relative_alignment(world, parent, rot).map_err(CommandError::Invalid)?;
+        let linked = Self::place(world, name, parent, next)?;
+        if linked.align.is_none() && linked.prev_link.as_deref() == Some(parent) {
+            return Err(CommandError::Invalid(format!("setup '{name}' already sits that way relative to '{parent}'")));
+        }
+        Ok(linked)
+    }
+
+    /// May `name` be placed relative to `parent`?
+    fn check_link(world: &World, name: &str, parent: &str) -> Result<(), CommandError> {
+        held_link(world, name)?;
         if !setup::exists(world, parent) {
             return Err(CommandError::NotFound(parent.to_string()));
         }
@@ -66,17 +79,20 @@ impl SetSetupRelative {
                 "'{parent}' is already placed relative to '{name}' - linking back would make a loop"
             )));
         }
-        let rot = setup_relative::rotation(deg).map_err(CommandError::Invalid)?;
-        let next = setup_relative::relative_alignment(world, parent, rot).map_err(CommandError::Invalid)?;
+        Ok(())
+    }
+
+    /// Link `name` to `parent` with the alignment `next`, as it is or not: the
+    /// caller refuses a change that changes nothing.
+    pub(super) fn place(world: &World, name: &str, parent: &str, next: Option<crate::schema::Location>) -> Result<Self, CommandError> {
+        Self::check_link(world, name, parent)?;
+        let prev_link = held_link(world, name)?;
         let held = crate::setup_align::stored(world, name);
         let align = if setup_relative::same(held, next) {
             None
         } else {
             Some(AlignPartToSetup::linking(world, name, next, parent)?)
         };
-        if align.is_none() && prev_link.as_deref() == Some(parent) {
-            return Err(CommandError::Invalid(format!("setup '{name}' already sits that way relative to '{parent}'")));
-        }
         let (places, follow) = if align.is_none() {
             (Some(Changes::link(world, name, Some(parent))?), follow_link(world, name, Some(parent))?)
         } else {
@@ -87,6 +103,7 @@ impl SetSetupRelative {
 
     /// Unlink `name`: the part stays where it is.
     pub fn unlink(world: &World, name: &str) -> Result<Self, CommandError> {
+        super::setup_index::not_indexed(world, name)?;
         let prev_link = held_link(world, name)?;
         if prev_link.is_none() {
             return Err(CommandError::Invalid(format!("setup '{name}' is not placed relative to another setup")));

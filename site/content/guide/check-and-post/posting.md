@@ -255,6 +255,10 @@ path in the label. Check this path when two scripts have similar names.
 - **LinuxCNC:** the header clears G92 offsets and states G97. In preview
   mode the probe measure check is guarded. The comment guard also finds
   active comment keywords written with spaces, and PYRELOAD.
+- **LinuxCNC, a setup turned by a rotary:** each section starts with
+  `G53 G0 Z`, then the angle of its setup, for example `G0 A90` or `G0 B90`,
+  and then the move across. Drill cycles and arcs stay as they are. See
+  [A setup turned by a rotary](@/guide/set-up/setups.md#a-setup-turned-by-a-rotary).
 - **LinuxCNC, manual tool change:** on a machine that states
   `tooling.tool_change: "manual"`, the post writes `M5`, a message that
   names the tool, and `M0` after each `T<n> M6`. The program continues

@@ -264,7 +264,7 @@ const BESIDE: &[&str] = &[
     "set_fixture_plate", "set_fixture_profile", "set_lathe_insert_zone", "set_lathe_tool_body", "set_mod_jaw",
     "set_model_group_members", "set_model_link", "set_part_axes", "set_part_in_spindle",
     "set_pattern_instance_enabled", "set_pattern_members", "set_post_options", "set_program", "set_raw_stock_only",
-    "set_setup_nose_to_axis", "set_setup_post", "set_setup_probe_work_offset", "set_setup_trunnion",
+    "set_setup_index", "set_setup_nose_to_axis", "set_setup_post", "set_setup_probe_work_offset", "set_setup_trunnion",
     "set_setup_wcs_from_pivot", "set_sheet_job", "set_table_station", "set_thread_infeed",
     "set_tool_assembly", "set_tool_body", "set_tool_component_mesh", "set_tool_cutter_params",
     "set_tool_cutter_profile", "set_vise", "set_wcs_circle_centre", "set_wcs_flip", "set_wcs_from_features",

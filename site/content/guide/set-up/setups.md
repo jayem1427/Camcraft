@@ -309,6 +309,40 @@ of the Issues card asks for a look once the setup has an operation. **Set work
 zero** opens the group; **Model origin is right** keeps it there. The row does
 not hold the post.
 
+## A setup turned by a rotary
+
+On a mill with one rotary that turns the part, a later setup can keep the
+clamping of the setup before it and state only the angle of the rotary. Use it
+for a hole, a thread, a 3D pocket or a 3D finish on another side of the part:
+these kinds have no tilt of their own.
+
+1. Make the setup with **New setup with this stock and work zero**, so the two
+   setups have one work zero. The work zero is on the line of the rotary.
+2. Open **How the part sits**. In the row **Clamped as Setup1, A at**, type the
+   angle that the control reads, then click **Turn**.
+3. Make the operations of that side in this setup.
+
+The part turns in the view to the place where the rotary holds it. The machine
+file states the axis, the direction and the travel, so a B rotary or a reversed
+table works the same way. The program lifts Z, turns the rotary and continues:
+it does not stop, because nobody clamps the part again. The other setups of the
+program state the angle 0.
+
+**Clear angle** removes the angle and leaves the part as it is turned. The
+program then stops between the setups, as for each new clamping.
+
+CamCraft holds the program, and names the setup, when:
+
+- the work zero, the work offset, the machine or the post of the two setups
+  are no longer the same, or the work zero is off the line of the rotary;
+- the angle is outside the travel of the rotary;
+- the first setup has fixtures and the turned setup has none. Add them where
+  they stand after the turn;
+- the post does not read a setup angle. The LinuxCNC post reads it;
+- the machine has more than one rotary, or the rotary tilts the tool.
+
+An operation with a tilt of its own stays in the setup that has no angle.
+
 ## Carrying stock to the next setup
 
 **New setup with this stock and work zero**, in the setup's menu, starts the

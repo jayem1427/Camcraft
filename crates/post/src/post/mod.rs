@@ -85,6 +85,7 @@ pub mod arc_guard;
 pub mod cut_resume;
 mod repeat_move;
 pub mod section_mode;
+pub mod setup_index;
 pub mod table_station;
 pub mod tap_chip_break;
 pub mod tap_hand;

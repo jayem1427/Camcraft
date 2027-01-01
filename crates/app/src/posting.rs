@@ -963,6 +963,8 @@ pub fn verification_report_by(world: &World, voice: &dyn Fn(Option<&str>) -> pos
     gate.add(K::IndexSwing, index_swing::index_swing_problems(world));
     // #5455: a swing about a WCS origin nobody placed on the pivot: refused.
     gate.add(K::SwingPivot, swing_pivot::not_stated(world));
+    // ... and a setup angle that the document no longer agrees with.
+    gate.add(K::SwingPivot, crate::setup_index::program_problems(world));
     // #9837: ... and a tilt about a pivot that the setup states elsewhere.
     gate.add(K::SwingPivot, pivot_line::problems(world, &|declared| voice(declared).tip_control));
     // #1107: ... and the work it sweeps clears the face the rotary

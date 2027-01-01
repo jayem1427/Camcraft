@@ -83,6 +83,8 @@ pub mod setup_nose;
 pub mod setup_trunnion;
 // #5455: a setup's stated WCS origin from its rotary pivot.
 pub mod setup_wcs_pivot;
+// The rotary angle that turns the part in a setup.
+pub mod setup_index;
 pub mod setup_workholding;
 pub mod sheet_job;
 // #3406: part-in-spindle mode and table tool stations.
@@ -219,6 +221,7 @@ pub use setup_post_options::SetSetupPostOptions;
 pub use setup_nose::SetSetupNoseToAxis;
 pub use setup_trunnion::SetSetupTrunnion;
 pub use setup_wcs_pivot::SetSetupWcsFromPivot;
+pub use setup_index::SetSetupIndex;
 pub use setup_workholding::SetSetupWorkholdingRpm;
 pub use sheet_job::SetSheetJob;
 pub use part_in_spindle::{SetPartInSpindle, SetTableStation};

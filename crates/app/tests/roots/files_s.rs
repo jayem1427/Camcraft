@@ -56,6 +56,8 @@ mod f0_setup_creation_order;
 mod f0_setup_defines_wcs;
 #[path = "../setup_delete_order.rs"]
 mod f0_setup_delete_order;
+#[path = "../setup_index.rs"]
+mod f0_setup_index;
 #[path = "../setup_mount.rs"]
 mod f0_setup_mount;
 #[path = "../setup_mount_trace.rs"]
