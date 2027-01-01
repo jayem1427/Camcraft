@@ -17,17 +17,17 @@ pub const SLOW_BINARIES: &[&str] = &[
 /// Crate dirs in dependency order. kernel builds a C chain (truck dev-dep) and its debug suites take
 /// about 3 min: batch runs them since #1702, so the post-merge gate finds a kernel failure before a cut.
 pub const BATCH_CRATES: &[&str] = &[
-    "geometry", "pathkernel", "kernel", "cl", "gcode", "tools", "post", "sim", "simview", "motion", "app", "gpu", "ui-kit", "i18n", "nclint",
+    "geometry", "pathkernel", "kernel", "cl", "gcode", "tools", "post", "sim", "simview", "motion", "sketcher", "app", "gpu", "ui-kit", "i18n", "nclint",
 ];
 pub const ALL_CRATES: &[&str] = &[
-    "geometry", "pathkernel", "kernel", "cl", "gcode", "tools", "post", "sim", "simview", "motion", "app", "gpu", "ui-kit",
+    "geometry", "pathkernel", "kernel", "cl", "gcode", "tools", "post", "sim", "simview", "motion", "sketcher", "app", "gpu", "ui-kit",
     "i18n", "nclint", "ui",
 ];
 /// The crates that most others use. A change of one outside its `src/` (or of the workspace manifest) makes
 /// quick a batch; a changed source file selects by Gate map (#3557).
 pub const SHARED: &[&str] = &["geometry", "cl"];
 pub const CLIPPY: &[&str] = &[
-    "geometry", "pathkernel", "cl", "gcode", "tools", "post", "sim", "simview", "motion", "app", "gpu", "ui-kit", "i18n", "nclint", "ui",
+    "geometry", "pathkernel", "cl", "gcode", "tools", "post", "sim", "simview", "motion", "sketcher", "app", "gpu", "ui-kit", "i18n", "nclint", "ui",
 ];
 pub const J: &str = "6";
 pub const T: &str = "--test-threads=6";

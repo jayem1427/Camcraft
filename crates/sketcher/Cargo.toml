@@ -1,0 +1,18 @@
+[package]
+name = "camcraft-sketcher"
+description = "Sketches drawn by hand: snapping, drawing, trimming, offsets, fillets, constraints and dimensions over SolidCraft's sketch model and solver. No window, no document."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+# SolidCraft's own sketch model and constraint solver (MIT OR Apache-2.0), at the
+# one pinned revision of the UI kit (the root Cargo.toml: change the rev in all
+# places at once). Its default features stay on: the crate does not build without
+# its kernel, so that kernel stands in Cargo.lock beside ours.
+[dependencies]
+solidcraft-sketch = { git = "https://github.com/tangency-labs/solidcraft", rev = "feb7a6ceaafe7c436fd439ac3932cfeb60b3b636" }
+solidcraft-geom = { git = "https://github.com/tangency-labs/solidcraft", rev = "feb7a6ceaafe7c436fd439ac3932cfeb60b3b636" }
+cad-values = { git = "https://github.com/tangency-labs/solidcraft", rev = "feb7a6ceaafe7c436fd439ac3932cfeb60b3b636" }
+
+[dev-dependencies]
+serde_json = { workspace = true }

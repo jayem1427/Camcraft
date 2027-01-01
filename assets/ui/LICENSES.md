@@ -573,6 +573,18 @@ each `Cargo.toml` states at the locked version:
 | `assets/ui/fonts/NotoSansSC-Regular-Subset.ttf` (subset of Noto Sans CJK SC, #853 Part 2; see `OFL.txt`) | Google / Adobe, via system Noto Sans CJK | OFL-1.1 (text below and `assets/ui/fonts/OFL.txt`) |
 | `toml_writer` 1.1.3 (through `solidcraft-look`) | crates.io | MIT OR Apache-2.0 |
 
+Packages that the hand-drawn sketches (`crates/sketcher`) add, with the
+`license` value that each `Cargo.toml` states at the locked version:
+
+| Package(s) | Source | Licence |
+|---|---|---|
+| `solidcraft-sketch`, `solidcraft-geom`, `solidcraft-math`, `solidcraft-profile`, `solidcraft-kernel`, `solidcraft-kernel-api`, `solidcraft-kernel-services`, `solidcraft-kernel-solidcore`, `solidcraft-smlib` (0.57.0) | SolidCraft git, rev feb7a6ce | MIT OR Apache-2.0 (workspace) |
+| `cad-geom`, `cad-nurbs`, `solidcore`, `solidcore-blend`, `solidcore-convert`, `solidcore-failure`, `solidcore-kernel`, `solidcore-offset`, `solidcore-ops`, `solidcore-record`, `solidcore-step`, `solidcore-sweep`, `solidcore-tess` | SolidCraft git, rev feb7a6ce (vendored `solidcore/` workspace) | Apache-2.0 (workspace) |
+| `sha2` 0.10.9, `digest` 0.10.7, `block-buffer` 0.10.4, `crypto-common` 0.1.7, `cpufeatures` 0.2.17, `libc` 0.2.192, `winapi` 0.3.9 and its two Windows import crates, `ntapi` 0.4.3 | crates.io | MIT OR Apache-2.0 |
+| `generic-array` 0.14.7, `sysinfo` 0.40.5, `winreg` 0.56.0 | crates.io | MIT |
+| `objc2-io-kit` 0.3.2 | crates.io | Zlib OR Apache-2.0 OR MIT |
+| Liberation Sans Regular and SolidCraft Drawing Symbols, the two fonts inside `solidcraft-sketch` (CamCraft draws no text with them) | SolidCraft git, rev feb7a6ce, `crates/sketch/assets/fonts/` with their `OFL.txt` | OFL-1.1 (text below) |
+
 The same rev supplies the patched egui 0.37.0 family, `egui_kittest` and
 winit 0.30.13 that the kit builds on: see "Patched egui 0.37 family and
 winit (#658)" above.
