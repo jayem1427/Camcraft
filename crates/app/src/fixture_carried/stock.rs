@@ -55,20 +55,20 @@ impl<'a> Stock<'a> {
     }
 
     /// What `judge` says of `fixture`, the body that it read, and the setup that leaves it.
-    /// `clear`: no steel stands in it. `None`: the setup takes no cut stock over.
+    /// `judge` is told where the chain starts, for the body of the chain. `clear`: no steel stands in it. `None`: the setup takes no cut stock over.
     ///
     /// # Errors
     /// The real body cannot be read: the line for `fixture`.
     pub(super) fn read<T>(
-        &self, fixture: &str, mut judge: impl FnMut(&Body) -> T, clear: impl Fn(&T) -> bool,
+        &self, fixture: &str, mut judge: impl FnMut(&Body, Option<&str>) -> T, clear: impl Fn(&T) -> bool,
     ) -> Option<Result<(T, &Body, &str), String>> {
-        let said = self.chain.as_ref().map(|(origin, body)| (judge(body), &**body, origin.as_str()));
+        let said = self.chain.as_ref().map(|(origin, body)| (judge(body, Some(origin)), &**body, origin.as_str()));
         if said.as_ref().is_some_and(|s| !clear(&s.0)) {
             return said.map(Ok);
         }
         match self.real() {
             Ok(None) => said.map(Ok),
-            Ok(Some(body)) => Some(Ok((judge(body), body, self.from.as_str()))),
+            Ok(Some(body)) => Some(Ok((judge(body, None), body, self.from.as_str()))),
             Err(why) => Some(Err(format!(
                 "setup '{}': fixture '{fixture}' {FIXTURE_HOLD_NOT_JUDGED} setup '{}': {why} - the post is held; give '{0}' its own stock",
                 self.setup, self.from
