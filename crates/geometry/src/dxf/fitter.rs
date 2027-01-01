@@ -21,6 +21,9 @@ impl Fitter {
             inserts: Vec::new(),
             defer_curves: false,
             curves: Vec::new(),
+            // These curves come with no HATCH.
+            hatch_room: 0,
+            hatch_over: None,
         })
     }
 
