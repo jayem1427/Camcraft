@@ -7,7 +7,7 @@ use solidcraft_geom::prelude::*;
 
 use crate::{ConstraintKind, CurveKind, SAME_MM, Shape, Sketch, Snap, Vec2, guess};
 
-/// A line within this many radians of level or upright is drawn so.
+/// A pointer within this many radians of level or upright is moved onto it.
 const AXIS_RAD: f64 = 0.05;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +31,18 @@ pub fn axis_of(a: Vec2, b: Vec2) -> Option<Axis> {
     }
 }
 
+/// Hold the line `l` from `a` to `b` level or upright when it is so already. A
+/// line that is only nearly so stays as it is drawn: the solver would move its
+/// ends, and what hangs on them.
+fn hold_axis(sk: &mut Sketch, l: usize, a: Vec2, b: Vec2) {
+    let d = b - a;
+    match axis_of(a, b) {
+        Some(Axis::Level) if d.y.abs() < 1e-6 => guess(sk, ConstraintKind::Horizontal { l }),
+        Some(Axis::Upright) if d.x.abs() < 1e-6 => guess(sk, ConstraintKind::Vertical { l }),
+        _ => {}
+    }
+}
+
 fn text(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
@@ -39,8 +51,8 @@ fn apart(a: Vec2, b: Vec2) -> Result<(), String> {
     if a.dist(b) < 1e-4 { Err("the two places are the same: move the pointer further".into()) } else { Ok(()) }
 }
 
-/// A line. The level or upright line that it nearly is, it becomes, unless its
-/// end lands on something. Returns the curve and its end point.
+/// A line from `a` to `b`. With `axis`, one that is level or upright stays so.
+/// Returns the curve and its end point.
 ///
 /// # Errors
 /// When it has no length.
@@ -51,11 +63,7 @@ pub fn line(sk: &mut Sketch, a: &Snap, b: &Snap, axis: bool) -> Result<(usize, u
     a.hold(sk, p);
     b.hold(sk, q);
     if axis {
-        match axis_of(a.at, b.at) {
-            Some(Axis::Level) => guess(sk, ConstraintKind::Horizontal { l }),
-            Some(Axis::Upright) => guess(sk, ConstraintKind::Vertical { l }),
-            None => {}
-        }
+        hold_axis(sk, l, a.at, b.at);
     }
     Ok((l, q))
 }
@@ -173,11 +181,7 @@ pub fn slot(sk: &mut Sketch, a: &Snap, b: &Snap, width: f64) -> Result<[usize; 4
     guess(sk, ConstraintKind::Equal { a: far, b: near });
     a.hold(sk, ca);
     b.hold(sk, cb);
-    match axis_of(a.at, b.at) {
-        Some(Axis::Level) => guess(sk, ConstraintKind::Horizontal { l: low }),
-        Some(Axis::Upright) => guess(sk, ConstraintKind::Vertical { l: low }),
-        None => {}
-    }
+    hold_axis(sk, low, a.at, b.at);
     Ok([low, high, far, near])
 }
 
