@@ -179,6 +179,9 @@ name = "offset_pass_start"
 name = "operations"
 
 [[test]]
+name = "parity_3d_finishing"
+
+[[test]]
 name = "path_kernel_host"
 
 [[test]]

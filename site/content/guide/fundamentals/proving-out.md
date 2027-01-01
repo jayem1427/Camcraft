@@ -52,8 +52,8 @@ cannot see a clamp you forgot to enter or a wrong tool length.
   is refused. In Envelope mode, a
   straight, upright flat end mill or bull-nose cut is checked for gouges
   against the model solid; any arc or tilted cut with those tools fails
-  closed as a gouge. For a 3D Finish Waterline with those cutters, Envelope
-  then measures the remaining stock: step marks between levels show as a
+  closed as a gouge. For a 3D Finish with those cutters, Envelope then
+  measures the remaining stock: step marks between levels or lines show as a
   scallop note, and stock in a corner tighter than the cutter is named
   (MCP kind `rest_unformed`) and holds the post. For any other flat or
   bull-nose cut, Envelope does not measure remaining stock. After the
@@ -62,7 +62,7 @@ cannot see a clamp you forgot to enter or a wrong tool length.
   `rest_unjudged`) and holds the post rather than treating remaining stock
   as zero. An arc or tilted cut that cannot be judged reports a gouge
   instead, without this rest warning. (3D Finish takes a flat end mill or
-  bull-nose in its Waterline pattern only; the other milling Envelope
+  bull-nose in its Waterline and Parallel patterns only; the other milling Envelope
   operations still require ball-nose tools.)
 - **Stock a ball cannot reach.** On an upright ball pass, stock hidden under
   the part's own material - a closed cross bore, an undercut - that no

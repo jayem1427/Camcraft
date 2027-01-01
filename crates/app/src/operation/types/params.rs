@@ -714,8 +714,9 @@ pub enum OpParams {
     /// stepped by the scallop law - `Δz = 2√(r·tol)` - so a ball reads
     /// no stepdown: the tolerance IS the depth increment's author
     /// (see [`crate::finishing3d`]). A flat end mill or bull-nose cuts
-    /// the Waterline pattern only, at its stated `stepdown` (#1531,
-    /// `finishing3d::shaped_waterline`). `Parallel`/`ParallelMulti`/
+    /// the Waterline pattern at its stated `stepdown` (#1531,
+    /// `finishing3d::shaped_waterline`) and the Parallel pattern at its
+    /// stated `stepover` (#9751, `finishing3d::shaped_raster`), no other. `Parallel`/`ParallelMulti`/
     /// `Scallop`: a Z-following raster over the shallow terrain (once
     /// at the direction angle, crossed along the axes or the diagonals),
     /// then the same scallop ladder's rings on the steep flanks - the

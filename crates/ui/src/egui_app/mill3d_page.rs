@@ -207,7 +207,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                     // #6888: the scallop law sqrt(8 r tol) on the R3 reference ball, from the app's one seed.
                     let seed = auto_seed(kind, AutoField::Stepover, SeedInputs::new().tolerance(*tolerance));
                     auto_opt(ui, "Stepover", "Auto", stepover, "scallop law", seed, |ui, s| num(ui, u, s));
-                    hint(ui, "Auto: from cusp height and tool by the scallop law, times the slope's cosine. Stated: the flat-ground spacing; on a slope it follows the terrain's cosine");
+                    hint(ui, "Auto: from cusp height and tool by the scallop law, times the slope's cosine. Stated: the flat-ground spacing; on a slope it follows the terrain's cosine. A flat end mill or bull-nose needs a stated stepover");
                     if let Some(n) = cx.spacing_note.as_deref() { consequence(ui, n); }
                     // M2.5 C honesty: Geodesic carries no chord march
                     // to floor, and rides neither chain-ramp nor
@@ -306,7 +306,7 @@ pub(super) fn fields(ui: &mut Ui, world: &World, params: &mut OpParams, cx: &mut
                         let opts = [Seg::new(true, "Waterlines"), Seg::new(false, "Leave uncut")];
                         kit_segments(ui, "Steep flanks", waterlines, &opts, Look::Fill);
                     });
-                    hint(ui, "Waterlines: Z-level rings cut flanks steeper than 45 degrees after the shallow pass. Leave uncut: shallow pass only; steep flanks stay for another operation");
+                    hint(ui, "Waterlines: Z-level rings cut flanks steeper than 45 degrees after the shallow pass. Leave uncut: shallow pass only; steep flanks stay for another operation. The lines of a flat end mill or bull-nose cut the steep ground too, and need Leave uncut here");
                     if !*waterlines {
                         consequence(ui, "Steep flanks (>45 deg) stay uncut - only the shallow pass cuts. Check rest material downstream.");
                     }

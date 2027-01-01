@@ -1931,9 +1931,10 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             super::predrilled_entry::say(&mut path, hole_notes);
             (region, path)
         }
-        // #1531: a flat end mill or bull-nose cuts the Waterline pattern
-        // with its own shape - whole Z-level loops at the stated stepdown,
-        // straight moves only, planned on the mesh the verdict reads
+        // #1531: a flat end mill or bull-nose cuts the Waterline and the
+        // Parallel pattern with its own shape - whole Z-level loops at the
+        // stated stepdown, or lines at the stated stepover - with straight
+        // moves only, planned on the mesh the verdict reads
         // (`finish3d_shaped`). Every other pattern refuses it by name.
         OpParams::Finish3D { .. } if super::finish3d_tool::is_shaped(tool.kind) => {
             let region = region_for_job(&mut picked_region, &mut section_z, &src, &params, m_gen, frame.as_ref())?;
@@ -5049,12 +5050,9 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
                 // #5811: a 2D Contour on open drawn centre-line chains lets
                 // its runs cross; the crossing law stands down for it.
                 open_centerline,
-                // #1531: a flat or bull-nose Waterline's stated stepdown;
+                // #1531: a flat or bull-nose 3D Finish's stated step;
                 // only law (f)'s flat and bull-nose branch reads it.
-                level_stepdown: match &params {
-                    OpParams::Finish3D { stepdown, .. } => *stepdown,
-                    _ => None,
-                },
+                level_stepdown: super::finish3d_shaped::step_of(&params),
                 // #5681 / #7469: law (d4) reads the real stock - the zone
                 // the sliced footprint misses, and for a feed plunge of a
                 // tool that is not centre-cutting the whole footprint, a
