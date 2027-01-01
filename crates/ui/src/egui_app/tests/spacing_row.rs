@@ -84,10 +84,9 @@ fn no_figure_where_the_generator_would_refuse() {
     let end_mill = tool("EM-0600-4FL");
     let none = camcraft_app::tools::Tool { diameter: 0.0, ..ball.clone() };
     let t = Some(&ball);
-    let cases: [Case<'_>; 11] = [
+    let cases: [Case<'_>; 10] = [
         ("cusp at a quarter of the ball (validate scallop ceiling)", None, None, t, 1.5),
         ("stated stepover at the ball diameter", Some(7.0), None, t, 0.05),
-        ("a flat end mill", None, None, Some(&end_mill), 0.05),
         ("a flat end mill with a stated stepover", Some(0.4), None, Some(&end_mill), 0.05),
         ("no tool", None, None, None, 0.05),
         ("a zero diameter", None, None, Some(&none), 0.05),
@@ -107,6 +106,8 @@ fn no_figure_where_the_generator_would_refuse() {
             assert!(!n.contains(word), "{why}: a reason on the page: {n}");
         }
     }
+    // A flat end mill takes no spacing from the cusp height (#9751).
+    assert_eq!(note_steep(None, None, Some(&end_mill), 0.05), "Spacing: a flat end mill or bull-nose needs a stated stepover.");
 }
 
 #[test]
@@ -153,8 +154,7 @@ fn a_saved_override_restores_after_save_and_reopen() {
 fn the_page_shows_no_figure_for_a_flat_end_mill() {
     let mut h = page_with("EM-0600-4FL");
     stage(&mut h, FinishPattern::Parallel, None);
-    // The bare sentence is the one without a figure.
-    assert!(h.query_by_label_contains("Spacing: from the cusp height.").is_some(), "the source note, no figure");
+    assert!(h.query_by_label_contains("needs a stated stepover.").is_some(), "the note says what the tool needs");
     assert!(h.query_by_label_contains("by the scallop law").is_none(), "no figure for a tool the generator refuses");
 }
 
