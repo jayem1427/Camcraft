@@ -1,4 +1,4 @@
-## #5436 - One drilling operation for the holes of each rotary angle
+## No issue yet - One drilling operation for the holes of each rotary angle
 
 With a setup angle, a user still made one setup and one drill operation for
 each side of a part, and changed a feed in each of them.
@@ -33,6 +33,7 @@ rest machining and the post need no exception, and drill cycles stay.
   gives two angles with two feeds.
 
 **Limits.** The part is one model. The fixtures of the first setup are not
-turned with it: the user adds them to each turned setup.
+turned with it: the user adds a copy of each to each turned setup, and the
+program is held until each one is there.
 
 **Cost to change.** Low: one optional key beside the operation.
