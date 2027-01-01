@@ -111,7 +111,7 @@ fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
 /// A linked SolidCraft sketch: where it comes from, and why it cannot be cut
 /// when that is so. It lies on the part, so it has no placement to edit here.
 fn linked_row(ui: &mut Ui, state: &mut State, name: &str, profile: &camcraft_app::schema::Sketch, part: &camcraft_app::schema::PartSketch) {
-    note(ui, &format!("SolidCraft sketch {} of {}. It lies on the part; change it in SolidCraft.", part.source_name, part.model));
+    note(ui, format!("SolidCraft sketch {} of {}. It lies on the part; change it in SolidCraft.", part.source_name, part.model));
     if let Some(why) = camcraft_app::part_sketch::problem(&state.world, name, profile) {
         ui.colored_label(super::colorvision::text_inks(ui, &state.session_prefs).warn, why);
     }
