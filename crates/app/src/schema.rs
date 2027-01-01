@@ -285,6 +285,9 @@ pub struct Sketch {
     pub setup: Option<String>,
     pub data: std::sync::Arc<crate::sketch_data::SketchData>,
     pub recipe: Option<crate::sketch_recipe::SketchRecipe>,
+    /// The sketch that the user drew this profile as (`crate::hand_sketch`):
+    /// `data` is always its cut curves. `None` on every other profile.
+    pub hand: Option<std::sync::Arc<crate::hand_sketch::HandSketch>>,
 }
 
 /// Unit tag marking an entity as a work coordinate system origin: a

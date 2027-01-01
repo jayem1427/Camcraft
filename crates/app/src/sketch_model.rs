@@ -213,6 +213,15 @@ pub fn checked_against(world: &World, op: &Operation) -> Option<String> {
     let name = profiles.first()?;
     let (_, profile) = sketch::find(world, name)?;
     let chains = profile.data.chains();
+    if profile.hand.is_some() {
+        return Some(format!(
+            "checked against the stock '{}' and the chains of the sketch '{name}' ({} closed, {} open){}",
+            crate::setup::stock_entity_name(world, op.setup.as_deref()),
+            chains.closed.len(),
+            chains.open.len(),
+            if has_part(world) { " - the part is not read here: Verify compares the cut with it" } else { "" },
+        ));
+    }
     Some(format!(
         "checked against the stock '{}' and the chains of the DXF profile '{name}' ({} closed, {} open) - there is no solid model",
         crate::setup::stock_entity_name(world, op.setup.as_deref()),

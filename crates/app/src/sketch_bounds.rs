@@ -41,6 +41,12 @@ impl StockFootprint {
     }
 }
 
+/// The four corners of the stock's outline on its top face; a round stock has none.
+pub(crate) fn stock_corners(world: &World, declared: Option<&str>) -> Option<[Point2; 4]> {
+    let StockFootprint::Box { min, max } = stock_footprint(world, declared)? else { return None };
+    Some([Point2::new(min[0], min[1]), Point2::new(max[0], min[1]), Point2::new(max[0], max[1]), Point2::new(min[0], max[1])])
+}
+
 fn stock_footprint(world: &World, declared: Option<&str>) -> Option<StockFootprint> {
     let stock = crate::setup::stock_entity(world, declared)?;
     let shape = model::stock_def_of(world, &stock)?;

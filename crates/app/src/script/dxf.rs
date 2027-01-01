@@ -64,6 +64,8 @@ pub(crate) fn profile_view(world: &World, name: &str) -> Option<Value> {
         // #3194: the dimensions a recipe profile was made from; null on a drawing or a text.
         "recipe": profile.recipe.map(crate::project::RecipeDto::from),
         "warning": warning,
+        // The curves and the sizes of a sketch drawn by hand; null on every other profile.
+        "sketch": profile.hand.as_deref().map(|h| crate::hand_sketch::view(&h.sketch)),
     }))
 }
 

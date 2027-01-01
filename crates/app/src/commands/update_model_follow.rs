@@ -37,7 +37,7 @@ use crate::schema::{Operation, OperationMeta};
 
 mod chains;
 mod report;
-mod stores;
+pub(super) mod stores;
 
 pub use report::{FollowReport, PickNote};
 use report::{noun, review_line};

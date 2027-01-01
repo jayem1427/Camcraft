@@ -149,7 +149,9 @@ pub(super) fn written_version(entities: &[EntityDto]) -> u32 {
     // A feed that nobody gave, on another kind than a Face, steps above it.
     let feeds = super::open_feeds_version::written(proposed, entities);
     // #10168: a profile that keeps the boundary of a skipped HATCH steps above it.
-    super::skipped_hatch_version::written(feeds, entities)
+    let hatches = super::skipped_hatch_version::written(feeds, entities);
+    // A sketch drawn by hand steps above every other step.
+    super::hand_sketch_dto::written(hatches, entities)
 }
 
 /// #1449: the operation's saved approach says "pre-drilled only", on any

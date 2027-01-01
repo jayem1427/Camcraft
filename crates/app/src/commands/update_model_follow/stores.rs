@@ -24,7 +24,7 @@ use crate::operation::{
 use crate::schema::Operation;
 
 /// Visit every pick stored inside `op`.
-pub(super) fn for_each_pick(op: &Operation, mut f: impl FnMut(&GeoSel)) {
+pub(in crate::commands) fn for_each_pick(op: &Operation, mut f: impl FnMut(&GeoSel)) {
     let Operation {
         tool: _,
         src,
@@ -71,7 +71,7 @@ pub(super) fn for_each_pick(op: &Operation, mut f: impl FnMut(&GeoSel)) {
 }
 
 /// Visit every pick stored inside `op`, to change it in place.
-pub(super) fn for_each_pick_mut(op: &mut Operation, mut f: impl FnMut(&mut GeoSel)) {
+pub(in crate::commands) fn for_each_pick_mut(op: &mut Operation, mut f: impl FnMut(&mut GeoSel)) {
     let Operation {
         tool: _,
         src,

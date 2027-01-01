@@ -20,12 +20,16 @@
 //! app::sheet_report, app::mcp::sheet_report_tools, app::tool_list (#4590).
 //! #2220 covers app::mcp::nc_sim_tools and app::nc_sim.
 //! #7284 covers app::mcp::nest_sheet_tools.
+//! app::hand_sketch, app::commands::hand_sketch, app::mcp::sketch_draw_tools.
 //! #8206 covers app::program_entry, app::posting_pattern, app::sketch,
 //! app::posting (review) and app::commands::operation (generate).
 
 mod common;
 #[path = "mcp/tips.rs"]
 mod tips;
+// A sketch drawn by hand: drawn, cut, edited, saved.
+#[path = "mcp/draw_sketch.rs"]
+mod draw_sketch;
 // #985 / #6876: the external thread over the tools, and its recorded refusal.
 #[path = "mcp/thread_external.rs"]
 mod thread_external;

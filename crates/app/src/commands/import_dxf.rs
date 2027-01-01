@@ -108,7 +108,7 @@ impl ImportDxf {
         let name = profile_name(world, path, options.name.as_deref())?;
         let warning = sketch::off_stock_mm(world, setup.as_deref(), &data, Location::default())
             .map(|mm| sketch::off_stock_warning_text(&name, mm));
-        Ok(ImportDxf { name, sketch: Sketch { setup, data: Arc::new(data), recipe: None }, warning })
+        Ok(ImportDxf { name, sketch: Sketch { setup, data: Arc::new(data), recipe: None, hand: None }, warning })
     }
 
     /// The name the profile lands under.

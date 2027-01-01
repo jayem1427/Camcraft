@@ -61,6 +61,10 @@ pub struct SketchDto {
     /// a drawing or a text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipe: Option<super::RecipeDto>,
+    /// The sketch that the user drew the profile as (`hand_sketch_dto`);
+    /// absent on every other profile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hand: Option<super::HandSketchDto>,
 }
 
 /// One primitive, mm and radians; `layer` indexes `SketchDto::layers`.
@@ -129,6 +133,7 @@ pub(super) fn collect(world: &World, entity: &flecs_ecs::prelude::Entity) -> Opt
         skipped: data.summary().skipped.clone(),
         hatches: data.summary().hatches.iter().map(HatchDto::from).collect(),
         recipe: sketch.recipe.map(super::RecipeDto::from),
+        hand: sketch.hand.as_deref().map(super::HandSketchDto::from),
     })
 }
 
@@ -203,7 +208,14 @@ fn read(name: &str, dto: &SketchDto) -> Result<Sketch, ProjectError> {
             return Err(bad(format!("its outline is not the outline of its {} recipe", recipe.shape())));
         }
     }
-    Ok(Sketch { setup: dto.setup.clone(), data: std::sync::Arc::new(data), recipe })
+    if dto.hand.is_some() && recipe.is_some() {
+        return Err(bad("it is drawn by hand and made from a recipe too".into()));
+    }
+    let hand = match &dto.hand {
+        Some(hand) => Some(std::sync::Arc::new(hand.read(data.primitives()).map_err(bad)?)),
+        None => None,
+    };
+    Ok(Sketch { setup: dto.setup.clone(), data: std::sync::Arc::new(data), recipe, hand })
 }
 
 /// Every profile of the file, by name, read before any world write.

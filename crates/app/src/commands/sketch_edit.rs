@@ -39,6 +39,9 @@ fn editable(world: &World, name: &str) -> Result<(Location, Sketch), CommandErro
     let Some(sketch) = sketch::sketch_of(world, &entity) else {
         return Err(CommandError::Invalid(format!("'{name}' is not a DXF profile")));
     };
+    if sketch.hand.is_some() {
+        return Err(CommandError::Invalid(crate::hand_sketch::edit_refusal(name)));
+    }
     if sketch.recipe.is_some() {
         return Err(CommandError::Invalid(format!(
             "'{name}' is a recipe profile: its outline and its layer come from its recipe, so they are not edited"
@@ -108,7 +111,7 @@ impl SplitSketch {
         for (i, data) in drawings.into_iter().enumerate() {
             let stem = format!("{name} part {}", i + 1);
             let part = sketch::free_name(world, &stem).ok_or(CommandError::NameConflict(stem))?;
-            parts.push((part, Sketch { setup: whole.setup.clone(), data: Arc::new(data), recipe: None }));
+            parts.push((part, Sketch { setup: whole.setup.clone(), data: Arc::new(data), recipe: None, hand: None }));
         }
         Ok(SplitSketch { whole: DeleteEntity::new(world, name)?, at, parts })
     }

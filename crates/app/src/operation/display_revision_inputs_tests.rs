@@ -72,7 +72,7 @@ fn a_direct_write_moves_the_revision_and_a_read_does_not() {
         },
         ModelGroupDef { label: "Group".into(), order: 1, members: Vec::new() },
         GeometryDef { label: "Picks".into(), order: 1, items: Vec::new() },
-        Sketch { setup: None, data: Arc::new(circle()), recipe: None },
+        Sketch { setup: None, data: Arc::new(circle()), recipe: None, hand: None },
         ReducedFidelity { chord_mm: 0.1, file_tolerance: false, cause: CoarseCause::General },
         FidelityVouched { by: "me".into(), rev: 1 },
         Units::default(),
