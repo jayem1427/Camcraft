@@ -27,6 +27,11 @@ const MAX_POCKET: u32 = 1000;
 const CUT_COMMENT_MIN: usize = 30;
 /// Two diameters that agree to the six decimals the table writes.
 const SAME_D: f64 = 1e-6;
+/// Two diameters within 0.5 % are one cutter: a table can be typed with few
+/// decimals (0.236 in for 6 mm).
+const SAME_TOOL: f64 = 0.005;
+/// Typical diameters this many times apart are in two length units.
+const OTHER_UNIT: f64 = 8.0;
 
 /// A written table and what the operator must know about it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -157,12 +162,14 @@ fn tool_from_comment(name: &str, diameter_mm: f64, unit: Unit, no: usize) -> Res
     Ok(tool)
 }
 
-/// Write `rows` over the table `existing` (`None`, or a file with no tool
-/// line: a new table).
+/// Write `rows` over the table `existing` (`None`, or a blank file: a new
+/// table). `unit_stated`: the caller named `unit`, so a table whose unit no
+/// shared tool shows is not judged by the size of its diameters.
 pub fn merge(
     existing: Option<&str>,
     rows: &[ToolTableExportRow<'_>],
     unit: Unit,
+    unit_stated: bool,
 ) -> Result<TableMerge, String> {
     if rows.is_empty() {
         return Err("the document has no tools to export".into());
@@ -184,16 +191,20 @@ pub fn merge(
     }
 
     let old = existing.unwrap_or_default();
-    let old = old.strip_prefix('\u{FEFF}').unwrap_or(old);
-    let eol = if old.contains("\r\n") { "\r\n" } else { "\n" };
+    let (bom, old) = old.strip_prefix('\u{FEFF}').map_or(("", old), |rest| ("\u{FEFF}", rest));
+    // Each line keeps its own end; a new line takes the end of the first one.
+    let eol = if old.split_inclusive('\n').next().is_some_and(|l| l.ends_with("\r\n")) { "\r\n" } else { "\n" };
+    let unchecked = check_unit(old, &wanted, unit, unit_stated)?;
     let mut out = String::with_capacity(old.len());
-    let mut notes: Vec<String> = Vec::new();
+    out.push_str(bom);
+    let mut notes: Vec<String> = unchecked.into_iter().collect();
     let mut seen: HashSet<u32> = HashSet::new();
     let mut pockets: BTreeSet<u32> = BTreeSet::new();
-    for (i, raw) in old.lines().enumerate() {
+    for (i, whole) in old.split_inclusive('\n').enumerate() {
         let no = i.saturating_add(1);
+        let (raw, end) = split_end(whole);
         let Some(line) = read_line(raw, no)? else {
-            push_line(&mut out, raw, eol);
+            out.push_str(whole);
             continue;
         };
         pockets.extend(line.whole('P'));
@@ -202,21 +213,14 @@ pub fn merge(
             return Err(format!("LinuxCNC tool table line {no}: tool number T{number} appears twice"));
         }
         let Some((name, d)) = wanted.remove(&number) else {
-            push_line(&mut out, raw, eol);
+            out.push_str(whole);
             continue;
         };
         let old_d = line.get('D').filter(|v| *v > 0.0);
-        if let Some(o) = old_d
-            && [o / d, d / o].iter().any(|r| (r - MM_PER_INCH).abs() < 1e-3)
-        {
-            return Err(format!(
-                "T{number} '{name}': the table has diameter {o} and the export would write {d:.6} - \
-                 the table is in the other length unit; export in the machine's unit"
-            ));
-        }
         let same_d = old_d.is_some_and(|o| (o - d).abs() <= SAME_D);
         let same_name = names_the_same(line.comment, name);
-        push_line(&mut out, &edited(raw, (!same_d).then_some(d), (!same_name).then_some(name)), eol);
+        out.push_str(&edited(raw, (!same_d).then_some(d), (!same_name).then_some(name)));
+        out.push_str(end);
         let mut changes: Vec<String> = Vec::new();
         if !same_name && !line.comment.is_empty() {
             changes.push(format!("was '{}'", line.comment));
@@ -229,19 +233,85 @@ pub fn merge(
             notes.push(format!("T{number} '{name}' changed ({}): {z} - measure it on the control", changes.join(", ")));
         }
     }
+    if !seen.is_empty() && !wanted.is_empty() && !out.ends_with('\n') {
+        out.push_str(eol);
+    }
     for (number, (name, d)) in wanted {
         let pocket = free_pocket(number, &pockets)
             .ok_or_else(|| format!("tool '{name}': no pocket of 1-{MAX_POCKET} is free in the LinuxCNC tool table"))?;
         pockets.insert(pocket);
-        push_line(&mut out, &format!("T{number:<3} P{pocket:<3} D{d:+.6} ; {name}"), eol);
+        out.push_str(&format!("T{number:<3} P{pocket:<3} D{d:+.6} ; {name}{eol}"));
         notes.push(format!("T{number} '{name}' is new (pocket {pocket}) and has no length - measure it on the control"));
     }
     Ok(TableMerge { text: out, notes })
 }
 
-fn push_line(out: &mut String, line: &str, eol: &str) {
-    out.push_str(line);
-    out.push_str(eol);
+/// A line and its end (`\n`, `\r\n`, or none at the end of the file).
+fn split_end(whole: &str) -> (&str, &str) {
+    let line = whole.strip_suffix('\n').map_or(whole, |l| l.strip_suffix('\r').unwrap_or(l));
+    whole.split_at(line.len())
+}
+
+/// Judge that the table `old` is a tool table in `unit`. The file states no
+/// unit, so the tools that both sides have tell it: one that agrees proves
+/// the unit, and else one that is 25.4 times off refuses. With no such tool
+/// the typical diameters are compared, unless the caller stated the unit.
+/// Gives the note to show when nothing could prove the unit.
+fn check_unit(
+    old: &str,
+    wanted: &BTreeMap<u32, (&str, f64)>,
+    unit: Unit,
+    unit_stated: bool,
+) -> Result<Option<String>, String> {
+    let mut lines = 0_usize;
+    let mut table: Vec<f64> = Vec::new();
+    let (mut agrees, mut other): (bool, Option<String>) = (false, None);
+    for (i, whole) in old.split_inclusive('\n').enumerate() {
+        let Some(line) = read_line(split_end(whole).0, i.saturating_add(1))? else { continue };
+        lines = lines.saturating_add(1);
+        let Some(o) = line.get('D').filter(|v| *v > 0.0) else { continue };
+        table.push(o);
+        let Some((number, (name, d))) = line.whole('T').and_then(|n| wanted.get_key_value(&n)) else { continue };
+        let near = |a: f64, b: f64| (a - b).abs() <= SAME_TOOL * b;
+        agrees |= near(o, *d);
+        if near(o * MM_PER_INCH, *d) || near(o, *d * MM_PER_INCH) {
+            other.get_or_insert_with(|| format!("T{number} '{name}' has diameter {o} there and {d:.6} in the export"));
+        }
+    }
+    if lines == 0 {
+        return if old.trim().is_empty() {
+            Ok(None)
+        } else {
+            Err("not a LinuxCNC tool table: it has comments and no tool - choose another file, or delete this one".into())
+        };
+    }
+    if agrees || table.is_empty() {
+        return Ok(None);
+    }
+    let word = match unit {
+        Unit::Millimeters => "mm",
+        Unit::Inches => "inches",
+    };
+    if let Some(why) = other {
+        return Err(format!("the table is in the other length unit: {why} - export in the machine's unit, not {word}"));
+    }
+    if unit_stated {
+        return Ok(None);
+    }
+    let (o, d) = (middle(table), middle(wanted.values().map(|(_, d)| *d).collect()));
+    if o * OTHER_UNIT < d || d * OTHER_UNIT < o {
+        return Err(format!(
+            "the table looks like it is in the other length unit: its typical diameter is {o} and the export's is {d:.6} {word} - \
+             export in the machine's unit, or state the unit in a script or MCP call"
+        ));
+    }
+    Ok(Some(format!("no tool in the table shows its length unit: the diameters are written in {word}, check that the machine uses it")))
+}
+
+/// The middle value of a list that is not empty.
+fn middle(mut values: Vec<f64>) -> f64 {
+    values.sort_by(f64::total_cmp);
+    values.get(values.len() / 2).copied().unwrap_or(0.0)
 }
 
 /// The tool's own number when that pocket is free, else the lowest free one.

@@ -80,6 +80,17 @@ pub struct TableExport {
     pub notes: Vec<String>,
 }
 
+/// Write an export to `path`. A LinuxCNC table holds the only copy of the
+/// measured lengths, so a write that fails leaves the old file whole.
+pub fn write_export(path: &Path, out: &TableExport) -> Result<(), String> {
+    crate::data_dir::check_written_size(path, out.text.len(), crate::data_dir::MAX_LIBRARY_BYTES)
+        .map_err(|e| e.to_string())?;
+    if out.format == ToolTableFormat::LinuxCnc {
+        return crate::posting::write_whole(path, &out.text);
+    }
+    std::fs::write(path, &out.text).map_err(|e| e.to_string())
+}
+
 /// The library text of the document's tools for a file at `path`: the
 /// explicit format, else the one `path` names, else `.camtools`; the unit
 /// by [`export_unit`]. Shared by `cam.exportTools`, MCP and the UI.
@@ -99,7 +110,7 @@ pub fn export_for_path(
     let unit = export_unit(format, explicit_unit, crate::units::of(world));
     if format == ToolTableFormat::LinuxCnc {
         let existing = existing_table(path)?;
-        let merged = with_rows(world, |rows| camcraft_tools::tool_table_linuxcnc::merge(existing.as_deref(), rows, unit))?
+        let merged = with_rows(world, |rows| camcraft_tools::tool_table_linuxcnc::merge(existing.as_deref(), rows, unit, explicit_unit.is_some()))?
             .map_err(|e| if existing.is_some() { format!("{}: {e}", path.display()) } else { e })?;
         return Ok(TableExport { format, text: merged.text, notes: merged.notes });
     }

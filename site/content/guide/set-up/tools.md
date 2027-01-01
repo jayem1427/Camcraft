@@ -613,6 +613,10 @@ The status line names each tool to measure: a new one, and one whose name or
 diameter changed, because its stored length can be that of another cutter.
 Measure it before you use it: a tool with no length has the length 0.
 
+The table does not state its length unit. A tool that both sides have with the
+same diameter proves it. When none does, the export compares the sizes: it
+refuses a table that looks like the other unit, and else asks you to check.
+
 The export refuses a file that is not a tool table, a table in the other
 length unit, and a lathe tool or torch. A refused export changes nothing.
 

@@ -46,7 +46,7 @@ fn a_refused_export_leaves_the_file_alone() {
     std::fs::write(&src, "T3 P0 D6.35 ; quarter\n").expect("write");
     let mut c = Client::new();
     c.ok("import_tool_library", json!({ "path": src.display().to_string() }));
-    for (text, units) in [("not a table\n", "mm"), (TABLE, "inch")] {
+    for (text, units) in [("not a table\n", "mm"), ("; only notes\n", "mm"), (TABLE, "inch")] {
         let path = dir.join("tool.tbl");
         std::fs::write(&path, text).expect("write");
         let err = c.refused("export_tool_library", json!({ "path": path.display().to_string(), "units": units }));
@@ -83,5 +83,24 @@ fn a_library_goes_from_camtools_to_the_control_with_its_numbers() {
         std::fs::read_to_string(&table).expect("read"),
         "T9 P2 D+6.000000 Z+17.474392 ; 6mm spot drill\nT2   P1   D+3.100000 ; 3.1MM DRILL\n"
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The table in a configuration folder can be a link to the real file: the
+/// export writes the real file, keeps the link and leaves no other file.
+#[cfg(unix)]
+#[test]
+fn an_export_writes_through_a_link_and_leaves_no_other_file() {
+    let dir = tmp_dir("lcnc-link");
+    let (src, real, link) = (dir.join("in.tbl"), dir.join("real.tbl"), dir.join("tool.tbl"));
+    std::fs::write(&src, "T3 P0 D6.35 ; quarter\n").expect("write");
+    std::fs::write(&real, TABLE.trim_end()).expect("write");
+    std::os::unix::fs::symlink(&real, &link).expect("link");
+    let mut c = Client::new();
+    c.ok("import_tool_library", json!({ "path": src.display().to_string() }));
+    c.ok("export_tool_library", json!({ "path": link.display().to_string() }));
+    assert!(std::fs::symlink_metadata(&link).expect("link").file_type().is_symlink());
+    assert_eq!(std::fs::read_to_string(&real).expect("read"), TABLE.trim_end().replace("old quarter inch", "quarter"));
+    assert_eq!(std::fs::read_dir(&dir).expect("folder").count(), 3);
     let _ = std::fs::remove_dir_all(&dir);
 }

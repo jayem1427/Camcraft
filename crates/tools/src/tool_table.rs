@@ -245,7 +245,7 @@ pub fn export_controller_table(
     match format {
         ToolTableFormat::PathPilot => crate::tool_table_pathpilot::export(rows, unit),
         ToolTableFormat::Hurco => crate::tool_table_hurco::export(rows, unit),
-        ToolTableFormat::LinuxCnc => crate::tool_table_linuxcnc::merge(None, rows, unit).map(|m| m.text),
+        ToolTableFormat::LinuxCnc => crate::tool_table_linuxcnc::merge(None, rows, unit, true).map(|m| m.text),
         ToolTableFormat::CamTools => {
             Err("internal error: camtools JSON is exported by app::tool_library".into())
         }

@@ -74,13 +74,7 @@ impl State {
         // #8116: a tool whose holder states no gauge length refuses a
         // Hurco export, and the refusal names it on this status line.
         let written = tool_table::export_for_path(&self.world, path, None, None)
-            .and_then(|out| {
-                let limit = camcraft_app::data_dir::MAX_LIBRARY_BYTES;
-                camcraft_app::data_dir::check_written_size(path, out.text.len(), limit)
-                    .and_then(|()| std::fs::write(path, &out.text))
-                    .map(|()| out.notes)
-                    .map_err(|e| e.to_string())
-            });
+            .and_then(|out| tool_table::write_export(path, &out).map(|()| out.notes));
         match written {
             // A LinuxCNC table: each tool whose length the control must measure.
             Ok(notes) => {

@@ -150,8 +150,7 @@ pub(crate) fn export_tools(
         .iter()
         .filter(|(_, e)| model::tool_of(env.session.world(), e).is_some())
         .count();
-    crate::data_dir::check_written_size(path, out.text.len(), crate::data_dir::MAX_LIBRARY_BYTES)
-        .and_then(|()| std::fs::write(path, out.text))
+    crate::tool_table::write_export(path, &out)
         .map_err(|e| format!("tool library not written to {}: {e}", path.display()))?;
     let mut reply = json!({ "path": path.display().to_string(), "tools": count, "format": out.format.label() });
     if !out.notes.is_empty() {
