@@ -153,7 +153,7 @@ fn operations_and_window_commands_keep_their_index_order() {
         .iter()
         .map(|row| row.menu_label.unwrap_or(row.label))
         .collect();
-    assert!(labels.starts_with(&["Setup", "Stock", "Origin"]));
+    assert!(labels.starts_with(&["Setup", "Sketch", "Stock", "Origin"]));
     assert!(
         panes::menu_rows(panes::Menu::Operation)
             .iter()

@@ -1,6 +1,8 @@
 //! A sketch drawn as a person draws it: the mouse moves, clicks and drags, and
 //! the keys type sizes.
 
+use std::f64::consts::{FRAC_PI_2, TAU};
+
 use camcraft_sketcher::math::*;
 use camcraft_sketcher::*;
 
@@ -184,7 +186,7 @@ fn slots_arcs_offsets_fillets_and_trims_are_clicked_with_typed_sizes() {
     click(&mut s, 10.0, 0.0);
     s.hover(v(7.0, -7.0), PX);
     keys(&mut s, "90\n");
-    assert!(matches!(shapes(&s)[0], Shape::Round { sweep, start, .. } if (sweep - 1.5708).abs() < 1e-3 && (start + 1.5708).rem_euclid(6.28319) < 1e-3 || (start - 4.7124).abs() < 1e-3), "clockwise, as the pointer went: {:?}", shapes(&s));
+    assert!(matches!(shapes(&s)[0], Shape::Round { sweep, start, .. } if (sweep - FRAC_PI_2).abs() < 1e-3 && (start + FRAC_PI_2).rem_euclid(TAU) < 1e-3 || (start - 3.0 * FRAC_PI_2).abs() < 1e-3), "clockwise, as the pointer went: {:?}", shapes(&s));
 
     let mut s = start(Tool::Arc);
     click(&mut s, 0.0, 0.0);

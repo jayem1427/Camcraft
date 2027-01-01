@@ -20,12 +20,12 @@ fn facts(setups: usize) -> RowFacts {
 /// #7698, #9761: the Setup group has one button, Setup (an action), and no menu: Stock, Work
 /// zero and a setup's row are rows of the Browser, Tools is in the Library menu.
 #[test]
-fn the_setup_group_has_one_button_and_no_menu() {
+fn the_setup_group_has_its_two_buttons_and_no_menu() {
     for setups in [0, 1, 2, 3] {
         let groups = panes::left_groups(&facts(setups), &[]);
         let group = groups.first().expect("the Setup group stands first");
         assert_eq!(group.title, "Setup");
-        assert_eq!(group.cells, [Cmd::Setups], "{setups} setups");
+        assert_eq!(group.cells, [Cmd::Setups, Cmd::Sketch], "{setups} setups");
         assert!(group.menu.is_empty(), "{setups} setups");
     }
 }

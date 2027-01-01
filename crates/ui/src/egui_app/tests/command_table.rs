@@ -227,7 +227,7 @@ fn file_and_edit_menus_list_their_groups_in_order() {
     assert_eq!(
         groups(panes::Menu::Operation),
         vec![
-            vec!["setup.setups", "setup.stock", "setup.origin"],
+            vec!["setup.setups", "setup.sketch", "setup.stock", "setup.origin"],
             vec!["operation.run", "operation.regenerate_stale", "operation.regenerate_all", "operation.apply_cut_recipe"],
             vec!["inspect.simulate", "inspect.deviate"],
         ]

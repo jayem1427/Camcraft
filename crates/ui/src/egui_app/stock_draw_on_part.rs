@@ -84,7 +84,7 @@ pub(super) fn group_body(ui: &mut Ui, state: &mut State) {
         let spiral = draft.shape == 0;
         let mut shown = draft.distance;
         if spiral {
-            pick(ui, "Tool", "draw_tool", &state.tool_names(), &mut draft.tool);
+            pick(ui, "Spiral tool", "draw_tool", &state.tool_names(), &mut draft.tool);
             let diameter = model::find_by_name(&state.world, &draft.tool).and_then(|e| model::tool_of(&state.world, &e)).map_or(0.0, |t| t.diameter);
             shown = draft.stepover.unwrap_or(diameter * STEPOVER);
         }

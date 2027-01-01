@@ -213,7 +213,9 @@ fn round_of(c: Vec2, r: f64, closed: bool, chords: impl Iterator<Item = (Vec2, V
 /// has no length from above and is left out.
 fn joined(pieces: impl Iterator<Item = (Vec2, Vec2)>) -> Vec<Shape> {
     // Keyed by the line they lie on: its direction and its distance from 0.
-    let mut lines: std::collections::BTreeMap<(i64, i64), (Vec2, Vec2, Vec<(f64, f64)>)> = std::collections::BTreeMap::new();
+    /// A point and the direction of one line, and the spans on it.
+    type Spans = (Vec2, Vec2, Vec<(f64, f64)>);
+    let mut lines: std::collections::BTreeMap<(i64, i64), Spans> = std::collections::BTreeMap::new();
     for (a, b) in pieces {
         let (dx, dy) = (b.x - a.x, b.y - a.y);
         let len = dx.hypot(dy);

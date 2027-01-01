@@ -300,7 +300,7 @@ fn pull(sk: &mut Sketch, what: Ent, from: Vec2, to: Vec2, before: &[Vec2]) -> bo
                     let mut tried = sk.clone();
                     for p in &points {
                         if let Some(q) = tried.points.get_mut(*p) {
-                            q.pos = q.pos + (to - from);
+                            q.pos += to - from;
                         }
                     }
                     if !points.iter().any(|p| sk.point_locked(*p)) && held(&mut tried, Hold { points, radii: Vec::new() }) {

@@ -225,8 +225,9 @@ pub(in crate::egui_app) fn row(ui: &mut Ui, state: &mut State, pal: &Tokens, ico
                 cells: Vec::new(),
                 commands: strings[gi].iter().map(|(id, ..)| id.as_ref()).collect(),
                 icon: None,
-                // A group with no menu has nothing for its label to open.
-                enabled: !g.menu.is_empty(),
+                // A group with no menu has nothing for its label to open; drawn as one
+                // button in a narrow window, it lists its buttons.
+                enabled: !g.menu.is_empty() || was_collapsed(ui, base, g),
                 open,
                 running: None,
                 more: Vec::new(),
@@ -251,7 +252,7 @@ pub(in crate::egui_app) fn row(ui: &mut Ui, state: &mut State, pal: &Tokens, ico
     });
     drop(row);
     for (gi, _) in plan.iter().enumerate().filter(|(_, g)| g.menu.is_empty()) {
-        if let Some(o) = out.groups.iter().find(|o| o.group == gi) {
+        if let Some(o) = out.groups.iter().find(|o| o.group == gi && !o.collapsed) {
             plain_label(ui, pal, o.label, &captions[gi]);
         }
     }
@@ -309,11 +310,15 @@ pub(in crate::egui_app) fn row(ui: &mut Ui, state: &mut State, pal: &Tokens, ico
         } else {
             drawn.more = true;
         }
+        let collapsed = placed.is_some_and(|o| o.collapsed);
+        if g.menu.is_empty() {
+            ui.data_mut(|d| d.insert_temp(base.with(("collapsed", g.title)), collapsed));
+        }
         let more = drawn.cells.iter().find(|c| g.section.is_some_and(|s| c.cmd == Cmd::More(s))).map(|c| c.rect);
         drawn.groups.push(GroupDrawn {
             title: g.title,
             key: key_of(g),
-            cmds: g.menu.clone(),
+            cmds: if g.menu.is_empty() && collapsed { g.cells.clone() } else { g.menu.clone() },
             rest: g.menu.iter().copied().filter(|c| !drawn.cells.iter().any(|x| x.cmd == *c)).collect(),
             rect: placed.map(|o| o.rect),
             label: placed.map(|o| o.label),
@@ -323,6 +328,11 @@ pub(in crate::egui_app) fn row(ui: &mut Ui, state: &mut State, pal: &Tokens, ico
     }
     act(ui, state, base, plan, &drawn, out.actions);
     drawn
+}
+
+/// Whether the last frame drew `g` as its one button (view state).
+fn was_collapsed(ui: &Ui, base: egui::Id, g: &Group) -> bool {
+    ui.data(|d| d.get_temp::<bool>(base.with(("collapsed", g.title)))).unwrap_or(false)
 }
 
 /// The colour that covers the arrow: the card's own colour over the ground behind the card, so

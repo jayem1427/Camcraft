@@ -99,7 +99,8 @@ fn begin(state: &mut State, name: Option<String>) {
             state.sim = None;
             state.cam = looking_at(state, &d);
             // The lines are read on the plain stock, not on a selected one.
-            state.select(None);
+            let of = d.setup.clone().unwrap_or_default();
+            state.show_in(&of, crate::state::UiTarget::SetupNode(of.clone(), crate::state::SetupPage::Settings));
             state.hand_draw = Some(Box::new(d));
             *state.status = status;
         }
@@ -192,7 +193,7 @@ pub(crate) fn finish(state: &mut State) -> bool {
         Ok((name, lost)) => {
             state.cam = d.view;
             state.doc_version += 1;
-            state.select(Some(&name));
+            state.show_profile(d.setup.as_deref().unwrap_or_default(), &name);
             *state.status = words(state, &name, d.name.is_none(), &lost);
             true
         }

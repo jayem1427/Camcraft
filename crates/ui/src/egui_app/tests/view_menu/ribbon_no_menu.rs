@@ -143,6 +143,11 @@ fn a_collapsed_setup_group_still_acts_down_to_the_smallest_width() {
             }
             (None, Some(rect)) => {
                 super::click_viewport(&mut h, rect.center());
+                h.run_steps(3);
+                // One button for two: it lists them.
+                let rows = super::ribbon_kit_row::drop_rows(&h);
+                assert_eq!(rows.iter().map(|r| r.0).collect::<Vec<_>>(), [panes::Cmd::Setups, panes::Cmd::Sketch], "{width}");
+                super::click_viewport(&mut h, rows[0].1.center());
                 "the collapsed group"
             }
             (None, None) => {
