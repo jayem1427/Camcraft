@@ -239,3 +239,40 @@ fn inches_construction_lines_and_the_parts_edges() {
     s.construction();
     assert_eq!((shapes(&s).len(), s.sketch().curves.len()), (1, 2), "{:?}", s.note());
 }
+
+/// A pointer that is nearly level draws a level line, but a line between two
+/// drawn points goes from one to the other: nothing that was drawn moves for it.
+#[test]
+fn a_nearly_level_line_or_slot_moves_nothing_that_is_drawn() {
+    let mut free = start(Tool::Line);
+    click(&mut free, 5.0, 5.0);
+    click(&mut free, 30.0, 5.4);
+    assert!(free.sketch().points.iter().skip(1).all(|p| (p.pos.y - 5.0).abs() < 1e-9), "the pointer was moved onto the level: {:?}", free.sketch().points);
+
+    for tool in [Tool::Line, Tool::Slot] {
+        for (a, b) in [(v(10.0, 10.0), v(60.0, 12.0)), (v(10.0, 10.0), v(12.0, 60.0))] {
+            let mut s = start(Tool::Circle);
+            for c in [a, b] {
+                click(&mut s, c.x, c.y);
+                click(&mut s, c.x + 4.0, c.y);
+            }
+            let before = s.sketch().clone();
+            assert_eq!(before.points.len(), 3, "the origin and the two centres");
+            s.take(tool);
+            click(&mut s, a.x, a.y);
+            click(&mut s, b.x, b.y);
+            if tool == Tool::Slot {
+                keys(&mut s, "6\n");
+            }
+            assert!(s.sketch().curves.len() > before.curves.len(), "{tool:?} is drawn: {:?}", s.note());
+            for p in &before.points {
+                let i = s.sketch().point_index(&p.id).unwrap();
+                assert!(s.sketch().point(i).unwrap().dist(p.pos) < 1e-9, "{tool:?} moved {} from {:?}", p.id, p.pos);
+            }
+            if tool == Tool::Slot {
+                let l = s.sketch().curves.iter().position(|c| matches!(c.kind, CurveKind::Arc { .. })).unwrap();
+                assert!((s.sketch().radius(l).unwrap() - 3.0).abs() < 1e-9, "as wide as it was typed");
+            }
+        }
+    }
+}

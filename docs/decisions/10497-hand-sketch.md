@@ -29,6 +29,9 @@
   put between its lines again, and the rest is held
   (`crates/sketcher/src/resize.rs`). A radius that needs more than a line is
   refused.
+- **A new shape moves nothing that is there.** The pointer is moved onto level
+  or upright. A line or a slot between two drawn points is held so only when it
+  is so already (`hold_axis` in `crates/sketcher/src/draw.rs`).
 - **One edit of a sketch is one undo step** in the document. In the open
   sketch, undo is the undo of the sketch. A save, a post and a close finish the
   open sketch first.

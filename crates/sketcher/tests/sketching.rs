@@ -58,13 +58,13 @@ fn a_centred_rectangle_grows_about_its_centre() {
 }
 
 #[test]
-fn lines_join_by_snapping_and_nearly_level_is_level() {
+fn lines_join_by_snapping_and_a_level_line_stays_level() {
     let mut ed = Editor::new(Sketch::new());
-    let (a, b) = (at(&ed, 5.0, 5.0), at(&ed, 30.0, 5.4));
+    let (a, b) = (at(&ed, 5.0, 5.0), at(&ed, 30.0, 5.0));
     ed.edit(|sk| line(sk, &a, &b, true)).unwrap();
     let end = at(&ed, 30.1, 5.1);
     assert_eq!(end.kind, SnapKind::Point);
-    assert!((end.at.y - ed.sketch().point(1).unwrap().y).abs() < 1e-9, "the line is level");
+    assert!(ed.sketch().constraints.iter().any(|c| matches!(c.kind, ConstraintKind::Horizontal { .. })), "the line is held level");
     let c = at(&ed, 30.0, 20.0);
     ed.edit(|sk| line(sk, &end, &c, true)).unwrap();
     assert_eq!(ed.sketch().points.len(), 4, "the lines share their corner");
