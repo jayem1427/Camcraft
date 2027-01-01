@@ -18,7 +18,7 @@ camcraft-tools = { workspace = true }
 camcraft-post = { workspace = true }
 camcraft-sim = { workspace = true }
 camcraft-motion = { workspace = true }
-# Sketches drawn by hand: SolidCraft's sketch model and solver (docs/decisions/hand-sketch.md).
+# Sketches drawn by hand: SolidCraft's sketch model and solver (docs/decisions/10497-hand-sketch.md).
 camcraft-sketcher = { workspace = true }
 thiserror = { workspace = true }
 serde = { workspace = true }

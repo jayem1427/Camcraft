@@ -1,7 +1,7 @@
 //! Sketches drawn by hand in CamCraft: how one becomes a profile, where it
 //! lies, and what of the part can be seen from it.
 //!
-//! Provenance: our own design (docs/decisions/hand-sketch.md) over this repo's
+//! Provenance: our own design (docs/decisions/10497-hand-sketch.md) over this repo's
 //! profile entities (#1862) and `camcraft-sketcher`, which holds SolidCraft's
 //! sketch model and solver (MIT OR Apache-2.0). No HSMWorks material consulted.
 //!

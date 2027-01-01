@@ -2,7 +2,7 @@
 //! the mouse and the keys reach it from here.
 //!
 //! Provenance: our own view state over `camcraft_sketcher::Session` and the
-//! commands of `camcraft_app::hand_sketch` (docs/decisions/hand-sketch.md). No
+//! commands of `camcraft_app::hand_sketch` (docs/decisions/10497-hand-sketch.md). No
 //! vendor material consulted.
 //!
 //! ## The laws here

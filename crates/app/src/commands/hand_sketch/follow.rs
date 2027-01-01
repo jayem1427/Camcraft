@@ -1,6 +1,6 @@
 //! What the picks on a sketch become when the sketch is edited.
 //!
-//! Provenance: our own design (docs/decisions/hand-sketch.md). `solidcraft-sketch`
+//! Provenance: our own design (docs/decisions/10497-hand-sketch.md). `solidcraft-sketch`
 //! never uses a curve id of a sketch twice (its `model.rs`, MIT OR Apache-2.0),
 //! so an id names one curve for the whole life of the sketch.
 //!
