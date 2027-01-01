@@ -31,19 +31,28 @@ struct Piece {
 }
 
 /// The pieces of the cut move `m`, each on one kind of ground.
-fn pieces(m: &Move, ground: &SlopeGround, step: f64, tol: f64, out: &mut Vec<Piece>) {
+/// Ground that the pass runs on over is as good as the range's; `met` tells
+/// whether any is the range's own.
+fn pieces(m: &Move, ground: &SlopeGround, step: f64, tol: f64, met: &mut bool, out: &mut Vec<Piece>) {
+    let mut touch = |at: Point3| match ground.touch(at) {
+        SlopeTouch::Beside => SlopeTouch::Inside,
+        t => {
+            *met |= t == SlopeTouch::Inside;
+            t
+        }
+    };
     for way in Way::of(m, tol) {
         let len = way.len();
         let n = (len / step).ceil().clamp(1.0, 1e6) as usize;
-        let (mut u0, mut prev) = (0.0, (0.0, ground.touch(way.at(0.0))));
+        let (mut u0, mut prev) = (0.0, (0.0, touch(way.at(0.0))));
         for k in 1..=n {
             let u = k as f64 / n as f64;
-            let touch = ground.touch(way.at(u));
-            if touch != prev.1 {
+            let on = touch(way.at(u));
+            if on != prev.1 {
                 let (mut lo, mut hi) = (prev.0, u);
                 while (hi - lo) * len > BORDER_EPS {
                     let mid = 0.5 * (lo + hi);
-                    if ground.touch(way.at(mid)) == prev.1 { lo = mid } else { hi = mid }
+                    if touch(way.at(mid)) == prev.1 { lo = mid } else { hi = mid }
                 }
                 // A change at the very end of the move belongs to the next one.
                 if lo > u0 && (1.0 - lo) * len > BORDER_EPS {
@@ -53,7 +62,7 @@ fn pieces(m: &Move, ground: &SlopeGround, step: f64, tol: f64, out: &mut Vec<Pie
                     continue;
                 }
             }
-            prev = (u, touch);
+            prev = (u, on);
         }
         out.push(Piece { m: way.piece(u0, 1.0), touch: Some(prev.1) });
     }
@@ -80,7 +89,7 @@ pub(super) fn cut(path: Toolpath, facets: &[crate::geometry::Triangle], fp: &Fin
     let ground = SlopeGround::new(facets, fp, range);
     // The chord of the ball that is the cusp height deep: a narrower face shows no cusp of its own.
     let step = (fp.tool_diameter * fp.tolerance).sqrt().clamp(0.05, 0.25);
-    let mut all = Vec::new();
+    let (mut all, mut met) = (Vec::new(), false);
     for (i, m) in path.moves.iter().enumerate() {
         if i % 256 == 0 {
             camcraft_motion::cancel::check()?; // #3035: a cancel point
@@ -88,7 +97,7 @@ pub(super) fn cut(path: Toolpath, facets: &[crate::geometry::Triangle], fp: &Fin
         if m.kind == MoveKind::Rapid {
             all.push(Piece { m: *m, touch: None });
         } else {
-            pieces(m, &ground, step, fp.tolerance, &mut all);
+            pieces(m, &ground, step, fp.tolerance, &mut met, &mut all);
         }
     }
     let keep = kept(&all);
@@ -109,14 +118,14 @@ pub(super) fn cut(path: Toolpath, facets: &[crate::geometry::Triangle], fp: &Fin
     }
     let SlopeRange { from, to } = range;
     let empty = || GenError::Empty(format!("no ground of the slope range {from} to {to} degrees is in reach of this 3D Finish - widen the range, or pick another pattern"));
-    if !all.iter().any(|p| p.touch == Some(SlopeTouch::Inside)) {
+    if !met {
         return Err(empty());
     }
     let mut out = super::finish_clip::relink(path, runs, fp, ramp_top).ok_or_else(empty)?;
     if to <= 45.0 {
         out.notes.retain(|n| !n.starts_with(WATERLINES_OFF_NOTE)); // the steep ground is not this pass's
     }
-    out.notes.push(format!("slope range: this pass cuts ground at {from} to {to} degrees from horizontal only; the other ground is for another operation"));
+    out.notes.push(format!("slope range: this pass cuts ground at {from} to {to} degrees from horizontal only, and one line past each limit; the other ground is for another operation"));
     Ok(out)
 }
 

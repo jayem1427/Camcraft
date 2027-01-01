@@ -27,7 +27,7 @@ fn each_gate_problem_kind_has_its_own_stable_name() {
     assert!(GateProblemKind::ALL.iter().enumerate().all(|(i, k)| *k as usize == i), "a variant is not in ALL, or not in its place");
     assert_eq!(GateProblemKind::ALL.len(), GateProblemKind::EmptyProgram as usize + 1, "EmptyProgram is the last variant");
     let warn: Vec<&str> = PostWarningKind::ALL.iter().map(|k| k.name()).collect();
-    assert_eq!(warn, ["post_mismatch", "example_condition", "yaw_bake", "chip_load", "fixture_seat_not_checked", "fixture_clearance", "fixture_mesh_judged", "drill_chuck", "probe_on_stated_stock", "empty_setup_block", "one_piece_no_material"]);
+    assert_eq!(warn, ["post_mismatch", "example_condition", "yaw_bake", "chip_load", "fixture_seat_not_checked", "fixture_clearance", "fixture_mesh_judged", "drill_chuck", "probe_on_stated_stock", "empty_setup_block", "one_piece_no_material", "slope_gap"]);
 }
 
 /// A text with the join separator of the refusal is one problem with one
@@ -87,7 +87,7 @@ fn posted_warnings_keep_their_order_and_get_their_kinds() {
         vec!["seat of V".into()],
         vec!["Drill1: cutter clears 'Parallels' by 0.200 mm".into()],
         vec!["vise judged by its real faces".into()],
-        [vec!["Face1: a drill chuck does not hold side load".into()], vec!["ProbeWCS1: two heights".into()], vec!["Drill2: a block".into()], vec!["Face2: no material".into()]],
+        [vec!["Face1: a drill chuck does not hold side load".into()], vec!["ProbeWCS1: two heights".into()], vec!["Drill2: a block".into()], vec!["Face2: no material".into()], vec!["Finish2: a gap".into()]],
     );
     assert_eq!(
         texts,
@@ -103,7 +103,8 @@ fn posted_warnings_keep_their_order_and_get_their_kinds() {
             "Face1: a drill chuck does not hold side load",
             "ProbeWCS1: two heights",
             "Drill2: a block",
-            "Face2: no material"
+            "Face2: no material",
+            "Finish2: a gap"
         ]
     );
     assert_eq!(
@@ -121,9 +122,10 @@ fn posted_warnings_keep_their_order_and_get_their_kinds() {
             PostWarningKind::StatedStock,
             PostWarningKind::EmptySetupBlock,
             PostWarningKind::OnePieceNoMaterial,
+            PostWarningKind::SlopeGap,
         ]
     );
-    let (texts, kinds) = posted_warnings(None, Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), [Vec::new(), Vec::new(), Vec::new(), Vec::new()]);
+    let (texts, kinds) = posted_warnings(None, Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), [Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()]);
     assert!(texts.is_empty() && kinds.is_empty());
 }
 

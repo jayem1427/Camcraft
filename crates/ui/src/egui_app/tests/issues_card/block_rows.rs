@@ -1,6 +1,6 @@
 //! #9357: an operation that comes in under the block of an earlier setup with no
 //! operation has one row in Issues. The row is a note: it does not stop the post,
-//! and it goes when the block goes.
+//! and it goes when the block goes. B16: so has a slope that no finishing pass cuts.
 //! Gate map: covers ui::egui_app::issues_card (block_rows, rows).
 //! Provenance: our own tests over our own UI; no HSMWorks material.
 
@@ -76,4 +76,29 @@ fn the_block_of_an_empty_setup_has_a_note_that_does_not_stop_the_post() {
     block(&mut st, 60.0, 15.0);
     st.doc_version += 1;
     assert!(about(&st).is_empty(), "{:?}", about(&st));
+}
+
+/// Two finishing passes with limits that do not meet, over a part with ground between them.
+#[test]
+fn slopes_that_no_finishing_pass_cuts_have_a_note() {
+    use camcraft_app::geometry::{Mesh, Triangle};
+    use camcraft_app::operation::{OpType, seed_params};
+
+    let p = Point3::new;
+    let corners = [p(0.0, 0.0, 0.0), p(20.0, 0.0, 0.0), p(0.0, 20.0, 0.0), p(0.0, 0.0, 15.0)];
+    let facets = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]].map(|[a, b, c]| Triangle::new(corners[a], corners[b], corners[c]));
+    let mut st = State::new();
+    st.history.execute(&st.world, ImportModel::from_mesh("part", Mesh::from_facets(facets.to_vec())));
+    let ball = camcraft_app::tools::catalog().into_iter().find(|(n, _)| *n == "BN-0600").map(|(_, t)| t).expect("tool");
+    st.history.execute(&st.world, AddTool::new(&st.world, "BN-0600", ball).expect("tool"));
+    // The slope of the long face is atan(15 / 14.1), 47 degrees.
+    for (name, patch) in [("Low", serde_json::json!({ "slope_to": 30.0 })), ("High", serde_json::json!({ "slope_from": 60.0 }))] {
+        let cmd = CreateOperation::with_params_patch(&st.world, name, "BN-0600", SrcRef::Entity("part".into()), seed_params(OpType::Finish3D.ordinal()), Some(&patch));
+        st.history.execute(&st.world, cmd.expect("op"));
+    }
+    st.doc_version += 1;
+    let found: Vec<IssueRow> = rows::collect(&st).into_iter().filter(|r| r.cause.contains("30 to 60 degrees")).collect();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].level == Level::Note && !found[0].say.stops && found[0].cause.starts_with("High: "), "{found:?}");
+    assert_eq!(found[0].fix, Fix::Open("High".into()));
 }
