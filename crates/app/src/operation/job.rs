@@ -77,6 +77,10 @@ pub struct GenJob {
         Option<Result<super::selection::SelectionGeometry, GenError>>,
     /// #5621: the picked edge's own Z under each open 2D Chamfer run of `contour_sel`.
     pub(super) chamfer_edge_z: Vec<Option<f64>>,
+    /// #10080: the picked chains' own Z for each closed 2D Chamfer loop of `contour_sel`.
+    pub(super) chamfer_loop_z: Vec<Option<f64>>,
+    /// #10080: the highest Z of an upright 2D Chamfer's picks (faces too).
+    pub(super) chamfer_pick_top: Option<f64>,
     /// #1864: resolved DXF sketch chains for `2D Contour` (takes precedence over
     /// `contour_sel` / `picked_region` when `src` selects sketch entities).
     pub(super) sketch_contour:
@@ -440,9 +444,18 @@ pub(super) fn collect_walk(world: &World, op: &Operation, op_name: &str, walk: O
         }
         _ => None,
     };
-    let chamfer_edge_z = match (&op.params, &op.src, &contour_sel) {
-        (OpParams::Chamfer2D { .. }, SrcRef::Selection(items), Some(Ok((_, runs, _)))) => super::chamfer_edge_z::of_runs(world, setup, items, runs, frame.as_ref()),
-        _ => Vec::new(),
+    let (chamfer_edge_z, chamfer_loop_z) = match (&op.params, &op.src, &contour_sel) {
+        (OpParams::Chamfer2D { .. }, SrcRef::Selection(items), Some(Ok((loops, runs, _)))) => (
+            super::chamfer_edge_z::of_runs(world, setup, items, runs, frame.as_ref()),
+            super::chamfer_edge_z::of_loops(world, setup, items, loops, frame.as_ref()),
+        ),
+        _ => (Vec::new(), Vec::new()),
+    };
+    let chamfer_pick_top = match (&op.params, &op.src) {
+        (OpParams::Chamfer2D { tilt: None, .. }, src @ SrcRef::Selection(_)) => {
+            super::selection_z_range(world, setup, src).ok().map(|(_, hi)| hi)
+        }
+        _ => None,
     };
     let slot_bound = match (&op.params, &op.src) {
         (OpParams::Slot { .. } | OpParams::TrochoidalSlot { .. }, SrcRef::Selection(items)) if !items.is_empty() => Some(super::slot_pick::slot_bound_in(world, setup, items, frame.as_ref())),
@@ -672,6 +685,8 @@ pub(super) fn collect_walk(world: &World, op: &Operation, op_name: &str, walk: O
         picked_region,
         contour_sel,
         chamfer_edge_z,
+        chamfer_loop_z,
+        chamfer_pick_top,
         sketch_contour,
         sketch_plasma,
         sketch_mark,
