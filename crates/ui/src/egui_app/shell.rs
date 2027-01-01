@@ -16,6 +16,9 @@
 // The unified-wgpu guarantee from the S0 resolution test: every wgpu type in
 // this file names egui_wgpu's re-export, so Renderer and View3D cannot drift
 // apart onto different wgpu majors.
+#[path = "triad_arrows.rs"]
+mod triad_arrows;
+
 use egui_wgpu::wgpu;
 
 use crate::interact;
@@ -723,7 +726,7 @@ fn viewport_panel(
         let pal = super::theme::current();
         let shade = pal.handle_shade;
         let segs = crate::frame_cost::time("ui/viewport.gizmos", || interact::gizmo_segments(state, aspect));
-        super::triad_arrows::draw(ui.painter(), &segs.iter().map(|(a, b, rgb)| (to_px(*a), to_px(*b), rgb8(*rgb))).collect::<Vec<_>>(), shade);
+        triad_arrows::draw(ui.painter(), &segs.iter().map(|(a, b, rgb)| (to_px(*a), to_px(*b), rgb8(*rgb))).collect::<Vec<_>>(), shade);
         super::move_handles::draw(ui, state, pos.map(parr), resp.rect, &font);
         super::turn_handles::draw(ui, state, pos.map(parr), resp.rect, &font);
         let axis_font = egui::FontId::proportional((font.size * 1.4).max(14.0));
