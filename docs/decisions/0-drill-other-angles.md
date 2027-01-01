@@ -19,6 +19,8 @@ each side of a part, and changed a feed in each of them.
   so a hole at 37.5 degrees is found too.
 - A through hole has one line: the first operation, else the angle nearer to
   zero.
+- A setup that stands one turn away (A270 for A-90) is used, if the rotary
+  reaches it. No second setup is made for the same side.
 - The command runs again after the part changed. It keeps a line that fits.
 
 **Why.** Each angle stays an operation in a setup. The checks, the simulation,

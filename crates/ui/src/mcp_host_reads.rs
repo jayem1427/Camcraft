@@ -32,7 +32,7 @@ pub(super) const ONLY_READS: [&str; 30] = [
 /// the document: they wait for a number that is typed. `get_job` returns the
 /// document as it stands; the page's edits are not in it until they are applied.
 #[cfg(test)]
-const LEAVES_THE_PAGE: [&str; 171] = [
+const LEAVES_THE_PAGE: [&str; 173] = [
     "import_model", "set_tool_holder", "add_tool", "edit_tool", "delete_tool", "export_tool_library",
     "import_tool_library", "set_stock", "add_operation", "edit_operation", "detect_holes", "detect_pockets",
     "delete_operation", "set_tool", "set_operation_geometry", "set_operation_area", "set_operation_do_not_touch",
