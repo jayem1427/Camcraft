@@ -207,10 +207,11 @@ fn region_turn_core(
 
 /// The local plane (`z` in `frame`) whose world-XY shadow [`region_of`]
 /// and [`machined_footprint`] return under a 3+2 index: the region
-/// height resolved in the setup, less the frame origin's Z. `None` when
+/// height as generation reads it along the tool axis ([`fold_height`]),
+/// less the frame origin's Z. `None` when
 /// the height does not resolve (then [`region_of`] is `None` too).
 fn region_shadow_plane(world: &World, op: &Operation, frame: &crate::cl::TiltedFrame) -> Option<f64> {
-    resolve_height(world, op.setup.as_deref(), Some(&op.src), op.params.region_height()).map(|z| z - frame.origin.z)
+    fold_height(world, op.setup.as_deref(), Some(&op.src), Some(frame), op.params.region_height()).map(|z| z - frame.origin.z)
 }
 
 /// The centerline runs `generate` would add to `region_of`'s outline for
