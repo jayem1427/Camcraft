@@ -82,7 +82,7 @@ pub(super) fn route_picks(
                         "{label} is no longer in the model: re-pick it"
                     )));
                 };
-                if route.facing && pick_door::too_steep(f, &loc) {
+                if route.facing && pick_door::too_steep(f, &loc, route.frame) {
                     // #1510: a face level only in a tilted WCS says why.
                     if let Some(why) = crate::setup_wcs_tilt::setup_problem(world, setup) {
                         return Err(GenError::Invalid(format!("{label} is not horizontal - a facing pass needs a floor on the machine, and {why}")));

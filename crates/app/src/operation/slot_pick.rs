@@ -23,6 +23,18 @@ use crate::machining2d::{SlotBound, SlotFit};
 /// A vanished pick, a point or wall pick, or a selection that is not
 /// two opposite edges or one face.
 pub fn slot_bound_of(world: &World, setup: Option<&str>, items: &[GeoSel]) -> Result<SlotBound, GenError> {
+    slot_bound_in(world, setup, items, None)
+}
+
+/// [`slot_bound_of`] on a tilted plane (#5797): the room is then in the
+/// plane's own XY, where the slot's endpoints and width are. `None` is the
+/// setup's XY.
+pub(super) fn slot_bound_in(
+    world: &World,
+    setup: Option<&str>,
+    items: &[GeoSel],
+    frame: Option<&crate::cl::TiltedFrame>,
+) -> Result<SlotBound, GenError> {
     // #1868: picks on a DXF profile are one slot outline or one centerline.
     if let Some(bound) = super::slot_sketch::bound_of(world, items) {
         return bound;
@@ -39,8 +51,7 @@ pub fn slot_bound_of(world: &World, setup: Option<&str>, items: &[GeoSel]) -> Re
         };
         let loc = crate::setup_align::pose_in(world, &entity, setup).unwrap_or_default();
         let xy = |p: &[f64; 3]| {
-            let w = transform_point(Point3::new(p[0], p[1], p[2]), loc.pos, loc.rot);
-            Point2::new(w.x, w.y)
+            selection::plane_xy(transform_point(Point3::new(p[0], p[1], p[2]), loc.pos, loc.rot), frame)
         };
         let label = crate::pick::geo_label(world, g);
         let gone = || GenError::Invalid(format!("{label} is no longer in the model: re-pick it"));
@@ -87,7 +98,7 @@ pub fn slot_bound_of(world: &World, setup: Option<&str>, items: &[GeoSel]) -> Re
     // junction it cannot close; a selection that spells no ring stands
     // the count refusal below, as before.
     if !edges.is_empty() && areas == 0 {
-        let (stitched, _) = stitch_open_runs(world, setup, items, None, &Default::default())?;
+        let (stitched, _) = stitch_open_runs(world, setup, items, frame, &Default::default())?;
         if !stitched.is_empty() {
             let loops = stitched
                 .iter()
@@ -118,12 +129,12 @@ pub fn slot_bound_of(world: &World, setup: Option<&str>, items: &[GeoSel]) -> Re
 pub(super) fn confine_slot(world: &World, setup: Option<&str>, src: Option<&SrcRef>, params: &OpParams) -> Result<(), GenError> {
     match (params, src) {
         (OpParams::Slot { a, b, width, .. }, Some(SrcRef::Selection(items))) if !items.is_empty() => {
-            slot_bound_of(world, setup, items)?.judge(*a, *b, *width)
+            slot_bound_in(world, setup, items, super::tilted_picks::plane(params)?.as_ref())?.judge(*a, *b, *width)
         }
         // #1523: the Trochoidal Slot obeys the same law on every pick,
         // sketch picks included (#1868).
         (OpParams::TrochoidalSlot { a, b, width, .. }, Some(SrcRef::Selection(items))) if !items.is_empty() => {
-            slot_bound_of(world, setup, items)?.judge(*a, *b, *width)
+            slot_bound_in(world, setup, items, super::tilted_picks::plane(params)?.as_ref())?.judge(*a, *b, *width)
         }
         _ => Ok(()),
     }
@@ -142,7 +153,8 @@ pub fn slot_from_picks(world: &World, setup: Option<&str>, params: &OpParams, it
     if !(matches!(params, OpParams::Slot { .. }) || sketch) || items.is_empty() {
         return None;
     }
-    let seed = slot_bound_of(world, setup, items).and_then(|bound| match bound.centerline() {
+    let plane = super::tilted_picks::plane(params).ok()?;
+    let seed = slot_bound_in(world, setup, items, plane.as_ref()).and_then(|bound| match bound.centerline() {
         // A centerline gives the two ends; the typed width stands.
         Some((a, b)) => Ok((a, b, None)),
         None => bound.fit().map(|SlotFit { a, b, width }| (a, b, Some(width))),
@@ -199,7 +211,11 @@ pub fn slot_fit_of(world: &World, op: &Operation) -> Option<Result<String, Strin
     if items.is_empty() {
         return None;
     }
-    let bound = match slot_bound_of(world, op.setup.as_deref(), items) {
+    let plane = match super::tilted_picks::plane(&op.params) {
+        Ok(p) => p,
+        Err(e) => return Some(Err(e.to_string())),
+    };
+    let bound = match slot_bound_in(world, op.setup.as_deref(), items, plane.as_ref()) {
         Ok(bd) => bd,
         Err(e) => return Some(Err(e.to_string())),
     };

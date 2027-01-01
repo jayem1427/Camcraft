@@ -252,12 +252,11 @@ fn a_boundary_edge_on_to_the_tool_axis_refuses_by_name_at_the_door_and_at_genera
     }
 }
 
-/// Issue item 1: on the `a` 90 pocket the plate's face square to the
-/// tool axis stands vertical in the world; the pick door judged it along
-/// world Z and refused it as a collapse "from above" that is not there.
-/// The door now says the generator's own refusal of a tilted selection.
+/// Issue item 1, then #5797: on the `a` 90 pocket the plate's face square to
+/// the tool axis stands vertical in the world. The pick door judges it along
+/// the tool axis, so it takes that face and refuses the walls round it.
 #[test]
-fn a_pick_on_a_tilted_pocket_is_refused_by_the_tilt_not_by_a_collapse_seen_from_above() {
+fn a_pick_on_a_tilted_pocket_is_judged_along_the_tool_axis() {
     let pick_on = |t: Option<Tilt>, along: bool| {
         let world = scene(t);
         let mut h = History::default();
@@ -265,8 +264,9 @@ fn a_pick_on_a_tilted_pocket_is_refused_by_the_tilt_not_by_a_collapse_seen_from_
         SetOperationGeometry::new(&world, "Cut", face_of(&world, t, "mark", along)).err().map(|e| e.to_string()).unwrap_or_default()
     };
     let a90 = tilts()[1].1;
-    let err = pick_on(a90, true);
-    assert!(err.contains("a tilted plane cannot yet index a picked selection") && !err.contains("from above"), "a90: {err}");
+    assert_eq!(pick_on(a90, true), "", "a90: the face square to the tool axis is taken");
+    let err = pick_on(a90, false);
+    assert!(err.contains("from above"), "a90: a wall bounds no area: {err}");
     // Upright, a wall is still judged from above, by the old words.
     let err = pick_on(None, false);
     assert!(err.contains("from above"), "upright: {err}");

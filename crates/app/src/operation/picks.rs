@@ -12,13 +12,18 @@ pub use kind_door::feature_kind_refusal;
 /// it joins a ring the preview does not build.
 #[must_use]
 pub fn stitched_rings(world: &World, items: &[GeoSel]) -> Vec<Option<usize>> {
-    // The source selection's own walk is world XY (a picked source
-    // under a tilt is refused upstream), so the chips read it there.
+    stitched_rings_on(world, items, None)
+}
+
+/// [`stitched_rings`] on the plane of a 3+2 index, as generation stitches
+/// the source picks there (#5797).
+#[must_use]
+pub fn stitched_rings_on(world: &World, items: &[GeoSel], tilt: Option<Tilt>) -> Vec<Option<usize>> {
     // A walk that refuses (a cross-entity fork or plane mismatch,
     // M13.11) owns no ring: every chip reads "stitched nothing", and
     // the refusal itself is the account's to quote.
     let setup = crate::setup::active(world);
-    let Ok((_, consumed)) = stitch_open_runs(world, setup.as_deref(), items, None, &Default::default()) else {
+    let Ok((_, consumed)) = stitch_open_runs(world, setup.as_deref(), items, tilt.and_then(|t| t.frame()).as_ref(), &Default::default()) else {
         return vec![None; items.len()];
     };
     let mut out: Vec<Option<usize>> = vec![None; items.len()];
@@ -117,18 +122,12 @@ pub fn selection_refusal(
     if !(pocket_family(params) || facing_face) || items.is_empty() {
         return None;
     }
-    let refusal = selection_geometry_impl(world, setup, items, params, None)
+    // #5797: under a 3+2 index this walk judges the picks along the tool
+    // axis, as generation does.
+    selection_geometry_impl(world, setup, items, params, None)
         .err()
         .and_then(|err| door_refusal(params, err))
-        .filter(|msg| !stitched_collapse(msg));
-    // #5640: under a 3+2 index this walk judges the picks along world Z,
-    // not the tool axis, so the collapse it names may not be there. The
-    // pick is refused all the same - generation refuses any tilted
-    // selection - but by the generator's own words.
-    match refusal {
-        Some(_) if params.tilt().is_some() => Some(TILTED_SELECTION.to_owned()),
-        other => other,
-    }
+        .filter(|msg| !stitched_collapse(msg))
 }
 
 /// #1726: whether a door refusal is the collapse of a ring that only the

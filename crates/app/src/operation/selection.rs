@@ -114,7 +114,8 @@ pub(super) fn selection_geometry_impl(
     params: &OpParams,
     notes: Option<&mut Vec<String>>,
 ) -> Result<SelectionGeometry, GenError> {
-    let (loops, mut chains, auto) = selection_geometry_in(world, setup, items, params, notes, None)?;
+    let frame = super::tilted_picks::plane(params)?;
+    let (loops, mut chains, auto) = selection_geometry_in(world, setup, items, params, notes, frame.as_ref())?;
     if matches!(
         params,
         OpParams::Contour { .. }
@@ -145,9 +146,8 @@ pub(super) fn plane_xy(w: Point3, frame: Option<&crate::cl::TiltedFrame>) -> Poi
 }
 
 /// [`selection_geometry_impl`] with the projection plane named: `None`
-/// is world XY (every operation's own walk - a picked SOURCE under a
-/// tilt is refused upstream); `Some` projects the picks into the
-/// tilted frame, the boundary picks of a 3+2-indexed op.
+/// is world XY; `Some` projects the picks into the tilted frame: the
+/// source picks (#5797) and the boundary picks of a 3+2-indexed op.
 pub(super) fn selection_geometry_in(
     world: &World,
     setup: Option<&str>,

@@ -156,7 +156,7 @@ mod material_holes;
 // #1071: the thread mill's major-circle rims and solid-law bores.
 mod thread_rims;
 mod footprint;
-pub use footprint::machined_footprint;
+pub use footprint::{machined_footprint, plane_footprint};
 mod probe;
 // #108: the Probe operation's generation and protected-move law.
 pub mod probe_op;
@@ -322,7 +322,7 @@ mod finish_entry;
 mod boundary_ctx;
 mod boundary_picks;
 pub(crate) mod boundary_sketch;
-pub use boundary_picks::{PickShape, area_pick_issue, area_refusal, boundary_pick_shape, extend_to_loop, extend_to_loop_in, run_pick, toggle_run};
+pub use boundary_picks::{PickShape, area_pick_issue, area_refusal, boundary_pick_shape, extend_to_loop, extend_to_loop_in, extend_to_loop_on, run_pick, toggle_run};
 pub use boundary_ctx::op_stamp;
 use boundary_ctx::*;
 // #763: the one machining-frame seam — the composed door for an
@@ -331,6 +331,10 @@ mod frame;
 pub use frame::OpFrame;
 // #2389: a tilted op's reference heights read along its tool axis.
 mod tilt_heights;
+mod plane_region;
+pub use plane_region::plane_region_of;
+use plane_region::{Cast, cast, on_plane};
+mod tilted_picks;
 pub use tilt_heights::{fold_height, resolve_params_folded};
 mod wcs_yaw;
 pub(crate) mod corner_relief;

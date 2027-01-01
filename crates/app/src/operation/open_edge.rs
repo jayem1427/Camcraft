@@ -111,7 +111,7 @@ fn grown(world: &World, op: &Operation, tool_r: f64, region: &Region) -> Result<
     let (OpParams::Pocket { stock_to_leave, .. }, SrcRef::Selection(items)) = (&op.params, &op.src) else {
         return Ok(None);
     };
-    if op.area.has_boundary_edits() || op.params.tilt().is_some() {
+    if op.area.has_boundary_edits() {
         return Ok(None);
     }
     let reach = (1.0 + OPEN_PASS_PER_R) * tool_r + stock_to_leave.max(0.0);
@@ -127,7 +127,7 @@ fn grown(world: &World, op: &Operation, tool_r: f64, region: &Region) -> Result<
         return Ok(None);
     }
     let mut blocked = standing(&part, &planes)?;
-    let others = crate::setup_align::parts_facets_in(world, setup);
+    let others = OpFrame::of(op).local_facets(&crate::setup_align::parts_facets_in(world, setup));
     if !others.is_empty() {
         blocked = blocked.union(&standing(&others, &planes)?)?;
     }

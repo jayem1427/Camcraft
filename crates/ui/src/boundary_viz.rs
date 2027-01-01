@@ -177,13 +177,12 @@ pub(crate) fn chain_marks(state: &State, e: &boundary_draft::Entry, z: f64) -> V
 }
 
 /// The side arrows of an open chain (in the draft's plane) against the
-/// draft's preview area. A tilted preview region is the world-XY shadow,
-/// so each probe is read through the preview's plane (#6866).
+/// draft's preview area, which stands on the same plane (#6866).
 #[must_use]
 pub fn open_arrows(state: &State, chain: &[Point2]) -> Vec<(Point2, Point2)> {
     let Some(p) = state.boundary_view.preview.as_ref() else { return Vec::new() };
     let Some(region) = p.region.as_ref() else { return Vec::new() };
-    side_arrows_by(chain, |q| region.contains(p.plane.map_or(q, |pl| pl.shadow(q))))
+    side_arrows_by(chain, |q| region.contains(q))
 }
 
 /// Paints the viewport marks of this frame: the Boundary group's, then the

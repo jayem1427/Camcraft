@@ -43,9 +43,11 @@ pub(crate) struct SideSlot {
     pub(crate) builds: u64,
 }
 
-/// Whether the open operation is a 2D Chamfer on Side Auto.
+/// Whether the open operation is a 2D Chamfer on Side Auto. On a tilted
+/// plane the region is in the plane's own XY and these marks are in setup
+/// XY, so nothing draws there.
 fn auto_chamfer(state: &State) -> bool {
-    !state.op_ui.name.is_empty() && matches!(&state.op_ui.params, OpParams::Chamfer2D { side: Side::Auto, .. })
+    !state.op_ui.name.is_empty() && state.op_ui.params.tilt().is_none() && matches!(&state.op_ui.params, OpParams::Chamfer2D { side: Side::Auto, .. })
 }
 
 /// The verdict to draw for the rings `drawn`: only when they are the open

@@ -143,7 +143,7 @@ impl PickFilter {
                     FeatureSel::Vertex(id) => feature::resolve_vertex(features, *id).is_some(),
                     FeatureSel::SketchChain(_) | FeatureSel::SketchLayer(_) => false,
                 };
-                let taken = holds && self.door.is_none_or(|door| door.takes(features, sides.as_ref(), loc, &g.feature));
+                let taken = holds && self.door.is_none_or(|door| door.takes(features, sides.as_ref(), loc, &g.feature, self.frame().as_ref()));
                 (taken, Some(features))
             }
         };
@@ -158,12 +158,17 @@ impl PickFilter {
         })
     }
 
+    /// The operation's tilted plane, which its picks are read on (#5797).
+    fn frame(&self) -> Option<crate::cl::TiltedFrame> {
+        self.params.tilt().and_then(|t| t.frame())
+    }
+
     /// The entity's entry, resolved once.
     fn entity(&self, world: &World, name: &str) -> Arc<Pickable> {
         if let Some(hit) = self.entities.borrow().get(name) {
             return Arc::clone(hit);
         }
-        let pickable = Arc::new(pickable_of(world, name, self.door, self.setup.as_deref()));
+        let pickable = Arc::new(pickable_of(world, name, self.door, self.setup.as_deref(), self.frame().as_ref()));
         self.entities.borrow_mut().insert(name.to_owned(), Arc::clone(&pickable));
         pickable
     }
@@ -174,7 +179,7 @@ impl PickFilter {
 /// the same pass. It judges them where the body stands in `setup`, as the
 /// build's routing walk does: in the model's own frame the filter and the
 /// build disagreed on a turned part (#7693 review).
-fn pickable_of(world: &World, name: &str, door: Option<PickDoor>, setup: Option<&str>) -> Pickable {
+fn pickable_of(world: &World, name: &str, door: Option<PickDoor>, setup: Option<&str>, frame: Option<&crate::cl::TiltedFrame>) -> Pickable {
     let Some(entity) = model::find_by_name(world, name) else {
         return Pickable::Nothing;
     };
@@ -190,7 +195,7 @@ fn pickable_of(world: &World, name: &str, door: Option<PickDoor>, setup: Option<
     let loc = crate::setup_align::pose_in(world, &entity, setup).unwrap_or_default();
     let faces = match door {
         Some(door) => {
-            Arc::new(features.faces.iter().filter(|f| door.takes_face(&features, &loc, f)).map(|f| f.id).collect())
+            Arc::new(features.faces.iter().filter(|f| door.takes_face(&features, &loc, f, frame)).map(|f| f.id).collect())
         }
         None => model::face_ids(&features),
     };

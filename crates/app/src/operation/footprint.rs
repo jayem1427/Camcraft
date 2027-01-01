@@ -26,35 +26,41 @@ use super::*;
 /// honest to draw), or when the band cannot be built.
 #[must_use]
 pub fn machined_footprint(world: &World, op: &Operation) -> Option<Region> {
-    let RegionTurn { region, turn, ctx, local } = region_turn_of(world, op)?;
-    match &op.params {
+    let (r, to) = swept(world, op)?;
+    cast(r, to.as_ref())
+}
+
+/// [`machined_footprint`] where [`plane_region_of`] puts the region.
+#[must_use]
+pub fn plane_footprint(world: &World, op: &Operation) -> Option<Region> {
+    let (r, to) = swept(world, op)?;
+    on_plane(r, to.as_ref())
+}
+
+/// The footprint on the operation's plane. Under a 3+2 index (M13.10) the
+/// bands are laid there, in the frame that the rows run in, so the preview
+/// is the cut.
+fn swept(world: &World, op: &Operation) -> Option<(Region, Option<Cast>)> {
+    let RegionTurn { region, turn, ctx, cast } = region_turn_of(world, op)?;
+    let swept = match &op.params {
         OpParams::Face { .. } => {
             let r = model::find_by_name(world, &op.tool)
                 .and_then(|e| model::tool_of(world, &e))
                 .map(|t| t.diameter * 0.5)
                 .filter(|r| r.is_finite() && *r > 0.0)
                 .unwrap_or(0.0);
-            // Under a 3+2 index (M13.10) the band is laid in the frame
-            // the rows run in - the local region, the local turn - and
-            // projected out through it, so the preview is the cut; the
-            // local turn on the world shadow was only a likeness.
-            match local {
-                Some((local, zl)) => {
-                    let f = op.params.tilt()?.frame()?;
-                    f.world_region(&face_band(&local, turn, r).ok()?, zl).ok()
-                }
-                None => face_band(&region, turn, r).ok(),
+            face_band(&region, turn, r).ok()?
+        }
+        OpParams::Contour { stock_to_leave, climb, .. } => match ctx.filter(|c| c.open.is_some()) {
+            None => region,
+            Some(ctx) => {
+                let a = op.params.links().copied().unwrap_or_else(|| op.params.default_links()).approach;
+                super::contour_open::open_band(&region, &ctx, *stock_to_leave, *climb, a.ext_in, a.ext_out).ok()?
             }
-        }
-        OpParams::Contour { stock_to_leave, climb, .. } => {
-            let Some(ctx) = ctx.filter(|c| c.open.is_some()) else {
-                return Some(region);
-            };
-            let a = op.params.links().copied().unwrap_or_else(|| op.params.default_links()).approach;
-            super::contour_open::open_band(&region, &ctx, *stock_to_leave, *climb, a.ext_in, a.ext_out).ok()
-        }
-        _ => Some(region),
-    }
+        },
+        _ => region,
+    };
+    Some((swept, cast))
 }
 
 /// The band Face sweeps over `region` with tool radius `r`, its rows laid

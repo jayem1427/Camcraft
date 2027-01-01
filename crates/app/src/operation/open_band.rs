@@ -60,17 +60,18 @@ fn band_kind(params: &OpParams) -> bool {
     matches!(params, OpParams::Pocket { .. } | OpParams::Adaptive2D { .. } | OpParams::Offset2D { .. })
 }
 
-/// The setup's stock outline in world XY.
-fn stock_outline(world: &World, setup: Option<&str>) -> Option<Region> {
+/// The setup's stock outline on the walk's plane (`None`: world XY).
+fn stock_outline(world: &World, setup: Option<&str>, frame: Option<&crate::cl::TiltedFrame>) -> Option<Region> {
     let name = crate::setup::stock_entity_name(world, setup);
     model::find_by_name(world, &name)
         .and_then(|e| model::world_facets(world, &e))
+        .map(|f| frame.map_or_else(|| f.clone(), |p| p.local_facets(&f)))
         .and_then(|f| slice::project(&f, FOOTPRINT_SAMPLES).ok())
         .filter(|r| !r.is_empty())
 }
 
 /// The two walls a pocket-family selection spells, or `None` where the
-/// band law does not apply (another kind, a tilted plane, fewer than
+/// band law does not apply (another kind, fewer than
 /// two open runs left by the stitcher - the old refusals stand).
 fn walls(
     world: &World,
@@ -80,10 +81,10 @@ fn walls(
     frame: Option<&crate::cl::TiltedFrame>,
     stitched: &HashMap<usize, usize>,
 ) -> Result<Option<Walls>, GenError> {
-    if !band_kind(params) || frame.is_some() {
+    if !band_kind(params) {
         return Ok(None);
     }
-    let runs: Vec<Run> = gather_runs(world, setup, items, None, &Default::default()).into_iter().filter(|r| !run_used(r, stitched)).collect();
+    let runs: Vec<Run> = gather_runs(world, setup, items, frame, &Default::default()).into_iter().filter(|r| !run_used(r, stitched)).collect();
     if runs.is_empty() || (runs.len() == 1 && runs[0].pts.len() < 3) {
         return Ok(None);
     }
@@ -328,8 +329,8 @@ pub(super) fn band(a: &[Point2], b: &[Point2], stock: &Region, extend: f64) -> R
     Ok(band)
 }
 
-fn band_of(world: &World, setup: Option<&str>, w: &Walls, extend: f64) -> Result<Region, GenError> {
-    let Some(stock) = stock_outline(world, setup) else {
+fn band_of(world: &World, setup: Option<&str>, w: &Walls, extend: f64, frame: Option<&crate::cl::TiltedFrame>) -> Result<Region, GenError> {
+    let Some(stock) = stock_outline(world, setup, frame) else {
         return Err(refuse(
             "open slot edges are closed by the stock outline, and this setup has no stock - set up stock, or close the pick into a chain".into(),
         ));
@@ -357,7 +358,7 @@ pub(super) fn of_selection(
     let Some(w) = walls(world, setup, items, params, frame, stitched)? else {
         return Ok(false);
     };
-    loops.extend(band_of(world, setup, &w, 0.0)?.loops().iter().cloned());
+    loops.extend(band_of(world, setup, &w, 0.0, frame)?.loops().iter().cloned());
     if let Some(n) = notes {
         let note = if w.1.is_some() {
             "2 open edges closed by the stock outline into a band"
@@ -380,8 +381,10 @@ pub(super) fn lane(world: &World, op: &Operation) -> Result<Option<Region>, GenE
         return Ok(None);
     }
     let setup = op.setup.as_deref();
-    let (_, stitched) = stitch_open_runs(world, setup, items, None, &Default::default())?;
-    let Some(w) = walls(world, setup, items, &op.params, None, &stitched)? else {
+    let plane = super::tilted_picks::plane(&op.params)?;
+    let frame = plane.as_ref();
+    let (_, stitched) = stitch_open_runs(world, setup, items, frame, &Default::default())?;
+    let Some(w) = walls(world, setup, items, &op.params, frame, &stitched)? else {
         return Ok(None);
     };
     if matches!(op.area.containment, Some(Containment::On | Containment::Outside)) {
@@ -389,7 +392,7 @@ pub(super) fn lane(world: &World, op: &Operation) -> Result<Option<Region>, GenE
             "an open-edge band keeps the tool between its two edges - tool containment On / Outside does not apply to it; set containment to Inside and use the extension to pass the stock edge".into(),
         ));
     }
-    band_of(world, setup, &w, op.area.extension.max(0.0)).map(Some)
+    band_of(world, setup, &w, op.area.extension.max(0.0), frame).map(Some)
 }
 
 #[cfg(test)]

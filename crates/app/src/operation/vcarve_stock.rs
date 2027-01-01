@@ -122,7 +122,7 @@ pub(in crate::operation) fn on_stock(world: &World, setup: Option<&str>, items: 
 /// [`check`] for a V-Carve with a pick on the stock (#9193): `area` is what
 /// the picks enclose, and `tool` is the name of the V-bit. Each other kind, and
 /// picks on other entities only, pass.
-/// No tilted plane comes here: it takes no picks.
+/// Under a tilt `area` is in the plane's own XY (#5797).
 ///
 /// # Errors
 /// As [`check`], and a region error of the picked area.
@@ -140,12 +140,14 @@ pub(in crate::operation) fn check_picks(
     }
     let src = SrcRef::Selection(items.to_vec());
     // The generator refuses a Top that does not resolve.
-    let Some(top) = fold_height(world, setup, Some(&src), None, *top_z) else { return Ok(()) };
-    let bottom = fold_height(world, setup, Some(&src), None, *bottom_z);
+    let plane = crate::operation::tilted_picks::plane(params)?;
+    let frame = plane.as_ref();
+    let Some(top) = fold_height(world, setup, Some(&src), frame, *top_z) else { return Ok(()) };
+    let bottom = fold_height(world, setup, Some(&src), frame, *bottom_z);
     let tool = model::find_by_name(world, tool).and_then(|e| model::tool_of(world, &e)).filter(|t| t.kind == ToolKind::Taper);
     let cone = tool.zip(bottom).and_then(|(t, b)| CarveCone::of(t.tip_angle, t.diameter, top, b));
     let picked = Picked { whole: area, inner: area.offset(-EDGE)?, cone };
-    judge(world, setup, &src, params, None, top, Some(&picked))
+    judge(world, setup, &src, params, frame, top, Some(&picked))
 }
 
 /// Judges each part that the carve can reach. `picked` is what the picks
@@ -231,8 +233,8 @@ fn outline_at(facets: &[Triangle], bodies: &[Range<usize>], z: f64) -> Result<Re
     }
 }
 
-/// Judges one part under the `picked` area, with Top at `z`. No tilted plane
-/// comes here, so the heights are those of the setup.
+/// Judges one part under the `picked` area, with Top at `z`: the heights are
+/// those of the plane that `facets` are in.
 fn under_picks(
     facets: &[Triangle],
     bodies: &[Range<usize>],

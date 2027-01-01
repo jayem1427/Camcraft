@@ -126,7 +126,7 @@ QUOTED = {
     "posed moves are not modelled by the column engine (its atoms stand upright on +Z; a tilted tool cut upright is a wrong verdict)":
         ROOT / "crates/sim/src/stock_sim/cut.rs",
     "a tilted plane cannot yet index a picked selection - pick a whole model instead":
-        ROOT / "crates/app/src/operation/job.rs",
+        ROOT / "crates/app/src/operation/tilted_picks.rs",
 }
 OPERATIONS = ["Flat A-90", "Flat A0", "Flat A90", "Flat A180", "Cross slot A0"]
 
