@@ -5,6 +5,7 @@
 use solidcraft_geom::prelude::*;
 use solidcraft_sketch::{Analysis, Hold, SolveStatus, move_line_towards, move_point_towards, solve, solve_after_value_edit, solve_with};
 
+use crate::resize::hold_the_rest;
 use crate::{ConstraintKind, CurveKind, Sketch, SolveReport, Vec2};
 
 /// A point or a curve of the sketch, by index.
@@ -62,7 +63,8 @@ impl Editor {
         let mut next = self.sketch.clone();
         let old = next.driving_values();
         let out = f(&mut next)?;
-        let report = settle(&mut next, Some(&old));
+        let held = hold_the_rest(&mut next, &old)?;
+        let report = settle(&mut next, if held { None } else { Some(&old) });
         if !report.keeps_orientation() {
             return Err(refusal(&next, &report));
         }
