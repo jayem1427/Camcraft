@@ -36,7 +36,7 @@ fn ranged(from: f64, to: f64) -> Value {
 }
 
 #[test]
-fn want_b16_a_shallow_range_cuts_the_shallow_planes_only() {
+fn b16_a_shallow_range_cuts_the_shallow_planes_only() {
     let (world, mut h) = finish_world(&SLOPES, BALL);
     let made = create(&world, &mut h, OpType::Finish3D, BALL, model_src(), &ranged(0.0, 30.0));
     assert!(made.is_ok(), "B16 slope range 0 to 30: {made:?}");
@@ -49,7 +49,7 @@ fn want_b16_a_shallow_range_cuts_the_shallow_planes_only() {
 /// The range crosses 45 degrees: lines cut the 40 degree plane and rings the
 /// 55 degree one, in one operation.
 #[test]
-fn want_b16_a_steep_range_cuts_the_steep_planes_only() {
+fn b16_a_steep_range_cuts_the_steep_planes_only() {
     let (world, mut h) = finish_world(&SLOPES, BALL);
     let made = create(&world, &mut h, OpType::Finish3D, BALL, model_src(), &ranged(30.0, 90.0));
     assert!(made.is_ok(), "B16 slope range 30 to 90: {made:?}");
@@ -59,7 +59,7 @@ fn want_b16_a_steep_range_cuts_the_steep_planes_only() {
 }
 
 #[test]
-fn want_b16_a_range_that_is_not_one_is_refused_by_name() {
+fn b16_a_range_that_is_not_one_is_refused_by_name() {
     let (world, mut h) = finish_world(&SLOPES, BALL);
     let whole = create(&world, &mut h, OpType::Finish3D, BALL, model_src(), &ranged(0.0, 90.0));
     assert!(whole.is_ok(), "B16 slope range 0 to 90: {whole:?}");
@@ -159,12 +159,12 @@ fn faces(world: &World, of: &[usize]) -> SrcRef {
 }
 
 /// The workaround is to pick the faces by hand. For shallow ground with the
-/// rings off it gives what the 0 to 30 degree range must give, so that want
-/// test can be met on this part. With the rings on, or for steep ground, it
+/// rings off it gives what the 0 to 30 degree range must give, so the
+/// shallow test can be met on this part. With the rings on, or for steep ground, it
 /// spills: picks hold the tool's centre within a radius of the faces, and do
 /// not read where the ball touches. A slope range must read the contact.
 #[test]
-fn today_b16_picked_faces_hold_a_shallow_pass_and_spill_on_a_steep_one() {
+fn b16_picked_faces_hold_a_shallow_pass_and_spill_on_a_steep_one() {
     let run = |of: &[usize], rings: bool| {
         let (world, mut h) = finish_world(&SLOPES, BALL);
         let mut patch = lines(&SLOPES, BALL_STEP);
