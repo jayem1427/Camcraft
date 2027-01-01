@@ -97,6 +97,7 @@ mod engrave_text_shots;
 mod stock_sketch_edit;
 mod stock_quick_op;
 mod draw_on_part;
+mod hand_draw;
 mod stock_axis;
 mod stock_material;
 mod stock_face_to_size;

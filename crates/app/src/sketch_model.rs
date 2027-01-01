@@ -235,6 +235,14 @@ pub fn checked_against(world: &World, op: &Operation) -> Option<String> {
             chains.open.len(),
         ));
     }
+    if profile.hand.is_some() {
+        return Some(format!(
+            "checked against the stock '{}' and the chains of the sketch '{name}' ({} closed, {} open) - the part is not read here: Verify compares the cut with it",
+            crate::setup::stock_entity_name(world, op.setup.as_deref()),
+            chains.closed.len(),
+            chains.open.len(),
+        ));
+    }
     Some(format!(
         "checked against the stock '{}' and the chains of the DXF profile '{name}' ({} closed, {} open) - there is no solid model",
         crate::setup::stock_entity_name(world, op.setup.as_deref()),

@@ -26,6 +26,7 @@ impl Cmd {
             | Cmd::Activate(_)
             // #7698: Setup adds a setup, so it waits for the typed number as Create does.
             | Cmd::Setups
+            | Cmd::Sketch
             | Cmd::Create(_)
             | Cmd::Undo
             | Cmd::Redo

@@ -1,6 +1,7 @@
 //! A sketch drawn as a person draws it: the mouse moves, clicks and drags, and
 //! the keys type sizes.
 
+use camcraft_sketcher::math::*;
 use camcraft_sketcher::*;
 
 const PX: f64 = 0.1;
@@ -109,7 +110,7 @@ fn a_dimension_is_clicked_typed_and_changed() {
     // From the origin to the centre, level.
     click(&mut s, 0.0, 0.0);
     click(&mut s, 20.0, 20.0);
-    click(&mut s, 10.0, -8.0);
+    click(&mut s, 4.0, -12.0);
     keys(&mut s, "15\n");
     assert!(matches!(shapes(&s)[0], Shape::Round { c, .. } if near(c, v(15.0, 20.0))), "{:?} {:?}", shapes(&s), s.note());
     // Typed again with a double-click on it, and a wrong number is refused.
@@ -214,7 +215,7 @@ fn slots_arcs_offsets_fillets_and_trims_are_clicked_with_typed_sizes() {
     let n = shapes(&s).len();
     s.hover(v(10.0, -8.0), PX);
     assert_eq!(s.preview().len(), 1);
-    click(&mut s, 10.0, -8.0);
+    click(&mut s, 4.0, -12.0);
     assert!(shapes(&s).len() == n && corners(&s).0.y > -3.0, "{:?} {:?}", corners(&s), s.note());
 }
 

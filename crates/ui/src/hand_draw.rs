@@ -17,10 +17,11 @@ use camcraft_app::geometry::{Point3, transform_inverse_point, transform_point};
 use camcraft_app::schema::Location;
 use camcraft_app::units::{MM_PER_INCH, Unit};
 use camcraft_app::{hand_sketch, setup, setup_align, sketch};
+use camcraft_sketcher::math::*;
 use camcraft_sketcher::{Session, Sketch, Tool, Vec2};
 
 use crate::state::{ErrorScope, State};
-use crate::viewport::camera::{Camera, ProjectionMode};
+use crate::viewport::{Camera, ProjectionMode};
 
 /// What the buttons outside the sketch ask for.
 #[derive(Clone, Debug, PartialEq, Eq)]

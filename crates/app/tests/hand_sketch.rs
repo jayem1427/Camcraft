@@ -26,7 +26,7 @@ impl Client {
         std::fs::create_dir_all(&dir).expect("temp dir");
         let mut c = Client { server: Server::new(), dir };
         c.ok("set_stock", json!({ "box": { "dx": 80.0, "dy": 60.0, "dz": 10.0 }, "origin": [40.0, 30.0, 0.0] }));
-        c.ok("set_wcs", json!({ "position": [0.0, 0.0, 10.0] }));
+        c.ok("set_wcs", json!({ "origin": [0.0, 0.0, 10.0] }));
         c.ok("add_tool", json!({ "catalog": TOOL }));
         c
     }
@@ -136,6 +136,7 @@ fn picks_follow_the_curves_through_an_edit_and_lost_ones_are_named() {
     let ids = c.chains("Sketch");
     c.contour("Outside", "Sketch", &ids[0]);
     c.contour("Hole", "Sketch", &ids[1]);
+    c.ok("generate", json!({ "name": "Hole" }));
     c.cuts_clean("Outside");
 
     // A new radius, and one more corner rounded: the outline is still that outline.
@@ -145,6 +146,7 @@ fn picks_follow_the_curves_through_an_edit_and_lost_ones_are_named() {
     assert_eq!(out["lost"], json!([]), "{out}");
     assert_ne!(c.chains("Sketch")[0], ids[0]);
     assert_ne!(c.row("operations", "name", "Outside")["status"], json!("ok"), "the old path is not current");
+    c.ok("generate", json!({ "name": "Hole" }));
     c.cuts_clean("Outside");
 
     // The circle goes: its operation is named, and refused until it has a new pick.

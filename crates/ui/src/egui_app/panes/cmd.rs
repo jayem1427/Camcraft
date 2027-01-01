@@ -29,6 +29,8 @@ pub(in crate::egui_app) enum Cmd {
     #[cfg_attr(not(test), allow(dead_code))]
     Activate(usize),
     Stock,
+    /// Draw a new sketch on the stock top of the active setup.
+    Sketch,
     Origin,
     Tools,
     Create(usize),
@@ -281,6 +283,7 @@ pub(in crate::egui_app) fn tip_of(c: Cmd, state: &State) -> String {
         Cmd::Activate(n) => setup_named(state, n)
             .map_or_else(String::new, |name| format!("Make {name} the active setup: the ribbon shows the operations of its machine")),
         Cmd::Stock => "Stock definition".into(),
+        Cmd::Sketch => "Draw a sketch on the top of the stock: lines, arcs, circles and rectangles with sizes, for operations to cut".into(),
         Cmd::Origin => "Work offset (WCS)".into(),
         Cmd::Tools => "Tool library".into(),
         Cmd::Create(i) => {

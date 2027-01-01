@@ -134,6 +134,7 @@ fn browser_place(cmd: Cmd) -> Option<&'static str> {
         Cmd::Stock => Some("Browser › Stock (row of the setup)"),
         Cmd::Origin => Some("Browser › Work zero (row of the setup)"),
         Cmd::Setups => Some("Ribbon › Setup"),
+        Cmd::Sketch => Some("Ribbon › Sketch"),
         _ => None,
     }
 }

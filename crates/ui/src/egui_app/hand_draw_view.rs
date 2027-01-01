@@ -4,6 +4,7 @@
 //! Provenance: our own panel, marks and icons over `camcraft_sketcher::Session`;
 //! no SolidCraft icon and no vendor material is copied.
 
+use camcraft_sketcher::math::*;
 use camcraft_sketcher::{Ent, Relation, Session, Shape, Snap, SnapKind, Tool, Vec2, polyline_of};
 use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
@@ -386,7 +387,7 @@ fn tool_button(ui: &mut Ui, tool: Tool, on: bool) -> egui::Response {
     let words = ui.painter().layout_no_wrap(tool.label().to_owned(), FontId::proportional(10.5), Color32::PLACEHOLDER);
     let size = vec2(words.size().x.max(30.0) + 8.0, 40.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, tool.label()));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, tool.label()));
     let look = ui.style().interact_selectable(&resp, on);
     if on || resp.hovered() {
         ui.painter().rect(rect, 3.0, look.bg_fill, look.bg_stroke, StrokeKind::Inside);

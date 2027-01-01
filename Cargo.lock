@@ -1158,6 +1158,7 @@ dependencies = [
  "camcraft-app",
  "camcraft-gpu",
  "camcraft-i18n",
+ "camcraft-sketcher",
  "camcraft-ui-kit",
  "chrono",
  "eframe",

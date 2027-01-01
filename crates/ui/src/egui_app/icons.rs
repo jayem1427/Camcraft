@@ -108,6 +108,7 @@ icon_table! {
     // setup rows.
     /// A program page with the arrow out of it.
     Post => "act-post", "icon-post";
+    Sketch => "act-sketch", "icon-sketch";
     /// The isometric block with its hidden edges dashed: raw material.
     Stock => "tree-stock", "icon-stock";
     /// The origin dot and its X/Y arrows.

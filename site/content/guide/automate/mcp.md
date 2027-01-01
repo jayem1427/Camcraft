@@ -285,6 +285,7 @@ time. The current, authoritative tool list is whatever the client's
 | DXF and SVG profiles | `import_dxf`, `import_svg`, `move_dxf_profile`, `move_profile_chains`, `split_profile`, `delete_profile` |
 | Sketches of a SolidCraft design | `list_design_sketches`, `link_sketches` |
 | Engraving text | `insert_text` |
+| Sketches drawn here (lines, arcs, circles, sizes, constraints) | `draw_sketch` |
 | Shapes drawn from the part (clearing spiral, outline) | `draw_on_part`, `redraw_on_part`, `add_spiral_cut` |
 | Quick ops (shapes by dimensions) | `add_sketch_recipe`, `edit_sketch_recipe`, `add_quick_op` |
 | Outline-font text (closed shapes) | `insert_outline_text` |
