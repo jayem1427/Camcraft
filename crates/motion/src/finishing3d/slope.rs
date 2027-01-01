@@ -53,7 +53,7 @@ impl SlopeRange {
     #[must_use]
     pub fn holds_facet(self, t: &Triangle) -> bool {
         let n = t.normal();
-        n.is_finite() && self.holds(n.z)
+        n.is_finite() && n != Point3::ZERO && self.holds(n.z)
     }
 }
 
@@ -92,7 +92,7 @@ impl SlopeGround {
         let c = Point3::new(tip.x, tip.y, tip.z + self.r);
         let (mut near, mut near_in) = (f64::INFINITY, f64::INFINITY);
         for s in self.sups.near(c.x, c.y) {
-            if c.x < s.xmin || c.x > s.xmax || c.y < s.ymin || c.y > s.ymax || !s.m.is_finite() {
+            if c.x < s.xmin || c.x > s.xmax || c.y < s.ymin || c.y > s.ymax || !s.m.is_finite() || s.m == Point3::ZERO {
                 continue;
             }
             let d = dist2_pt_tri(c, &s.tri).sqrt();
