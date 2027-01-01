@@ -41,13 +41,24 @@ pub struct FollowReport {
     pub followed: Vec<PickNote>,
     pub lost: Vec<PickNote>,
     /// The picks followed by surface (two STEP files), not by name.
-    pub by_surface: bool,
+    pub by_surface: Option<BySurface>,
+}
+
+/// A follow by surface, and the move of the whole part in words
+/// (`X 1.000 Y 0.000 Z 0.000`), when it moved.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BySurface {
+    pub moved: Option<String>,
 }
 
 impl FollowReport {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.followed.is_empty() && self.lost.is_empty()
+    }
+
+    fn moved(&self) -> Option<&str> {
+        self.by_surface.as_ref()?.moved.as_deref()
     }
 
     /// The window's phrase: how many picks followed, and each pick that
@@ -59,9 +70,12 @@ impl FollowReport {
             return None;
         }
         let mut parts: Vec<String> = Vec::new();
+        if let Some(by) = self.moved() {
+            parts.push(format!("the part moved by {by} mm in its file"));
+        }
         let n = self.followed.len();
         if n > 0 {
-            let by = if self.by_surface { "to the same surface" } else { "by SolidCraft name" };
+            let by = if self.by_surface.is_some() { "to the same surface" } else { "by SolidCraft name" };
             parts.push(format!("{n} pick{} followed {by}", plural(n)));
         }
         let n = self.lost.len();
@@ -106,10 +120,14 @@ impl FollowReport {
             }
             r
         };
-        Some(json!({
+        let mut out = json!({
             "followed": self.followed.iter().map(row).collect::<Vec<_>>(),
             "lost": self.lost.iter().map(row).collect::<Vec<_>>(),
-        }))
+        });
+        if let Some(by) = self.moved() {
+            out["moved"] = json!(by);
+        }
+        Some(out)
     }
 }
 
@@ -142,17 +160,18 @@ fn shown(p: &PickNote) -> String {
 /// The `needs_review` line of one operation: which picks of model `name`
 /// followed their names or, with `by_surface`, their surfaces. At most [`NOTE_MAX`] bytes, no control
 /// characters - the project loader refuses anything else as corrupt.
-pub(super) fn review_line(name: &str, followed: &[PickNote], by_surface: bool) -> String {
-    if by_surface {
+pub(super) fn review_line(name: &str, followed: &[PickNote], by_surface: Option<&BySurface>) -> String {
+    if let Some(how) = by_surface {
         let model = clamp(&clean(name), NAME_SHOWN);
         let (what, whose) = match followed {
             [one] => (format!("the {} pick", one.kind), "its surface"),
             many => (format!("{} picks", many.len()), "their surfaces"),
         };
-        return clamp(
-            &format!("{what} of '{model}' followed {whose} after the model was imported again - check the geometry"),
-            NOTE_MAX,
-        );
+        let check = match &how.moved {
+            Some(by) => format!("the part moved by {by} mm: check the geometry and the work offset"),
+            None => "check the geometry".to_owned(),
+        };
+        return clamp(&format!("{what} of '{model}' followed {whose} in the new file - {check}"), NOTE_MAX);
     }
     let mut each: Vec<String> = followed.iter().map(shown).collect();
     each.dedup();
@@ -168,6 +187,16 @@ pub(super) fn review_line(name: &str, followed: &[PickNote], by_surface: bool) -
         ),
     };
     clamp(&line, NOTE_MAX)
+}
+
+/// The `needs_review` line of an operation with `n` lost picks of model
+/// `name` that still name something: what lies where their feature was.
+pub(super) fn false_stand_line(name: &str, n: usize) -> String {
+    let model = clamp(&clean(name), NAME_SHOWN);
+    clamp(
+        &format!("the part '{model}' moved, and {n} lost pick{} may name another feature now - pick again", plural(n)),
+        NOTE_MAX,
+    )
 }
 
 /// `s` with each control character (a newline, a tab) as a space.
@@ -219,12 +248,12 @@ mod tests {
             vec![hostile[1]],
             vec![hostile[0], hostile[1], hostile[2]],
         ] {
-            let line = review_line("part\tname", &[note(&names), note(&["top"])], false);
+            let line = review_line("part\tname", &[note(&names), note(&["top"])], None);
             assert!(line.len() <= NOTE_MAX, "{} bytes: {line}", line.len());
             assert!(!line.chars().any(char::is_control), "{line:?}");
             assert!(!line.trim().is_empty());
         }
-        let one = review_line("part", &[note(&["F2:side:b"])], false);
+        let one = review_line("part", &[note(&["F2:side:b"])], None);
         assert_eq!(
             one,
             "face 'F2:side:b' of 'part' followed by its SolidCraft name after the model was imported again"
@@ -233,9 +262,10 @@ mod tests {
 
     #[test]
     fn a_review_line_by_surface_counts_picks_that_have_no_names() {
-        let one = review_line("part", &[note(&[])], true);
+        let one = review_line("part", &[note(&[])], Some(&BySurface::default()));
         assert!(one.starts_with("the face pick of 'part' followed its surface"), "{one}");
-        let two = review_line(&"p".repeat(300), &[note(&[]), note(&[])], true);
+        let two = review_line(&"p".repeat(300), &[note(&[]), note(&[])], Some(&BySurface { moved: Some("X -1000.000 Y 1000.000 Z 1000.000".into()) }));
+        assert!(two.ends_with("work offset"), "{two}");
         assert!(two.starts_with("2 picks of 'ppp") && two.len() <= NOTE_MAX, "{two}");
     }
 

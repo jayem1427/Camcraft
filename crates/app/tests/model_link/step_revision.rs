@@ -6,9 +6,6 @@
 //! tests run the real linked-file route (`LinkedModelUpdate`): first which ids
 //! are lost, then which picks follow, that none lands on another feature, and
 //! that the import names each pick it lost.
-//!
-//! The `#[ignore]`d test at the end states a behaviour that is still wanted:
-//! a part that only moved. Run it with `-- --ignored step_revision`.
 //! Provenance: our own plate (`step_part`) over our own commands.
 
 use std::collections::BTreeSet;
@@ -291,7 +288,7 @@ fn the_import_names_exactly_the_picks_that_are_gone() {
         let named: BTreeSet<String> = lost.iter().filter_map(|r| r["operation"].as_str().map(str::to_owned)).collect();
         assert_eq!(named, gone, "{tag}");
         assert_eq!(lost.len(), gone.len(), "{tag}: each once");
-        assert_eq!(gone.is_empty(), tag == "names-same", "{tag}");
+        assert_eq!(gone.is_empty(), matches!(tag, "names-same" | "names-origin"), "{tag}");
     }
 }
 
@@ -347,14 +344,22 @@ fn outcome(tag: &str, base: &Plate, next: &Plate) -> Outcome {
         let now = src_of(&job.world, what)[0].feature.clone();
         let want = pick_of(&job.world, next, what);
         if want.as_ref() == Some(&now) {
-            kept.insert(*what);
-            assert!(!lost.contains(*what), "{tag}: {what} is there, yet it is reported lost");
+            // A part that grew downward reads as one that moved. A pick that
+            // did not move with it is then in doubt, also where it is right.
+            if lost.contains(*what) {
+                assert!(review_of(&job.world, what).iter().any(|l| l.contains("pick again")), "{tag}: {what} is there, yet it is reported lost");
+            } else {
+                kept.insert(*what);
+            }
         } else {
             assert_eq!(&now, pick, "{tag}: the pick of {what} went to another feature in {next:?}");
             // An id is the exact geometry, so an edge that another one now
-            // covers exactly (a part moved down by its own ledge) still
-            // stands. That is the rule of the id, before any follow.
-            assert_ne!(lost.contains(*what), stands(&job.world, &now), "{tag}: {what} is lost and not reported, or the reverse");
+            // covers exactly still stands. That is the rule of the id, before
+            // any follow; where the part moved it is known to be wrong, and
+            // the operation asks for a new pick.
+            let asks = review_of(&job.world, what).iter().any(|l| l.contains("pick again"));
+            assert_eq!(asks, lost.contains(*what) && stands(&job.world, &now), "{tag}: {what}");
+            assert!(lost.contains(*what) || stands(&job.world, &now), "{tag}: {what} is lost and not reported");
         }
         assert_eq!(followed.contains(*what), &now != pick, "{tag}: {what}");
         let asks = review_of(&job.world, what).iter().any(|l| l.contains("followed its surface"));
@@ -493,11 +498,39 @@ fn an_operation_whose_step_pick_followed_waits_for_a_review_and_then_cuts() {
     assert_eq!(job.status(), OpStatus::Ok);
 }
 
-// ---- the behaviour wanted: this fails today ------------------------------
+// ---- a part that moved from its CAD origin --------------------------------
 
 #[test]
-#[ignore = "target A8: the picks of a part that only moved do not follow yet"]
-fn target_step_picks_follow_a_moved_cad_origin() {
-    let shifted = Plate { origin: [1.0, 0.0, 0.0], ..Plate::base() };
-    assert_eq!(outcome("target-origin", &Plate::base(), &shifted).kept, set(&PICKS));
+fn every_step_pick_moves_with_the_part() {
+    let base = Plate::base();
+    // The second move lays the ledge's edge on the top's, and the third lays
+    // one hole on the other: the old ids stand there, and name other features.
+    for by in [[1.0, 0.0, 0.0], [0.0, 0.0, -6.0], [-7.3, 2.4, 100.0]] {
+        assert_eq!(lost_of(&outcome("s-moved", &base, &Plate { origin: by, ..Plate::base() })), set(&[]), "{by:?}");
+    }
+    let pair = Plate { holes: vec![(42.0, 20.0, 10.0), (54.0, 20.0, 10.0)], ..Plate::base() };
+    let moved = Plate { origin: [12.0, 0.0, 0.0], ..pair.clone() };
+    assert_eq!(lost_of(&outcome("s-pitch", &pair, &moved)), set(&[]));
+}
+
+/// A sketch that is centred on the origin moves the part when its size
+/// changes. The features that kept their distance from one end move with it.
+#[test]
+fn step_picks_follow_a_part_that_moved_and_grew() {
+    let next = Plate { length: 64.0, origin: [-2.0, 0.0, 0.0], ..Plate::base() };
+    assert_eq!(lost_of(&outcome("s-grew", &Plate::base(), &next)), set(&["right", "top far edge", "far corner"]));
+}
+
+#[test]
+fn the_import_says_how_far_the_part_moved() {
+    use super::source_names::{land_op, review_of};
+    let base = Plate::base();
+    let mut job = Job::new("s-says", &base);
+    let top = pick_of(&job.world, &base, "top").expect("the top");
+    land_op(&job.world, OP, op(source(top), pocket(10.0, 5.0), AreaControls::default()));
+    let (phrase, picks) = job.revise(&Plate { origin: [0.0, 2.5, 0.0], ..Plate::base() }, Export::default());
+    assert!(phrase.contains("the part moved by X 0.000 Y 2.500 Z 0.000 mm"), "{phrase}");
+    assert_eq!(picks.expect("a report")["moved"], "X 0.000 Y 2.500 Z 0.000");
+    let asks = review_of(&job.world, OP);
+    assert!(asks.len() == 1 && asks[0].contains("the work offset"), "{asks:?}");
 }

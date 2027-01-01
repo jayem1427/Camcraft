@@ -250,8 +250,10 @@ beside it. An edge pick follows when both of its faces do. So a longer part
 keeps the pick of its top, and a hole that moved loses the pick of its wall.
 An operation with a pick that followed reads as needing review. Any doubt
 loses the pick: it stays as it was, and the re-import report names it with
-its operation and the reason. A corner pick does not follow, and neither do
-the picks of a part that moved from its origin. An STL or OBJ model keeps a
+its operation and the reason. A corner pick does not follow.
+When the whole part only moved from its origin in the file, every pick moves
+with it, a corner too, and the review line says how far: check the work
+offset. An STL or OBJ model keeps a
 pick only while its own geometry is unchanged, and the report names each
 pick that it lost. Pick those again.
 

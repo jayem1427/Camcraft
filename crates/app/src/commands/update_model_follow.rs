@@ -21,6 +21,9 @@
 //!   model had and the new one does not is reported lost (`missing`). The
 //!   question is the one the stale check asks (`PickIds`), on the pick
 //!   graph of each mesh, so the report and the refusal agree.
+//! - Between two STEP files the whole part can have moved from its origin
+//!   (`surface_match::shift`). Every pick then moves with it, a corner too,
+//!   and the review line says how far, because the work offset may not have.
 //! - It is visible, never assumed (`revision`'s law): each operation with
 //!   a followed pick gets one `needs_review` line, which holds the post
 //!   until the user marks the operation reviewed; each pick that could
@@ -175,7 +178,7 @@ impl Follow {
         old_facets: &Arc<[Triangle]>,
         new_facets: &Arc<[Triangle]>,
         (old, new): Records,
-        surface: Option<&by_surface::Why>,
+        mut surface: Option<&mut by_surface::Surface>,
     ) -> bool {
         if self.held.is_empty() {
             return true;
@@ -199,6 +202,7 @@ impl Follow {
         };
         let mut chain_follow =
             chains::Chains::new((&fa, &old_facets[..], old), (&fb, &new_facets[..], new));
+        let how = surface.as_ref().map(|s| s.how());
         let mut lost: Vec<PickNote> = Vec::new();
         let mut followed_all: Vec<PickNote> = Vec::new();
         let mut changes: Vec<OpChange> = Vec::new();
@@ -207,37 +211,39 @@ impl Follow {
             let seeded = stores::seeds_from_picks(prev);
             let mut next = prev.clone();
             let mut followed: Vec<PickNote> = Vec::new();
+            // The picks that are lost, yet name what stands in their place.
+            let mut false_stand = 0_usize;
             stores::for_each_pick_mut(&mut next, |g| {
                 if g.entity != name {
                     return;
                 }
-                let (kind, names, to) = match g.feature {
+                let found = match g.feature {
                     FeatureSel::Face(id) | FeatureSel::Patch(id) => {
                         let kind = match g.feature {
                             FeatureSel::Face(_) => PickKind::Face,
                             _ => PickKind::Patch,
                         };
-                        let Some(v) = source_follow::follow(&ra, &rb, kind, id) else {
-                            return;
-                        };
-                        let to = v.to.map_err(|why| why.reason()).map(|to| match kind {
-                            PickKind::Face => FeatureSel::Face(to),
-                            PickKind::Patch => FeatureSel::Patch(to),
-                        });
-                        (noun(kind), v.names, to)
+                        source_follow::follow(&ra, &rb, kind, id).map(|v| {
+                            let to = v.to.map_err(|why| why.reason()).map(|to| match kind {
+                                PickKind::Face => FeatureSel::Face(to),
+                                PickKind::Patch => FeatureSel::Patch(to),
+                            });
+                            (noun(kind), v.names, to)
+                        })
                     }
                     FeatureSel::Chain(id) => {
-                        let Some((names, to)) = chain_follow.follow(id) else {
-                            return;
-                        };
-                        (chains::NOUN, names, to)
+                        chain_follow.follow(id).map(|(names, to)| (chains::NOUN, names, to))
                     }
-                    _ => return,
+                    _ => None,
                 };
-                // The names of a follow by surface are our own numbers.
-                let (names, to) = match surface {
-                    Some(why) => (Vec::new(), to.map_err(|_| why.of(&names).to_owned())),
-                    None => (names, to),
+                // The names of a follow by surface are our own numbers, and a
+                // part that moved has its own ids.
+                let found = match &mut surface {
+                    Some(s) => s.settle(&g.feature, found, &mut false_stand),
+                    None => found,
+                };
+                let Some((kind, names, to)) = found else {
+                    return;
                 };
                 let mut note = PickNote {
                     operation: key.clone(),
@@ -261,13 +267,21 @@ impl Follow {
                     }
                 }
             });
-            if followed.is_empty() {
+            if followed.is_empty() && false_stand == 0 {
                 continue;
             }
             let mut next_meta = prev_meta.clone();
-            let line = review_line(name, &followed, surface.is_some());
-            if !next_meta.needs_review.contains(&line) {
-                next_meta.needs_review.push(line);
+            let mut lines: Vec<String> = Vec::new();
+            if !followed.is_empty() {
+                lines.push(review_line(name, &followed, how.as_ref()));
+            }
+            if false_stand > 0 {
+                lines.push(report::false_stand_line(name, false_stand));
+            }
+            for line in lines {
+                if !next_meta.needs_review.contains(&line) {
+                    next_meta.needs_review.push(line);
+                }
             }
             changes.push(OpChange {
                 key: key.clone(),
@@ -282,7 +296,7 @@ impl Follow {
         self.report = FollowReport {
             followed: followed_all,
             lost,
-            by_surface: surface.is_some(),
+            by_surface: how,
         };
         true
     }

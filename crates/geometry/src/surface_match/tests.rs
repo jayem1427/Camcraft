@@ -109,12 +109,8 @@ fn a_pocket_floor_at_the_height_of_the_old_top_is_not_the_top() {
 /// could be another face that slid in.
 #[test]
 fn a_face_that_only_two_parallel_walls_hold_is_not_sure() {
-    let slid = |by: f64| -> Vec<Vec<Quad>> {
-        let mut b = block(0.0, 12.0, None);
-        b.iter_mut().flatten().flatten().for_each(|p| p[0] += by);
-        b
-    };
-    let got = pairs(&block(0.0, 12.0, None), &slid(5.0));
+    let old = block(0.0, 12.0, None);
+    let got = pairs(&old, &slid(&old, [5.0, 0.0, 0.0]));
     assert_eq!([got[2], got[3]], [Err(Why::Moved); 2]);
     // The top, the floor and the two long walls hold each other all round the
     // x axis, but nothing holds them along it.
@@ -186,4 +182,36 @@ fn an_open_body_and_an_unread_surface_are_never_paired() {
     old.bodies[0].kind = BodyKind::Sheet;
     assert!(pair((&old, &tris), (&new, &tris)).expect("tiles").iter().all(|p| *p == Err(Why::Unreadable)));
     assert_eq!(pair((&old, &tris[1..]), (&new, &tris)), None, "a table of other facets is not read");
+}
+
+fn slid(faces: &[Vec<Quad>], by: V) -> Vec<Vec<Quad>> {
+    let mut out = faces.to_vec();
+    out.iter_mut().flatten().flatten().for_each(|p| *p = std::array::from_fn(|k| p[k] + by[k]));
+    out
+}
+
+fn found(old: &[Vec<Quad>], new: &[Vec<Quad>]) -> Option<(V, Pairs)> {
+    let (a, b) = (solid(old), solid(new));
+    let (a, b) = ((&a.0, &a.1[..]), (&b.0, &b.1[..]));
+    shift::find(a, b, &pair(a, b).expect("both tile"))
+}
+
+#[test]
+fn a_part_that_only_moved_is_laid_back_on_itself() {
+    let old = block(0.0, 12.0, Some([10.0, 50.0, 10.0, 30.0, 4.0]));
+    let by = [1.25, -3.0, 0.5];
+    let (got, pairs) = found(&old, &slid(&old, by)).expect("a move");
+    assert!(len(sub(got, by)) < 1e-9, "{got:?}");
+    assert_eq!(pairs, (0..old.len() as u32).map(Ok).collect::<Pairs>());
+    assert!(found(&old, &old).is_none(), "a part that stands did not move");
+}
+
+/// A block that grew at both ends: a move to either side explains it as well
+/// as the other, so neither is taken.
+#[test]
+fn a_block_that_grew_about_its_middle_did_not_move() {
+    let old = block(0.0, 12.0, None);
+    let mut new = old.clone();
+    new.iter_mut().flatten().flatten().for_each(|p| p[0] = if p[0] > 30.0 { 65.0 } else { -5.0 });
+    assert_eq!(found(&old, &new), None);
 }

@@ -32,6 +32,8 @@
 //!   One thing excuses a lost neighbour: a new face laid between two faces
 //!   that hardly changed (a chamfer or a fillet on their edge).
 
+pub mod shift;
+
 use std::collections::BTreeSet;
 use std::f64::consts::{PI, TAU};
 
