@@ -45,10 +45,13 @@ pub(super) fn resolve(
     let mut strokes = TraceStrokes::default();
     let result = visit_src_chains(world, src, |name, pose, chain, _| {
         let pose = pose.ok_or_else(|| {
-            GenError::Invalid(format!("DXF profile '{name}' has no stock to lie on"))
+            GenError::Invalid(crate::sketch::no_pose(world, name))
         })?;
+        // A linked sketch lies on the part, level by `world_pose`, and may be
+        // drawn on a face that looks down.
+        let linked = crate::sketch::find(world, name).is_some_and(|(_, s)| s.part.is_some());
         let up = quat_rotate_point(pose.rot, Point3::new(0.0, 0.0, 1.0));
-        if !up.is_finite() || up.x.hypot(up.y) > 1e-9 || up.z <= 0.0 {
+        if !linked && (!up.is_finite() || up.x.hypot(up.y) > 1e-9 || up.z <= 0.0) {
             return Err(GenError::Invalid(format!(
                 "DXF profile '{name}' must lie on a horizontal stock face"
             )));

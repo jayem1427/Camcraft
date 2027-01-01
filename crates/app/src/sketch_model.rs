@@ -181,7 +181,11 @@ pub fn source_problem(world: &World, declared: Option<&str>, src: &SrcRef, param
             ));
         }
         for name in profiles {
-            let home = sketch::find(world, &name).and_then(|(_, s)| crate::setup::effective(world, s.setup.as_deref()));
+            let found = sketch::find(world, &name);
+            if let Some(why) = found.as_ref().and_then(|(_, s)| crate::part_sketch::problem(world, &name, s)) {
+                return Some(why);
+            }
+            let home = found.and_then(|(_, s)| crate::setup::effective(world, s.setup.as_deref()));
             if home != crate::setup::effective(world, declared) {
                 return Some(format!(
                     "'{name}' is a DXF profile on the stock of {} - an operation cuts the profiles of its own setup only",
@@ -213,6 +217,15 @@ pub fn checked_against(world: &World, op: &Operation) -> Option<String> {
     let name = profiles.first()?;
     let (_, profile) = sketch::find(world, name)?;
     let chains = profile.data.chains();
+    if let Some(part) = &profile.part {
+        return Some(format!(
+            "checked against the stock '{}', the part '{}' and the chains of its SolidCraft sketch '{name}' ({} closed, {} open)",
+            crate::setup::stock_entity_name(world, op.setup.as_deref()),
+            part.model,
+            chains.closed.len(),
+            chains.open.len(),
+        ));
+    }
     Some(format!(
         "checked against the stock '{}' and the chains of the DXF profile '{name}' ({} closed, {} open) - there is no solid model",
         crate::setup::stock_entity_name(world, op.setup.as_deref()),

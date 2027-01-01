@@ -17,7 +17,9 @@
 //!   normal only ([`on_face`], [`face_placement`]). The stock is setup
 //!   furniture, so the profile rides the stock when the stock moves, and
 //!   a setup's part alignment does not move it.
-//! - **No stock, no place.** A profile whose setup has no stock has no
+//! - **A linked SolidCraft sketch lies on its part instead**
+//!   (`part_sketch`), at its own height; the stock does not move it.
+//! - **No stock, no place.** A profile on the stock whose setup has no stock has no
 //!   world placement ([`world_pose`] is `None`); nothing guesses one.
 
 use flecs_ecs::core::EntityViewGet; // try_get is not re-exported in prelude (0.2.2)
@@ -176,11 +178,31 @@ fn turned_model_face(mesh: &[Triangle], alignment: Option<Location>, at: Locatio
 }
 
 /// Where a profile lies in its setup's frame: its face placement on the
-/// stock's top face. `None` for an entity that is no profile, and for a
-/// profile whose setup has no stock.
+/// stock's top face, or a linked sketch's own plane on its part. `None` for
+/// an entity that is no profile, for a profile whose setup has no stock, and
+/// for a linked sketch that cannot be cut where it is ([`no_pose`] says why).
 #[must_use]
 pub fn world_pose(world: &World, entity: &Entity) -> Option<Location> {
+    let on_part = sketch_of(world, entity)?.part.is_some();
+    view_pose(world, entity).filter(|at| !on_part || crate::part_sketch::is_level(*at))
+}
+
+/// Why the profile `name` has no [`world_pose`], for a refusal.
+#[must_use]
+pub fn no_pose(world: &World, name: &str) -> String {
+    find(world, name)
+        .and_then(|(_, sketch)| crate::part_sketch::problem(world, name, &sketch))
+        .unwrap_or_else(|| format!("DXF profile '{name}' has no stock to lie on - set up stock first"))
+}
+
+/// [`world_pose`] for the view: a linked sketch is also drawn on a plane that
+/// is not level. Nothing that cuts may read it.
+#[must_use]
+pub fn view_pose(world: &World, entity: &Entity) -> Option<Location> {
     let sketch = sketch_of(world, entity)?;
+    if let Some(part) = &sketch.part {
+        return crate::part_sketch::pose(world, sketch.setup.as_deref(), part);
+    }
     let face = face_frame(world, sketch.setup.as_deref())?;
     Some(compose(face, model::transform_of(world, entity).unwrap_or_default()))
 }

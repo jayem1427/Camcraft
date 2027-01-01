@@ -250,6 +250,8 @@ pub use undercut_dto::*;
 mod multiaxis_deburr_dto;
 pub use multiaxis_deburr_dto::*;
 // #1862: a DXF profile's row.
+mod part_sketch_dto;
+pub use part_sketch_dto::{PART_SKETCH_PROJECT_VERSION, PartSketchDto};
 mod sketch_dto;
 pub use sketch_dto::{PrimitiveDto, SketchDto};
 // #3194: a recipe profile's shape.

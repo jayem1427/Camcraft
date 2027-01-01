@@ -155,5 +155,6 @@ fn update(
         .with_source(Some(source))
         .with_source_faces(import.source_faces())
         .with_brep_faces(import.brep_faces())
+        .with_sketches(import.design_sketches())
         .with_threads(import.threads()))
 }

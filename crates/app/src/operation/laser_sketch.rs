@@ -47,7 +47,7 @@ pub(super) fn resolve(world: &World, src: &SrcRef) -> Result<SelectionGeometry, 
     let mut sides = AutoSides::default();
     visit_src_chains(world, src, |name, pose, chain, label| {
         let Some(pose) = pose else {
-            return Err(GenError::Invalid(format!("DXF profile '{name}' has no stock to lie on - set up stock first")));
+            return Err(GenError::Invalid(crate::sketch::no_pose(world, name)));
         };
         let mut pts = transform_chain_pts(pose, &chain.sample(CHORD))?;
         if !chain.is_closed() {

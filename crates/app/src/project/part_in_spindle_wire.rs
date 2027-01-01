@@ -149,7 +149,9 @@ pub(super) fn written_version(entities: &[EntityDto]) -> u32 {
     // A feed that nobody gave, on another kind than a Face, steps above it.
     let feeds = super::open_feeds_version::written(proposed, entities);
     // #10168: a profile that keeps the boundary of a skipped HATCH steps above it.
-    super::setup_index_version::written(super::skipped_hatch_version::written(feeds, entities), entities)
+    let hatches = super::skipped_hatch_version::written(feeds, entities);
+    // Then the setup angle, then a linked SolidCraft sketch above every other step.
+    super::part_sketch_dto::written(super::setup_index_version::written(hatches, entities), entities)
 }
 
 /// #1449: the operation's saved approach says "pre-drilled only", on any

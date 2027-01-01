@@ -50,6 +50,7 @@ mod by_surface;
 mod chains;
 mod missing;
 mod report;
+mod sketches;
 mod stores;
 
 pub use report::{FollowReport, PickNote};
@@ -77,6 +78,12 @@ type Held = (String, String, Operation, OperationMeta);
 /// then what [`Follow::plan`] decided once the new record arrived.
 #[derive(Default)]
 pub(crate) struct Follow {
+    /// The model's name.
+    name: String,
+    /// The linked SolidCraft sketches of the model, as they stood.
+    links: Vec<(String, crate::schema::Sketch)>,
+    /// What [`Follow::plan_sketches`] makes of them.
+    sketches: Vec<sketches::SketchChange>,
     old: Option<Arc<SourceFaces>>,
     /// The source faces of the old facets, for the ids of its edge picks.
     old_part: Option<SourcePartition>,
@@ -91,22 +98,28 @@ pub(crate) struct Follow {
 
 impl Follow {
     /// Snapshot the old record of model `name` and every operation that
-    /// holds a pick on it.
+    /// holds a pick on it, and its linked sketches with every operation that
+    /// reads one.
     pub(crate) fn snapshot(world: &World, name: &str) -> Self {
         let Some(entity) = model::find_by_name(world, name) else {
             return Self::default();
         };
+        let links = crate::part_sketch::of_model(world, name);
         let held = crate::setup::operation_order(world)
             .into_iter()
             .filter_map(|(key, e)| {
                 let op = model::stored_operation_of(world, &e)?;
-                stores::holds_pick(&op, name).then(|| {
+                let holds = stores::holds_pick(&op, name)
+                    || links.iter().any(|(sketch, _)| sketches::reads(&op, sketch));
+                holds.then(|| {
                     let label = model::operation_label(world, &key, &e);
                     (key, label, op, model::operation_meta_of(world, &e))
                 })
             })
             .collect();
         Follow {
+            name: name.to_owned(),
+            links,
             old: crate::source_faces::of(world, &entity),
             old_brep: crate::brep_faces::of(world, &entity),
             old_part: crate::pick::source_partition(world, &entity),
@@ -147,6 +160,7 @@ impl Follow {
         new_facets: &Arc<[Triangle]>,
         new: &Arc<BrepFaces>,
     ) {
+        debug_assert!(self.sketches.is_empty(), "the sketches are planned last");
         if self.nameless && !self.by_surface(name, old_facets, new_facets, new) {
             let part = SourcePartition::of_brep(Arc::clone(new));
             self.report.lost = self.missing(name, old_facets, new_facets, Some(&part));
@@ -297,6 +311,7 @@ impl Follow {
             followed: followed_all,
             lost,
             by_surface: how,
+            ..FollowReport::default()
         };
         true
     }
@@ -304,6 +319,12 @@ impl Follow {
     /// `true`: land the followed picks and the review lines (apply);
     /// `false`: put the operations back as they stood (invert).
     pub(crate) fn write(&self, world: &World, forward: bool) {
+        for c in &self.sketches {
+            if let Some((e, _)) = crate::sketch::find(world, &c.name) {
+                let sketch = if forward { &c.next } else { &c.prev };
+                e.entity_view(world).set(sketch.clone());
+            }
+        }
         for c in &self.changes {
             if let Some(e) = model::find_by_name(world, &c.key) {
                 let (op, meta) = if forward {

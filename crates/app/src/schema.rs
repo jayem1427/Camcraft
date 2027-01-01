@@ -285,6 +285,28 @@ pub struct Sketch {
     pub setup: Option<String>,
     pub data: std::sync::Arc<crate::sketch_data::SketchData>,
     pub recipe: Option<crate::sketch_recipe::SketchRecipe>,
+    /// The SolidCraft sketch this profile is (`crate::part_sketch`): it then
+    /// lies on its part, not on the stock. `None` on every other profile.
+    pub part: Option<std::sync::Arc<PartSketch>>,
+}
+
+/// What links a profile to the SolidCraft sketch it was read from. Written
+/// only by `LinkSketches`, `UpdateModel` and the project loader.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartSketch {
+    /// The model whose design holds the sketch.
+    pub model: String,
+    /// SolidCraft's timeline id of the sketch: stays through a rename.
+    pub feature: u64,
+    /// The sketch's name in the design when it was last read.
+    pub source_name: String,
+    /// The sketch's plane in the model's own frame, mm.
+    pub at: Location,
+    /// The SolidCraft curve id of each primitive of the profile, in order.
+    pub curve_ids: Vec<String>,
+    /// Why the design no longer gives this sketch. Such a profile has no
+    /// place, so nothing is cut from it.
+    pub lost: Option<String>,
 }
 
 /// Unit tag marking an entity as a work coordinate system origin: a

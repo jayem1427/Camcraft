@@ -113,7 +113,7 @@ pub(crate) fn sketch_parts(state: &State) -> Overlay {
             continue;
         }
         let Some((entity, profile)) = sketch::find(world, &name) else { continue };
-        let Some(pose) = sketch::world_pose(world, &entity) else { continue };
+        let Some(pose) = sketch::view_pose(world, &entity) else { continue };
         profiles.push((Arc::clone(&profile.data), pose));
     }
     let cache = &state.frame_cache.sketches;

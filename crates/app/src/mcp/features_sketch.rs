@@ -103,7 +103,7 @@ pub(super) fn list_features(
 ) -> Result<Value, String> {
     let w = env.session.world();
     let pose = crate::sketch::world_pose(w, &e)
-        .ok_or_else(|| format!("DXF profile '{name}' has no stock to lie on - set up stock first"))?;
+        .ok_or_else(|| crate::sketch::no_pose(w, name))?;
     let kinds = wanted_kinds(a, &SKETCH_KINDS)?;
     let limit = limit_of(a)?;
     let mut out = json!({ "model": name, "kind": "sketch", "frame": "world", "truncated": false });

@@ -136,6 +136,7 @@ pub mod model_group_transform;
 // #5985: named pick lists that operations can share.
 pub mod shared_geometry;
 pub mod model_link;
+pub mod link_sketches;
 pub mod linked_model_update;
 // #3691: a save into another folder keeps relative model links on their files.
 pub mod model_link_rebase;
@@ -204,6 +205,7 @@ pub use pattern_folder::{
     SetPatternMembers,
 };
 pub use model_link::SetModelSource;
+pub use link_sketches::LinkSketches;
 pub use linked_model_update::LinkedModelUpdate;
 pub use model_link_rebase::RebaseModelLinks;
 pub use repair_model::RepairModel;

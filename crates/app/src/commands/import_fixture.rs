@@ -94,6 +94,7 @@ impl ImportFixture {
                     .with_source(import.source().cloned())
                     .with_source_faces(import.source_faces())
                     .with_brep_faces(import.brep_faces())
+                    .with_sketches(import.design_sketches())
                     .with_threads(import.threads()),
             )),
             None => Landing::Fresh(Box::new(import)),

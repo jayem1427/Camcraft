@@ -36,6 +36,8 @@ pub(crate) struct Labels<'a> {
 pub(crate) enum Prompt {
     StepUnits,
     DxfUnits,
+    /// The sketches of a SolidCraft design.
+    SketchChooser,
     Overwrite,
     MachineMode,
     Unsaved,
@@ -54,12 +56,13 @@ pub(crate) enum Prompt {
 }
 
 // The order of `shell_layout`'s draw calls: a change there changes this.
-const ORDER: [Prompt; 9] = [
+const ORDER: [Prompt; 10] = [
     Prompt::ToolLibraryDelete,
     Prompt::ToolLibraryToolDelete,
     Prompt::FixtureLibrary,
     Prompt::StepUnits,
     Prompt::DxfUnits,
+    Prompt::SketchChooser,
     Prompt::Overwrite,
     Prompt::MachineMode,
     Prompt::LiveApproval,
@@ -70,6 +73,7 @@ fn active(state: &State, p: Prompt) -> bool {
     match p {
         Prompt::StepUnits => state.step_units_ask.is_some(),
         Prompt::DxfUnits => state.dxf_units_prompt.is_some(),
+        Prompt::SketchChooser => state.sketch_chooser.is_some(),
         Prompt::Overwrite => state.save_guard.held.is_some(),
         Prompt::MachineMode => state.mode_prompt.is_some(),
         Prompt::Unsaved => state.unsaved_prompt.is_some(),
@@ -108,6 +112,7 @@ pub(crate) fn top_prompt(state: &State) -> Option<&'static str> {
     Some(match top {
         Prompt::StepUnits => "STEP units",
         Prompt::DxfUnits => "DXF units",
+        Prompt::SketchChooser => super::sketch_chooser::TITLE,
         Prompt::Overwrite => "Overwrite",
         Prompt::MachineMode => "Machine mode",
         Prompt::Unsaved => "Unsaved changes",

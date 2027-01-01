@@ -265,6 +265,7 @@ impl State {
                     .with_source(command.source().cloned())
                     .with_source_faces(command.source_faces())
                     .with_brep_faces(command.brep_faces())
+                    .with_sketches(command.design_sketches())
                     .with_threads(command.threads())
             }) {
                 Ok(update) => {
@@ -305,6 +306,8 @@ impl State {
                 "{}{changed}",
                 timed_import_status(secs, &format!("imported {name}"), proposed)
             );
+            // A SolidCraft design that has sketches offers them.
+            self.open_sketch_chooser(&name, false);
         }
         if let Some((entity, chord)) = model::find_by_name(&self.world, &name).and_then(|entity| {
             camcraft_app::model_fidelity::chord_of(&self.world, &entity)

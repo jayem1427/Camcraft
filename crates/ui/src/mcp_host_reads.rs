@@ -62,7 +62,7 @@ const LEAVES_THE_PAGE: [&str; 171] = [
     "set_tool_number", "duplicate_tool", "rename_tool", "create_agie_inspection", "import_probe_results",
     "set_post_options", "select_post", "save_post_script", "import_dxf", "move_dxf_profile", "move_profile_chains",
     "split_profile", "delete_profile", "insert_text", "add_sketch_recipe", "edit_sketch_recipe", "add_quick_op",
-    "import_svg", "insert_outline_text", "import_tool_holder_dxf", "export_tool_holder_dxf",
+    "import_svg", "list_design_sketches", "link_sketches", "insert_outline_text", "import_tool_holder_dxf", "export_tool_holder_dxf",
     "convert_tool_step_to_profile", "apply_cut_recipe", "rename_cut_recipe", "delete_cut_recipe",
     "upsert_tool_component", "delete_tool_component", "sync_tool_component", "set_tool_component_mesh",
     "set_tool_assembly", "save_library_component", "delete_library_component", "edit_user_holder", "export_holders",
