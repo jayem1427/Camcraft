@@ -254,6 +254,13 @@ pub(crate) fn walk_on(
     world: &flecs_ecs::prelude::World, planned: &[Planned], (lead, on): (Vec<Option<String>>, Option<Arrived>),
     (until, read): (Option<&str>, TiltRead), measure: bool, finest: f64,
 ) -> Result<Walked, String> {
+    crate::one_read::one_read(world, || walk_through(world, planned, (lead, on), (until, read), measure, finest))
+}
+
+fn walk_through(
+    world: &flecs_ecs::prelude::World, planned: &[Planned], (lead, on): (Vec<Option<String>>, Option<Arrived>),
+    (until, read): (Option<&str>, TiltRead), measure: bool, finest: f64,
+) -> Result<Walked, String> {
     let min_r = planned.iter().map(|p| p.radius).fold(finest, f64::min);
     let no_cut = planned.is_empty() && !lead.is_empty();
     let mut steps = if no_cut { vec![until.map(str::to_owned)] } else { step_setups(world, planned)? };
@@ -286,6 +293,7 @@ pub(crate) fn walk_on(
     };
     let mut left = None;
     let mut bore_credits = Vec::new();
+    let mut tol = None;
     let mut spanned = false;
     let of = steps.len();
     for (index, eff) in steps.into_iter().enumerate().skip(cut_before) {
@@ -318,7 +326,7 @@ pub(crate) fn walk_on(
                     // #874, #5435: a read along the new tool axis (side-on
                     // or tilted) can hide a gouge cut so far.
                     if turn.re_read() {
-                        let verdict = judge(world, &held, &frame, cut, &mut bore_credits, measure)?;
+                        let verdict = judge(world, (&held, &frame, cut), &mut bore_credits, measure, &mut tol)?;
                         // #6545: the cell keeps the judged range only - a
                         // wider one names an op that cut after the turn.
                         super::gouge_cell::keep(&mut left, verdict, &frame, block_start..end);
@@ -326,7 +334,7 @@ pub(crate) fn walk_on(
                     held = Held::Carried(held.into_carried(world, origin.as_deref())?.carry_read(&turn, read)?);
                 }
                 Entry::NewBlock => {
-                    let verdict = judge(world, &held, &frame, cut, &mut bore_credits, measure)?;
+                    let verdict = judge(world, (&held, &frame, cut), &mut bore_credits, measure, &mut tol)?;
                     // #6545: keep stamps the judged range only; a guard once widened a left-behind cell.
                     super::gouge_cell::keep(&mut left, verdict, &frame, block_start..end);
                     held = first_held_for_carry(world, eff.as_deref(), min_r)?;
@@ -379,10 +387,14 @@ pub(super) fn step_setups(world: &flecs_ecs::prelude::World, planned: &[Planned]
 /// The verdict before leaving `frame`, credited only by operations already
 /// cut in that setup. A later setup's declarations cannot excuse this cut.
 fn judge(
-    world: &flecs_ecs::prelude::World, held: &Held, frame: &Option<String>, ops: &[Planned],
-    credited: &mut bores::Credits, measure: bool,
+    world: &flecs_ecs::prelude::World, (held, frame, ops): (&Held, &Option<String>, &[Planned]),
+    credited: &mut bores::Credits, measure: bool, tol: &mut Option<f64>,
 ) -> Result<(super::Deviation, super::Overcut), String> {
-    let tol = crate::model_fidelity::program_tol(world)?;
+    // One walk, one tolerance: it reads every operation of the program.
+    let tol = match *tol {
+        Some(t) => t,
+        None => *tol.insert(crate::model_fidelity::program_tol(world)?),
+    };
     let scope = carry_credits::CreditScope { world, ops, spanned: true, frame, tol };
     carry_credits::snapshot(&scope, held, credited, measure)
 }

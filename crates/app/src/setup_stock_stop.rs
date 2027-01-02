@@ -22,6 +22,10 @@ use crate::stock_sim::{self, Cut};
 /// The nearest setup before `name` that the stock stops at.
 #[must_use]
 pub(crate) fn stop_before(world: &World, name: &str) -> Option<String> {
+    crate::one_read::kept(world, |k| &mut k.stop, name.to_owned(), || nearest(world, name))
+}
+
+fn nearest(world: &World, name: &str) -> Option<String> {
     let limit = setup::names(world).len().max(1);
     let mut prev = previous(world, name)?;
     for _ in 0..limit {

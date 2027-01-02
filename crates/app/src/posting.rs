@@ -791,6 +791,10 @@ pub(crate) fn program_ops_until_ungenerated(world: &World) -> Result<(OpList, Op
 /// The walk under [`program_ops`]; `stop_at_ungenerated` turns the
 /// "no toolpath yet" refusal into the end of the list.
 fn gated_ops(world: &World, stop_at_ungenerated: bool) -> Result<(OpList, OpList), String> {
+    crate::one_read::one_read(world, || read_gated_ops(world, stop_at_ungenerated))
+}
+
+fn read_gated_ops(world: &World, stop_at_ungenerated: bool) -> Result<(OpList, OpList), String> {
     // THE order law by call (M3.2 A): setup rank, then operation position - the same
     // walk re-machining, the sim and the machine-limit check make.
     // A suppressed op (#110) is not in the program: skipped before the

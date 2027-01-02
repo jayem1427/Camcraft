@@ -219,6 +219,10 @@ pub(super) mod rest_term;
 /// exact bytes it always did.
 #[must_use]
 pub fn op_stamp(world: &World, op: &Operation, op_name: &str) -> Option<GenStamp> {
+    crate::one_read::one_read(world, || read_stamp(world, op, op_name))
+}
+
+fn read_stamp(world: &World, op: &Operation, op_name: &str) -> Option<GenStamp> {
     rest_term::begin();
     let stamp = op_stamp_at(world, op, op_name, GENERATOR_OUTPUT_VERSION);
     rest_term::note(stamp); // #6387

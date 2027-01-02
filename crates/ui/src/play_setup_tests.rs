@@ -259,3 +259,27 @@ fn the_verdict_stands_in_the_setup_that_the_program_ends_in() {
     play(&mut state, end);
     assert!(super::verdict(&state).is_some(), "Setup2 plays");
 }
+
+/// A stock made from a model that is raw stock only: while the simulation is
+/// open the blank is not drawn over the cut stock, and it is back after it.
+#[test]
+fn the_raw_blank_does_not_fill_the_cuts_of_a_playback() {
+    use camcraft_app::commands::SetStockSourceOnly;
+    let mut state = State::new();
+    let w = &state.world;
+    let h = &mut state.history;
+    for (name, top) in [("part", 20.0), ("blank", 24.0)] {
+        h.execute(w, ImportModel::from_mesh(name, cube(Point3::new(0.0, 0.0, 0.0), Point3::new(40.0, 40.0, top))));
+    }
+    h.execute(w, CreateSetup::new(w, None, None).expect("Setup1"));
+    let shape = StockShape::FromModel { source: "blank".into() };
+    h.execute(w, SetStock::new(w, shape, Location::default()).expect("stock"));
+    assert!(!state.hidden_in_view("blank"));
+    state.sim = Some(Sim { t: 0.0, playing: false, speed: 1.0 });
+    assert!(!state.hidden_in_view("blank"), "not marked: it may be the part");
+    state.history.execute(&state.world, SetStockSourceOnly::new(&state.world, true).expect("raw stock only"));
+    assert!(state.hidden_in_view("blank"));
+    assert!(!state.hidden_in_view("part"));
+    state.sim = None;
+    assert!(!state.hidden_in_view("blank"));
+}

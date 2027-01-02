@@ -291,12 +291,23 @@ fn source_region(
                 return Ok(base);
             }
             let mut loops = super::hole_dips::wall_loops(&base, holes, &material.facets);
-            for hole in holes {
+            for (_, hole) in holes.iter().enumerate().filter(|(i, _)| !inside_coaxial(holes, *i)) {
                 loops.push(rim_loop(*hole)?);
             }
             Ok(Region::new(loops)?)
         }
     }
+}
+
+/// Does hole `i` stand in a wider hole on the same centre (the first of two
+/// alike counts as the wider)? Its rim is no wall then: the steps of a taper
+/// bored in one operation would else nest as air, part, air.
+fn inside_coaxial(holes: &[Hole], i: usize) -> bool {
+    let h = holes[i];
+    holes.iter().enumerate().any(|(j, o)| {
+        let wider = o.radius > h.radius || (o.radius == h.radius && j < i);
+        j != i && wider && (o.xy.x - h.xy.x).hypot(o.xy.y - h.xy.y) < 1e-6
+    })
 }
 
 /// Rim loop segments: enough that the chord sag below the circle,

@@ -345,3 +345,24 @@ fn the_sheet_job_group_shows_on_a_router_and_not_on_a_mill() {
     gone(&h, GROUP);
     gone(&h, APPLY);
 }
+
+/// The items ask for the state of each operation, and a job of thirty setups
+/// waited for that in each frame of a playback.
+#[test]
+fn a_closed_setup_menu_works_out_no_items() {
+    use crate::egui_app::setup_home::menu::BUILT;
+    let mut h = setups(1, "Setup1");
+    open(&mut h, "Setup1");
+    BUILT.with(|n| n.set(0));
+    h.run_steps(5);
+    assert_eq!(BUILT.with(std::cell::Cell::get), 0, "closed");
+    h.get_by_label(MENU_NAME).click();
+    h.run_steps(3);
+    assert!(h.query_by_label("Regenerate stale").is_some(), "open");
+    assert!(BUILT.with(std::cell::Cell::get) > 0);
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    BUILT.with(|n| n.set(0));
+    h.run_steps(5);
+    assert_eq!(BUILT.with(std::cell::Cell::get), 0, "closed again");
+}

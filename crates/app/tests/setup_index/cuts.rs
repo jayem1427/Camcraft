@@ -90,3 +90,16 @@ fn the_simulation_reads_the_part_at_the_angle() {
         judged(2.0)?.map(|_| ()).ok_or_else(|| "no gouge for the deep hole".into())
     });
 }
+
+/// The zero of a turned setup is the one of its clamping: nobody touches it
+/// off again, so metal that is gone there asks for no check.
+#[test]
+fn a_turned_setup_has_no_zero_to_check_on_the_stock_that_is_left() {
+    use camcraft_app::geometry::{Aabb, Point3};
+    use camcraft_app::setup_stock::{StockSource, effective};
+    use camcraft_app::stock_corner::{Read, off_line};
+    let (world, _) = document(Opening::Round, Pose::Turned(Rotary::A, 90.0));
+    assert_eq!(effective(&world, "Setup2"), Some(StockSource::FromPrevious));
+    let left = Read::Box(Aabb { min: Point3::new(0.2, -HALF, -HALF), max: Point3::new(HALF, HALF, HALF) });
+    assert_eq!(off_line(&world, "Setup2", &left), None);
+}

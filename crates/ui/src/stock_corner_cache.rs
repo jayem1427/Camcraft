@@ -144,6 +144,10 @@ pub(crate) fn origin_words(
 /// per change of its inputs.
 #[must_use]
 pub(crate) fn off_line(state: &State, name: &str) -> Option<String> {
+    // Nothing to check, so no stock to work out.
+    if !stock_corner::sets_a_zero(&state.world, name) {
+        return None;
+    }
     let stamp = stamp_of(state);
     {
         let slot = state.stock_corners.lock_slot();

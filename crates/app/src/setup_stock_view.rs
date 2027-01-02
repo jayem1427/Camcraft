@@ -51,6 +51,10 @@ pub fn to_view(world: &World, setup: &str) -> Location {
 /// Every refusal of the program sim (`stock_sim::incoming_body`), a
 /// body with no material left, and a sheet with no facet to draw.
 pub fn incoming_shape(world: &World, setup: &str) -> Result<IncomingShape, String> {
+    crate::one_read::one_read(world, || read_incoming(world, setup))
+}
+
+fn read_incoming(world: &World, setup: &str) -> Result<IncomingShape, String> {
     let body = crate::stock_sim::incoming_body(world, setup)?;
     let (lo, hi) = body.holding_bounds().ok_or_else(|| format!("no material reaches setup '{setup}'"))?;
     let incoming = Incoming { min: [lo.x, lo.y, lo.z], max: [hi.x, hi.y, hi.z], volume: body.volume() };

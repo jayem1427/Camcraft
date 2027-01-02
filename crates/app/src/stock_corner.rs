@@ -175,14 +175,30 @@ pub(crate) fn has_material(world: &World, setup: Option<&str>, b: &Aabb, pos: Po
     }
 }
 
+/// Does the operator touch a zero off in `name`? Not in a setup turned in the
+/// clamping of another one: its zero is that of the clamping, on the line of
+/// the rotary, also when a cut took the metal there.
+#[must_use]
+pub fn sets_a_zero(world: &World, name: &str) -> bool {
+    crate::setup_index::clamping(world, name) == name
+}
+
 /// The Issues sentence when `name`'s stored work zero sits off the material
 /// an earlier setup left, or at a point of its box where a cut removed the
 /// material. `found` is that setup's [`read`], so a caller that already
 /// measured does not run the sim again. `None` for own stock, a zero on
-/// the material, or a carry the sim will not measure.
+/// the material, a setup turned in the clamping of another one, or a carry
+/// the sim will not measure.
 #[must_use]
 pub fn off_line(world: &World, name: &str, found: &Read) -> Option<String> {
+    crate::one_read::one_read(world, || read_off_line(world, name, found))
+}
+
+fn read_off_line(world: &World, name: &str, found: &Read) -> Option<String> {
     if crate::setup_stock::effective(world, name) != Some(StockSource::FromPrevious) {
+        return None;
+    }
+    if !sets_a_zero(world, name) {
         return None;
     }
     let Read::Box(b) = found else { return None };

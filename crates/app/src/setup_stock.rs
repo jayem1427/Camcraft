@@ -27,6 +27,7 @@ use flecs_ecs::core::EntityViewGet; // not in prelude (0.2.2)
 use flecs_ecs::prelude::World;
 
 use crate::model;
+use crate::one_read::kept;
 use crate::schema::{Location, SetupDef};
 use crate::setup;
 use crate::setup_align;
@@ -120,8 +121,7 @@ pub fn carry_inputs(world: &World, name: &str) -> Option<(Option<StockSource>, O
 /// first setup (always its own stock) or a name that is no setup.
 #[must_use]
 pub fn effective(world: &World, name: &str) -> Option<StockSource> {
-    let prev = previous(world, name)?;
-    Some(between(world, &prev, name))
+    kept(world, |k| &mut k.source, name.to_owned(), || previous(world, name).map(|prev| between(world, &prev, name)))
 }
 
 /// Why `name` cannot take the stock the setup before it leaves, if it cannot: the
@@ -164,6 +164,10 @@ pub(crate) fn walk_carried_origin(
     setup: Option<&str>,
     require_valid_carry: bool,
 ) -> Option<(String, String)> {
+    kept(world, |k| &mut k.origin, (setup.map(str::to_owned), require_valid_carry), || origin_of(world, setup, require_valid_carry))
+}
+
+fn origin_of(world: &World, setup: Option<&str>, require_valid_carry: bool) -> Option<(String, String)> {
     let target = setup::effective(world, setup)?;
     if effective(world, &target) != Some(StockSource::FromPrevious) {
         return None;

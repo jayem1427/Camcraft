@@ -134,3 +134,27 @@ fn the_fix_opens_the_offset_picker_of_the_later_setup() {
     assert_eq!(camcraft_app::setup::active(&state.world).as_deref(), Some("Setup2"));
     assert_eq!(state.ui_target, crate::state::UiTarget::Wcs);
 }
+
+/// A setup that turns the part of another one by a rotary keeps its clamping and its zero, so it is
+/// no second place on the offset. A setup that clamps the part again is one.
+#[test]
+fn a_setup_turned_in_one_clamping_is_no_clash() {
+    use camcraft_app::commands::{ImportModel, LoadMachine};
+    use camcraft_app::geometry::{Point3, cube};
+    let mut state = State::new();
+    let part = ImportModel::from_mesh("part", cube(Point3::new(-20.0, -10.0, -5.0), Point3::new(20.0, 10.0, 5.0)));
+    state.history.execute(&state.world, part);
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/machines/linuxcnc-4axis.mch");
+    let mount = LoadMachine::from_file(&state.world, &file).expect("the shipped machine");
+    state.history.execute(&state.world, mount);
+    for from in [None, Some("Setup1"), Some("Setup1")] {
+        run(&mut state, CommandKind::CreateSetup { name: None, datum_from: from.map(str::to_owned) });
+    }
+    let turned = |setup: &str, angle| CommandKind::SetupIndex { setup: setup.into(), turn: Some(("Setup1".into(), "A".into(), angle)) };
+    run(&mut state, turned("Setup2", 90.0));
+    let found = same_offset(&state);
+    assert_eq!(found.len(), 1, "Setup3 is clamped again: {found:?}");
+    assert!(found[0].cause.starts_with("Setup1 and Setup3 both post"), "{}", found[0].cause);
+    run(&mut state, turned("Setup3", 180.0));
+    assert!(same_offset(&state).is_empty(), "one clamping: {:?}", same_offset(&state));
+}

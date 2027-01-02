@@ -85,6 +85,10 @@ pub fn sim_clause(world: &World) -> SimClause {
 /// the problem names no op (no gouge, a frame the naming cannot read, or
 /// another naming line spoke first).
 fn sim_clause_named(world: &World) -> (SimClause, Vec<String>) {
+    crate::one_read::one_read(world, || read_sim_clause(world))
+}
+
+fn read_sim_clause(world: &World) -> (SimClause, Vec<String>) {
     let (mut clause, ops) = judge_clause(world);
     // #1168: a verdict the field engine judged says so, never silently.
     // #874, #5435: and a verdict read on stock turned onto a new tool axis.
