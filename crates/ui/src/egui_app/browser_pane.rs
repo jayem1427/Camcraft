@@ -71,22 +71,63 @@ fn fit_to_pane(ui: &mut Ui) {
     ui.set_max_width(room);
 }
 
-fn tree(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconSet>) {
+/// The rows of the tree as they were built last, for the frames of a
+/// playback: nothing in them moves with the playhead.
+pub(crate) struct KeptRows {
+    rows: Vec<super::tree_rows::Row>,
+    leaves: Vec<Leaf>,
+    setups: HashMap<usize, Option<String>>,
+    doc_version: u64,
+    /// The egui time of the build.
+    built: f64,
+}
+
+#[cfg(test)]
+impl KeptRows {
+    pub(crate) const fn built_at(&self) -> f64 {
+        self.built
+    }
+}
+
+/// The longest a playback shows kept rows, in seconds. A change that comes
+/// with no input (a check that lands) is on the rows by then.
+const KEEP_ROWS: f64 = 0.25;
+
+/// Whether `kept` may stand for this frame: a playback runs, the document is
+/// the one of the build, the user does nothing and no generation is in work.
+fn still_good(ui: &Ui, state: &State, kept: &KeptRows) -> bool {
+    state.sim.as_ref().is_some_and(|s| s.playing)
+        && kept.doc_version == state.doc_version
+        && !state.gen_jobs.busy()
+        && ui.input(|i| i.events.is_empty() && !i.pointer.any_down() && (0.0..KEEP_ROWS).contains(&(i.time - kept.built)))
+}
+
+fn tree_rows_now(ui: &Ui, state: &mut State) -> KeptRows {
+    if let Some(kept) = state.browser_kept.take().filter(|k| still_good(ui, state, k)) {
+        return kept;
+    }
     let (rows, leaves) = browser_rows(state);
     let setups = op_setups(state, &leaves);
+    KeptRows { rows, leaves, setups, doc_version: state.doc_version, built: ui.input(|i| i.time) }
+}
+
+fn tree(ui: &mut Ui, state: &mut State, pal: &Tokens, icons: Option<&IconSet>) {
+    let kept = tree_rows_now(ui, state);
+    let (rows, leaves, setups) = (&kept.rows, &kept.leaves, &kept.setups);
     // The kit's menus read the state while the kit holds the Browser's own
     // gesture state: take that out for the pass and put it back.
     let mut kit = std::mem::take(&mut state.browser);
-    let (drawn, acts) = browser_kit::show_with_menus(ui, &mut kit, &rows, &leaves, &setups, icons, &|ix| super::browser_menu::items(state, &leaves, ix));
+    let (drawn, acts) = browser_kit::show_with_menus(ui, &mut kit, rows, leaves, setups, icons, &|ix| super::browser_menu::items(state, leaves, ix));
     state.browser = kit;
-    let rename_row = super::model_group_menu::tree_rename(ui, state, &drawn, &leaves);
+    let rename_row = super::model_group_menu::tree_rename(ui, state, &drawn, leaves);
     for act in acts {
         // The row under the name field takes no click of its own.
         if !matches!(act, Act::Click(ix) if Some(ix) == rename_row) {
-            run(ui.ctx(), state, &leaves, act);
+            run(ui.ctx(), state, leaves, act);
         }
     }
-    super::model_group_menu::tree_picker(ui, state, pal, &drawn, &leaves);
+    super::model_group_menu::tree_picker(ui, state, pal, &drawn, leaves);
+    state.browser_kept = Some(kept);
 }
 
 /// The setup of each operation and entry row: a drag lands only within it.

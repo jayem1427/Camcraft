@@ -1384,6 +1384,8 @@ pub struct State {
     pub(crate) field_frame: Option<String>,
     /// #3336: the layer playback of `field_play` (GPU cutter, eye frames).
     pub layer_play: crate::play_layer::LayerPlayback,
+    /// The Browser's rows as built last (view state, a playback reuses them).
+    pub(crate) browser_kept: Option<crate::egui_app::browser_pane::KeptRows>,
     /// The transport's timeline, built once per `doc_version` (never
     /// per frame: it walks every op's path) - see `shell::cached_script`.
     pub sim_script_cache: Option<(u64, std::sync::Arc<camcraft_app::sim::Script>)>,
