@@ -236,7 +236,7 @@ fn answer_document_call(state: &mut State, line: &str) -> Option<String> {
     let name = params.get("name").and_then(Value::as_str)?;
     if !matches!(
         name,
-        "list_documents" | "activate_document" | "close_document"
+        "list_documents" | "activate_document" | "close_document" | crate::mcp_play::NAME
     ) {
         return None;
     }
@@ -257,6 +257,7 @@ fn answer_document_call(state: &mut State, line: &str) -> Option<String> {
         }
         "activate_document" => activate_document(state, args),
         "close_document" => close_document(state, args),
+        crate::mcp_play::NAME => crate::mcp_play::answer(state, args),
         _ => return None,
     };
     Some(tool_reply(id, result))
