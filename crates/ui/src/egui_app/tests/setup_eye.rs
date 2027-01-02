@@ -73,10 +73,10 @@ fn another_setups_work_offset_follows_its_eye() {
     let mut shell = two_setups();
     let state = &mut shell.state;
     let wcs = setup::wcs_entity_name(&state.world, Some("Setup1"));
-    assert!(state.wcs_hidden_by_setup(&wcs));
-    assert!(!state.wcs_hidden_by_setup(&setup::wcs_entity_name(&state.world, Some("Setup2"))));
+    assert!(state.wcs_hidden_by_setup().contains(&wcs));
+    assert!(!state.wcs_hidden_by_setup().contains(&setup::wcs_entity_name(&state.world, Some("Setup2"))));
     state.toggle_setup_display("Setup1");
-    assert!(!state.wcs_hidden_by_setup(&wcs));
+    assert!(!state.wcs_hidden_by_setup().contains(&wcs));
 }
 
 #[test]

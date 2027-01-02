@@ -28,7 +28,8 @@ impl State {
 
     /// The setups not drawn right now (empty without setups).
     fn undisplayed_setups(&self) -> Vec<String> {
-        setup::names(&self.world).into_iter().filter(|n| !self.setup_displayed(n)).collect()
+        let active = setup::active(&self.world);
+        setup::names(&self.world).into_iter().filter(|n| active.as_ref() != Some(n) && !self.shown_setups.contains(n)).collect()
     }
 
     /// Does this operation's path stay undrawn because its setup is?
@@ -62,15 +63,26 @@ impl State {
         }
     }
 
-    /// Does this work-offset gizmo stay undrawn because its setup is?
+    /// The work offsets whose gizmo stays undrawn because their setup is:
+    /// read once for all gizmos of a frame, not once for each.
     #[must_use]
-    pub(crate) fn wcs_hidden_by_setup(&self, name: &str) -> bool {
-        self.undisplayed_setups().iter().any(|s| setup::wcs_entity_name(&self.world, Some(s)) == name)
+    pub(crate) fn wcs_hidden_by_setup(&self) -> std::collections::HashSet<String> {
+        self.undisplayed_setups().iter().map(|s| setup::wcs_entity_name(&self.world, Some(s))).collect()
     }
 
     /// Does this fixture stay undrawn (and unpickable) because its setup is?
+    /// The same bodies as [`fixture::tagged`] of the setups not drawn, read
+    /// from the one body: the draw asks for each part in each frame.
     #[must_use]
     pub(crate) fn fixture_hidden_by_setup(&self, name: &str) -> bool {
-        self.undisplayed_setups().iter().any(|s| fixture::tagged(&self.world, Some(s)).iter().any(|(n, _)| n == name))
+        let Some(entity) = model::find_by_name(&self.world, name) else {
+            return false;
+        };
+        let Some(def) = fixture::def_of(&self.world, &entity) else {
+            return false;
+        };
+        model::is_model(&self.world, &entity)
+            && setup::effective(&self.world, def.setup.as_deref())
+                .is_some_and(|s| !self.setup_displayed(&s) && setup::exists(&self.world, &s))
     }
 }
