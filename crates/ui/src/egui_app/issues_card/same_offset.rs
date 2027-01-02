@@ -7,7 +7,7 @@
 //! Provenance: our own code over `camcraft_app::{setup, setup_offsets}`;
 //! no HSMWorks material.
 
-use camcraft_app::{setup, setup_offsets};
+use camcraft_app::{setup, setup_index, setup_offsets};
 use flecs_ecs::prelude::World;
 
 use super::rows::{Fix, IssueRow, Level};
@@ -32,13 +32,15 @@ pub(crate) fn phrase_in(table: &camcraft_app::post::work_offset::WorkOffsets, n:
 }
 
 /// The rows of the setups that share a work offset: one row for each
-/// shared offset, naming each setup that posts it.
+/// shared offset, naming each setup that posts it. Setups of one clamping
+/// turn one part about one zero, so they are one place here: the first of them.
 pub(crate) fn rows(w: &World) -> Vec<IssueRow> {
     let names = setup::names(w);
     let mut slots: Vec<(usize, Vec<&str>)> = Vec::new();
     for name in &names {
         let slot = setup::wcs_slot(w, Some(name));
         match slots.iter_mut().find(|(s, _)| *s == slot) {
+            Some((_, group)) if group.iter().any(|g| setup_index::same_clamping(w, g, name)) => {}
             Some((_, group)) => group.push(name),
             None => slots.push((slot, vec![name])),
         }
