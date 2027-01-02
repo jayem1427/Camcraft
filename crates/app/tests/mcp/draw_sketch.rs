@@ -253,3 +253,42 @@ fn a_cut_that_runs_into_the_part_is_caught() {
         assert_eq!(blocking == Some(0), clean, "{name}: {v}");
     }
 }
+
+#[test]
+fn a_zero_that_is_not_the_work_zero_is_said() {
+    let mut c = Client::new("zero");
+    let made = c.ok("draw_sketch", plate());
+    assert!(made["zero_note"].is_null(), "{made}");
+    c.ok("set_wcs", json!({ "origin": [40.0, 30.0, 10.0] }));
+    let out = c.ok("draw_sketch", json!({ "sketch": "Sketch", "shapes": [{ "circle": { "center": [0.0, 0.0], "diameter": 3.0 } }] }));
+    let why = out["zero_note"].as_str().expect("the sketch says where the work zero went");
+    assert!(why.contains("X40.000 Y30.000 mm"), "{why}");
+    let new = c.ok("draw_sketch", json!({ "shapes": [{ "circle": { "center": [0.0, 0.0], "diameter": 3.0 } }] }));
+    assert!(new["zero_note"].is_null(), "a new one lies on the new work zero: {new}");
+
+    let mut c = Client { server: Server::new(), dir: c.dir.clone() };
+    c.ok("set_stock", json!({ "box": { "dx": 80.0, "dy": 60.0, "dz": 10.0 }, "origin": [40.0, 30.0, 0.0] }));
+    let out = c.ok("draw_sketch", plate());
+    assert!(out["zero_note"].as_str().is_some_and(|w| w.contains("no work zero looks straight down")), "{out}");
+}
+
+#[test]
+fn an_auto_side_that_an_edit_turns_round_is_named() {
+    let mut c = Client::new("side");
+    let made = c.ok("draw_sketch", plate());
+    let ids = c.chains("Sketch");
+    for (op, side) in [("Auto hole", None), ("Stated hole", Some("inside"))] {
+        c.ok("add_operation", json!({ "kind": "2D Contour", "tool": TOOL, "source": "Sketch", "name": op,
+            "params": { "top_z": { "reference": "top_of_stock", "offset": 0.0 }, "bottom_z": { "reference": "top_of_stock", "offset": -2.0 }, "stepdown": 2.0 } }));
+        let mut pick = json!({ "model": "Sketch", "id": ids[1] });
+        if let Some(side) = side {
+            pick["side"] = json!(side);
+        }
+        c.ok("set_operation_geometry", json!({ "operation": op, "picks": [pick] }));
+    }
+    let outline: Vec<Value> = made["sketch"]["curves"].as_array().into_iter().flatten().filter(|k| k["shape"]["kind"] != json!("circle")).map(|k| k["id"].clone()).collect();
+    let out = c.ok("draw_sketch", json!({ "sketch": "Sketch", "remove": outline }));
+    assert_eq!((&out["lost"], &out["other_side"]), (&json!([]), &json!(["Auto hole"])), "{out}");
+    let out = c.ok("draw_sketch", json!({ "sketch": "Sketch", "shapes": [{ "circle": { "center": [5.0, 5.0], "diameter": 3.0 } }] }));
+    assert_eq!(out["other_side"], json!([]), "a shape beside it turns nothing: {out}");
+}

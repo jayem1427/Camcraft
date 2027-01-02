@@ -160,7 +160,10 @@ Press **Sketch** at the top, beside **Setup**, or choose **New sketch** under
 **Profiles** on the **Stock** page. Make the stock first: the sketch lies on its
 top. The view turns to look straight down,
 and a bar with the tools opens. The zero of the sketch is the work zero, so a
-size in the sketch is a coordinate in the program.
+size in the sketch is a coordinate in the program. When you move the work zero
+later, the sketch stays on the stock. The bar and the **Stock** page then say
+where the work zero is in the sketch. They also say it when the setup has no work
+zero that looks straight down on the stock.
 
 1. Take a tool and click in the view: **Line**, **Rectangle**, **Centre
    rectangle**, **Circle**, **Arc**, **Centre arc** or **Slot**. The pointer

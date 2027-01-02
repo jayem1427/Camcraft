@@ -22,7 +22,7 @@ use crate::schema::{LEGACY_WCS_NAMES, Location, STOCK_NAME, Sketch};
 use crate::sketch;
 
 mod follow;
-use follow::{OpChange, follow};
+use follow::{Followed, follow};
 
 pub struct AddHandSketch {
     name: String,
@@ -90,8 +90,7 @@ pub struct EditHandSketch {
     name: String,
     prev: Sketch,
     next: Sketch,
-    ops: Vec<OpChange>,
-    lost: Vec<String>,
+    followed: Followed,
 }
 
 impl EditHandSketch {
@@ -102,22 +101,29 @@ impl EditHandSketch {
             return Err(CommandError::Invalid(format!("'{name}' was not drawn here as a sketch, so it cannot be edited as one")));
         }
         let next = hand_sketch::profile(prev.setup.clone(), drawn).map_err(CommandError::Needs)?;
-        let (ops, lost) = follow(world, name, &prev, &next);
-        Ok(EditHandSketch { name: name.to_owned(), prev, next, ops, lost })
+        let followed = follow(world, name, &prev, &next);
+        Ok(EditHandSketch { name: name.to_owned(), prev, next, followed })
     }
 
     /// The operations with a pick whose curves the edit took away or joined to
     /// others: they ask for a new pick.
     #[must_use]
     pub fn lost(&self) -> &[String] {
-        &self.lost
+        &self.followed.lost
+    }
+
+    /// The operations that cut a closed line on the other side now, because
+    /// their side is Auto and the edit changed what is a hole.
+    #[must_use]
+    pub fn other_side(&self) -> &[String] {
+        &self.followed.other_side
     }
 
     fn write(&self, world: &World, forward: bool) {
         if let Some((entity, _)) = sketch::find(world, &self.name) {
             entity.entity_view(world).set(if forward { &self.next } else { &self.prev }.clone());
         }
-        for c in &self.ops {
+        for c in &self.followed.ops {
             if let Some(entity) = model::find_by_name(world, &c.key) {
                 entity.entity_view(world).set(if forward { &c.next } else { &c.prev }.clone());
             }

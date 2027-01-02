@@ -64,6 +64,12 @@ pub(crate) fn edited(state: &State) -> Option<&str> {
     state.hand_draw.as_ref()?.name.as_deref()
 }
 
+/// Why a size in the open sketch is not a coordinate in the program.
+pub(crate) fn zero_note(state: &State) -> Option<String> {
+    let d = state.hand_draw.as_ref()?;
+    hand_sketch::zero_note(&state.world, d.setup.as_deref(), d.at, state.units())
+}
+
 const fn unit_mm(unit: Unit) -> f64 {
     match unit {
         Unit::Inches => MM_PER_INCH,
@@ -181,20 +187,20 @@ pub(crate) fn finish(state: &mut State) -> bool {
         None => AddHandSketch::new(&state.world, d.setup.as_deref(), d.at, drawn, None).map(|cmd| {
             let name = cmd.name().to_owned();
             state.history.execute(&state.world, cmd);
-            (name, Vec::new())
+            (name, Vec::new(), Vec::new())
         }),
         Some(name) => EditHandSketch::new(&state.world, name, drawn).map(|cmd| {
-            let lost = cmd.lost().to_vec();
+            let (lost, other_side) = (cmd.lost().to_vec(), cmd.other_side().to_vec());
             state.history.execute(&state.world, cmd);
-            (name.clone(), lost)
+            (name.clone(), lost, other_side)
         }),
     };
     match done {
-        Ok((name, lost)) => {
+        Ok((name, lost, other_side)) => {
             state.cam = d.view;
             state.doc_version += 1;
             state.show_profile(d.setup.as_deref().unwrap_or_default(), &name);
-            *state.status = words(state, &name, d.name.is_none(), &lost);
+            *state.status = words(state, &name, d.name.is_none(), &lost, &other_side);
             true
         }
         Err(why) => {
@@ -209,7 +215,7 @@ pub(crate) fn finish(state: &mut State) -> bool {
     }
 }
 
-fn words(state: &State, name: &str, new: bool, lost: &[String]) -> String {
+fn words(state: &State, name: &str, new: bool, lost: &[String], other_side: &[String]) -> String {
     let mut out = format!("{} {name}", if new { "added" } else { "changed" });
     if let Some((_, profile)) = sketch::find(&state.world, name) {
         let (closed, open) = (profile.data.chains().closed.len(), profile.data.chains().open.len());
@@ -217,6 +223,9 @@ fn words(state: &State, name: &str, new: bool, lost: &[String]) -> String {
     }
     if !lost.is_empty() {
         out.push_str(&format!(" - pick the lines again in {}: theirs are gone", lost.join(", ")));
+    }
+    if !other_side.is_empty() {
+        out.push_str(&format!(" - check the Side of {}: on Auto it now cuts on the other side of a line", other_side.join(", ")));
     }
     out
 }

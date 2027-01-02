@@ -22,6 +22,7 @@ pub(super) fn bar(ui: &Ui, state: &mut State, pane: Rect) {
         return;
     }
     let ctx = ui.ctx().clone();
+    let zero = crate::hand_draw::zero_note(state);
     let keys = egui::Id::unique(KEYS);
     ui.interact(pane, keys, Sense::focusable_noninteractive());
     if has_keys(&ctx, state) {
@@ -40,7 +41,7 @@ pub(super) fn bar(ui: &Ui, state: &mut State, pane: Rect) {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.set_max_width((pane.width() - 24.0).max(200.0));
                 if let Some(d) = state.hand_draw.as_deref_mut() {
-                    door = content(ui, d);
+                    door = content(ui, d, zero.as_deref());
                 }
             });
         });
@@ -49,7 +50,7 @@ pub(super) fn bar(ui: &Ui, state: &mut State, pane: Rect) {
     }
 }
 
-fn content(ui: &mut Ui, d: &mut HandDraw) -> Option<HandDrawDoor> {
+fn content(ui: &mut Ui, d: &mut HandDraw, zero: Option<&str>) -> Option<HandDrawDoor> {
     let mut door = None;
     let s = &mut d.session;
     ui.spacing_mut().item_spacing = vec2(3.0, 3.0);
@@ -105,6 +106,9 @@ fn content(ui: &mut Ui, d: &mut HandDraw) -> Option<HandDrawDoor> {
             }
         });
     });
+    if let Some(why) = zero {
+        ui.colored_label(theme::current().warn_ink, why);
+    }
     door
 }
 

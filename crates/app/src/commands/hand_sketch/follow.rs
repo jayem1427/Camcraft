@@ -12,6 +12,9 @@
 //! - A cut keeps its side of an open chain. Left and Right are read along the
 //!   way the chain is drawn, and an edit can turn that round: the chain's own
 //!   Reverse then turns too. Where the way cannot be told the pick is lost.
+//! - The Auto side of a closed chain is its place among the others: a hole is
+//!   cut inside. An edit that takes its outline away makes it an outline, cut
+//!   outside. Auto stays Auto, and the command names the operation.
 
 use std::collections::BTreeSet;
 
@@ -20,7 +23,7 @@ use flecs_ecs::prelude::World;
 use crate::commands::update_model_follow::stores;
 use crate::geometry::sketch_chains::{ChainId, SketchChainRef};
 use crate::model;
-use crate::operation::{ChainSide, FeatureSel};
+use crate::operation::{ChainSide, FeatureSel, auto_chains};
 use crate::schema::{Operation, Sketch};
 
 /// An operation as it stood, and with its picks on the new lines.
@@ -37,10 +40,20 @@ struct Moved {
     turned: bool,
 }
 
-/// The operations whose picks change when the profile `name` goes from `prev`
-/// to `next`, and the ones that lose a pick.
-pub(super) fn follow(world: &World, name: &str, prev: &Sketch, next: &Sketch) -> (Vec<OpChange>, Vec<String>) {
-    let (mut out, mut lost) = (Vec::new(), Vec::new());
+/// What an edit does to the operations on the sketch.
+#[derive(Default)]
+pub(super) struct Followed {
+    pub(super) ops: Vec<OpChange>,
+    /// The ones that lose a pick.
+    pub(super) lost: Vec<String>,
+    /// The ones that now cut a chain on the other side of its line.
+    pub(super) other_side: Vec<String>,
+}
+
+/// The operations whose picks or sides change when the profile `name` goes
+/// from `prev` to `next`.
+pub(super) fn follow(world: &World, name: &str, prev: &Sketch, next: &Sketch) -> Followed {
+    let Followed { ops: mut out, mut lost, mut other_side } = Followed::default();
     for (key, entity) in crate::setup::operation_order(world) {
         let Some(op) = model::stored_operation_of(world, &entity) else { continue };
         let (ids, sided) = picked(&op, name);
@@ -53,6 +66,15 @@ pub(super) fn follow(world: &World, name: &str, prev: &Sketch, next: &Sketch) ->
                 None if !lost.contains(&key) => lost.push(key.clone()),
                 None => {}
             }
+        }
+        let role = |s: &Sketch, id| s.data.chains().find(id).and_then(|c| c.nesting()?.as_ref().ok().map(|n| n.role));
+        let turns = |id: ChainId| {
+            let was = prev.data.chains().find(id)?;
+            let now = step(prev, next, was, false)?;
+            Some(role(prev, id)? != role(next, now.to)?)
+        };
+        if auto_chains(world, &op, name).into_iter().any(|id| turns(id) == Some(true)) {
+            other_side.push(key.clone());
         }
         let to = |id: ChainId| moved.iter().find(|m| m.from == id);
         let mut changed = op.clone();
@@ -74,7 +96,7 @@ pub(super) fn follow(world: &World, name: &str, prev: &Sketch, next: &Sketch) ->
             out.push(OpChange { key, prev: op, next: changed });
         }
     }
-    (out, lost)
+    Followed { ops: out, lost, other_side }
 }
 
 /// The chains of the profile `name` that `op` names, each once, and the ones

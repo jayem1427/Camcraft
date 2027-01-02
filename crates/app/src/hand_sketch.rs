@@ -13,7 +13,8 @@
 //!   sketch ([`profile`]): no construction line is ever cut.
 //! - **Its origin is the work origin** ([`place`]) as it is when the sketch is
 //!   made, so a size in the sketch is a size in the program. It rides the
-//!   stock from then on, as every profile does.
+//!   stock from then on, as every profile does. Where the two are apart,
+//!   [`zero_note`] says so wherever the sketch is shown.
 //! - **Picks follow the curves** by their ids through an edit
 //!   (`commands::EditHandSketch`).
 
@@ -90,6 +91,11 @@ pub fn profile(setup: Option<String>, sketch: camcraft_sketcher::Sketch) -> Resu
 /// # Errors
 /// When the setup has no stock with a flat top.
 pub fn place(world: &World, setup: Option<&str>) -> Result<Location, String> {
+    Ok(work_zero(world, setup)?.unwrap_or_default())
+}
+
+/// The work origin on the face of the stock, where it looks straight down on it.
+fn work_zero(world: &World, setup: Option<&str>) -> Result<Option<Location>, String> {
     let face = crate::sketch::stock_face(world, setup)?.ok_or("there is no stock to draw on - set up stock first")?;
     let work = crate::setup::wcs_entity(world, setup).and_then(|e| model::transform_of(world, &e));
     Ok(work
@@ -98,8 +104,26 @@ pub fn place(world: &World, setup: Option<&str>) -> Result<Location, String> {
             at.pos.z = 0.0;
             at
         })
-        .and_then(|at| crate::sketch::face_placement(at).map(|(x, y, turn)| crate::sketch::on_face(x, y, turn)))
-        .unwrap_or_default())
+        .and_then(|at| crate::sketch::face_placement(at).map(|(x, y, turn)| crate::sketch::on_face(x, y, turn))))
+}
+
+/// Why a size in a sketch that lies at `at` is not a coordinate in the program,
+/// in `unit`. `None`: its zero is the work zero.
+#[must_use]
+pub fn zero_note(world: &World, setup: Option<&str>, at: Location, unit: crate::units::Unit) -> Option<String> {
+    let Some(work) = work_zero(world, setup).ok()? else {
+        return Some("Its zero is not the work zero: no work zero looks straight down on this stock.".into());
+    };
+    let (x, y, turn) = crate::sketch::face_placement(compose(inverse(at), work))?;
+    if x.hypot(y) < 1e-4 && turn.abs() < 1e-4 {
+        return None;
+    }
+    let (mm, decimals, word) = match unit {
+        crate::units::Unit::Inches => (crate::units::MM_PER_INCH, 4, "in"),
+        crate::units::Unit::Millimeters => (1.0, 3, "mm"),
+    };
+    let turned = if turn.abs() < 1e-4 { String::new() } else { format!(", turned {turn:.3} deg") };
+    Some(format!("Its zero is not the work zero: the work zero is at X{:.decimals$} Y{:.decimals$} {word} of the sketch{turned}.", x / mm, y / mm))
 }
 
 /// The refusal for an edit that is not made in the sketch.

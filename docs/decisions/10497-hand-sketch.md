@@ -18,11 +18,17 @@
   operation that takes a profile takes a sketch. Construction lines are left
   out.
 - **Its zero is the work zero** when it is made. A size in the sketch is a
-  coordinate in the program.
+  coordinate in the program. A later move of the work zero does not move the
+  sketch: it stays on the metal. `zero_note` then says where the work zero is,
+  in the bar, on the Stock page and in the reply of the tool.
 - **Picks follow curve ids.** An edit keeps the picks of the operations on the
   curves that are still there. A pick whose curves are gone is not guessed: the
   reply names the operation, and generation refuses it. A cut keeps its side of
   an open chain also when the way that the chain is drawn turns round.
+- **Auto stays Auto, and a turned side is said.** The Auto side of a closed
+  curve is its place among the others. When an edit deletes the outline round a
+  hole, a cut in the hole becomes a cut round it. The reply and the status line
+  name that operation. Its path is stale, so no program has it before Generate.
 - **A size moves only what it names.** The solver spreads a change over each
   free point. With no other size in the sketch, a new corner radius moved the
   two lines of the corner, and the outline grew without a word. Thus the arc is
