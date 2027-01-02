@@ -125,7 +125,12 @@ fn profile_row(ui: &mut Ui, state: &mut State, name: &str) {
 /// A sketch that was drawn here: what it has, and the door into it.
 fn hand_row(ui: &mut Ui, state: &mut State, name: &str, profile: &camcraft_app::schema::Sketch) {
     let chains = profile.data.chains();
-    note(ui, format!("Drawn here: {} closed and {} open outlines. Its zero is the work zero.", chains.closed.len(), chains.open.len()));
+    note(ui, format!("Drawn here: {} closed and {} open outlines.", chains.closed.len(), chains.open.len()));
+    let at = camcraft_app::sketch::find(&state.world, name).and_then(|(e, _)| camcraft_app::model::transform_of(&state.world, &e));
+    match camcraft_app::hand_sketch::zero_note(&state.world, profile.setup.as_deref(), at.unwrap_or_default(), state.units()) {
+        Some(why) => ui.colored_label(super::theme::current().warn_ink, why),
+        None => ui.label("Its zero is the work zero."),
+    };
     let edit = ui.add_enabled(state.hand_draw.is_none(), egui::Button::new(EDIT_SKETCH)).on_hover_text("Open the sketch: the operations on it follow its lines");
     if edit.clicked() {
         state.pending.push_back(CommandKind::HandDraw(HandDrawDoor::Edit(name.to_owned())));

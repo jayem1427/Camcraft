@@ -236,16 +236,16 @@ fn each_mcp_command_is_judged() {
 /// `draw_sketch` move the picks of an operation and write back the stored one, never the feeds
 /// that run (`model::stored_operation_of`, in `follow` of `draw_on_part` and of `hand_sketch`).
 const BESIDE: &[&str] = &[
-    "add_spiral_cut", "draw_on_part", "draw_sketch", "redraw_on_part",
     "import_model", "add_operation", "list_features", "add_setup", "set_planner",
     "activate_document", "add_accessory", "add_builtin_vise", "add_fixture", "add_fixture_plate", "add_hole_pattern",
-    "add_mod_vise_pair", "add_picked_hole", "add_program_entry", "add_quick_op", "add_sketch_recipe", "add_tool",
+    "add_mod_vise_pair", "add_picked_hole", "add_program_entry", "add_quick_op", "add_sketch_recipe", "add_spiral_cut", "add_tool",
     "align_model_to_z_plane", "align_part_cylinder", "attach_tool_body_piece", "clear_tool_body", "close_document",
     "confirm_fixture_gap", "convert_tool_step_to_profile", "convert_tools_to_components", "create_agie_inspection",
     "create_indexable_mill", "create_model_group", "create_shared_geometry", "delete_cut_recipe",
     "delete_library_component", "delete_model", "delete_model_group", "delete_pattern_folder", "delete_profile",
     "delete_setup", "delete_shared_geometry", "delete_tool", "delete_tool_component", "derive_fixture_profile",
-    "detect_holes", "detect_plate_grid", "detect_pockets", "detect_threads", "drill_other_angles", "duplicate_model", "edit_machine",
+    "detect_holes", "detect_plate_grid", "detect_pockets", "detect_threads", "draw_on_part", "draw_sketch", "drill_other_angles",
+    "duplicate_model", "edit_machine",
     "edit_pattern_folder", "edit_program_entry", "edit_sketch_recipe", "edit_user_holder", "electrode_from_faces",
     "export_agie_inspection", "export_fixture_dxf", "export_holders", "export_setup_sheet_pdf", "export_sim_job",
     "export_tool_holder_dxf", "export_tool_library", "face_to_size", "finish_setup_guide", "fit_stock",
@@ -259,7 +259,7 @@ const BESIDE: &[&str] = &[
     "list_sheet_tabs", "list_threads", "list_tips", "list_tool_catalog", "list_tool_components", "locate_part",
     "mark_operation_reviewed", "measure", "model_brep", "move_dxf_profile", "move_fixture", "move_model_group",
     "move_model_to_group", "move_profile_chains", "nest_sheet", "new_document", "open_project", "pick_in_box",
-    "pick_sheet_tab", "place_on_plate", "place_setup_origin", "post", "preview_post", "refit_mod_vise",
+    "pick_sheet_tab", "place_on_plate", "place_setup_origin", "post", "preview_post", "redraw_on_part", "refit_mod_vise",
     "remove_fixture", "remove_model_from_group", "remove_picked_hole", "remove_tool_body_piece", "rename_cut_recipe",
     "rename_model_group", "rename_shared_geometry", "render_stock", "repair_model", "replace_threads",
     "restore_threads", "rotate_model_group", "save_library_component", "save_post_script", "save_project",

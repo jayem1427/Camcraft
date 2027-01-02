@@ -63,6 +63,14 @@ pub fn cuts(sk: &Sketch) -> Vec<Cut<'_>> {
         .collect()
 }
 
+/// The ids of the points that the line or the arc `curve` runs from and to. An
+/// arc runs counter-clockwise, as its [`Shape`] does.
+#[must_use]
+pub fn ends<'a>(sk: &'a Sketch, curve: &str) -> Option<(&'a str, &'a str)> {
+    let (CurveKind::Line { a, b } | CurveKind::Arc { a, b, .. }) = sk.curves.iter().find(|c| c.id == curve)?.kind else { return None };
+    Some((&sk.points.get(a)?.id, &sk.points.get(b)?.id))
+}
+
 /// Is a sketch that was read from a file whole: each curve on points it has,
 /// each constraint on things it has, each place a number?
 ///

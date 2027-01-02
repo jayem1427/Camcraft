@@ -167,3 +167,32 @@ fn a_new_cut_beside_a_drawing_is_measured_from_the_stock() {
     assert!(top.offset == 0.0 && bottom.offset < 0.0, "{top:?} {bottom:?}");
     assert_eq!(st.geo_pick, crate::state::GeoPick::Edge);
 }
+
+/// The sketch and the Stock page say it when a size is no program coordinate.
+#[test]
+fn a_zero_that_is_not_the_work_zero_is_said_in_the_sketch_and_on_the_page() {
+    use camcraft_app::geometry::Point3;
+    use camcraft_app::schema::Location;
+    const OFF: &str = "Its zero is not the work zero";
+    let zero = |h: &mut H, x: f64| {
+        let st = &mut h.state_mut().state;
+        let at = Location { pos: Point3::new(x, 0.0, 20.0), ..Location::default() };
+        let cmd = camcraft_app::commands::SetWcsOrigin::new(&st.world, at).unwrap();
+        st.history.execute(&st.world, cmd);
+        st.doc_version += 1;
+        h.run();
+    };
+    let mut h = page();
+    zero(&mut h, 0.0);
+    press(&mut h, "New sketch");
+    assert!(h.query_by_label_contains(OFF).is_none(), "it is the work zero");
+    press(&mut h, "Circle");
+    click(&mut h, 2.0, 2.0);
+    click(&mut h, 4.0, 2.0);
+    press(&mut h, "Finish sketch");
+    h.get_by_label_contains("Its zero is the work zero.");
+    zero(&mut h, 30.0);
+    h.get_by_label_contains("the work zero is at X30.000 Y0.000 mm of the sketch");
+    press(&mut h, "Edit sketch");
+    assert!(h.query_all_by_label_contains(OFF).count() >= 1, "the open sketch says it");
+}

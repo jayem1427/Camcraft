@@ -43,7 +43,7 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "draw_sketch",
-        description: "Draw a sketch by numbers, or change one: the same sketch that the user draws in the window with the Sketch tools, with its constraints and sizes. It lies on the top of a setup's stock with its zero under the work origin, so its X and Y are the program's. Every 2D operation takes it as a profile. shapes are added in order, in mm: {\"line\": {\"from\": [x, y], \"to\": [x, y]}}, {\"rectangle\": {\"from\", \"to\"}}, {\"circle\": {\"center\", \"diameter\"}}, {\"arc\": {\"from\", \"to\", \"through\"}}, {\"slot\": {\"from\", \"to\", \"width\"}}; an end that is on an end, a middle or a curve that is there already is joined to it. fillets rounds corners: [{\"at\": [x, y], \"radius\"}]. With sketch, an existing sketch is changed: remove takes curves away by id, sizes sets sizes by id, and the picks of the operations follow their curves (lost names the operations whose pick is gone). The reply's sketch lists the curves and the sizes with their ids. One undo step. Refused by name, and nothing changes: no stock, nothing to cut, a shape of no size, a size that does not fit the others, a name in use.",
+        description: "Draw a sketch by numbers, or change one: the same sketch that the user draws in the window with the Sketch tools, with its constraints and sizes. It lies on the top of a setup's stock with its zero under the work origin, so its X and Y are the program's. Where that is not so (the work zero moved later, or there is none that looks straight down), zero_note says where the work zero is. Every 2D operation takes it as a profile. shapes are added in order, in mm: {\"line\": {\"from\": [x, y], \"to\": [x, y]}}, {\"rectangle\": {\"from\", \"to\"}}, {\"circle\": {\"center\", \"diameter\"}}, {\"arc\": {\"from\", \"to\", \"through\"}}, {\"slot\": {\"from\", \"to\", \"width\"}}; an end that is on an end, a middle or a curve that is there already is joined to it. fillets rounds corners: [{\"at\": [x, y], \"radius\"}]. With sketch, an existing sketch is changed: remove takes curves away by id, sizes sets sizes by id, and the picks of the operations follow their curves (lost names the operations whose pick is gone, other_side the ones whose Auto side now cuts on the other side of a line). The reply's sketch lists the curves and the sizes with their ids. One undo step. Refused by name, and nothing changes: no stock, nothing to cut, a shape of no size, a size that does not fit the others, a name in use.",
         schema: s_sketch,
         run: sketch,
     },
@@ -135,6 +135,18 @@ fn cut(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     let mut out = json!({ "operation": operation, "kind": "2D Contour", "status": "never" });
     out["profile"] = placed(env, &profile)?;
     super::edit::clearance_warning(env, &operation, &mut out);
+    Ok(out)
+}
+
+/// A sketch drawn by hand as the reply gives it, with what is to be said of its zero.
+fn hand_placed(env: &Env, name: &str) -> Result<Value, String> {
+    let mut out = placed(env, name)?;
+    let w = env.session.world();
+    let (entity, profile) = crate::sketch::find(w, name).ok_or_else(|| format!("'{name}' is not a profile"))?;
+    let at = crate::model::transform_of(w, &entity).unwrap_or_default();
+    if let Some(note) = crate::hand_sketch::zero_note(w, profile.setup.as_deref(), at, crate::units::Unit::Millimeters) {
+        out["zero_note"] = json!(note);
+    }
     Ok(out)
 }
 
@@ -252,10 +264,11 @@ fn sketch(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     let w = env.session.world();
     if let Some(name) = old {
         let cmd = EditHandSketch::new(w, name, drawn).map_err(cmd_err)?;
-        let lost = cmd.lost().to_vec();
+        let (lost, other_side) = (cmd.lost().to_vec(), cmd.other_side().to_vec());
         env.session.execute(cmd);
-        let mut out = placed(env, name)?;
+        let mut out = hand_placed(env, name)?;
         out["lost"] = json!(lost);
+        out["other_side"] = json!(other_side);
         return Ok(out);
     }
     let setup = opt_str(a, "setup")?.map(str::to_owned).or_else(|| crate::setup::active(w));
@@ -263,5 +276,5 @@ fn sketch(env: &mut Env, a: &Map<String, Value>) -> Result<Value, String> {
     let cmd = AddHandSketch::new(w, setup.as_deref(), place, drawn, opt_str(a, "name")?).map_err(cmd_err)?;
     let name = cmd.name().to_owned();
     env.session.execute(cmd);
-    placed(env, &name)
+    hand_placed(env, &name)
 }
