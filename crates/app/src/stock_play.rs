@@ -33,6 +33,10 @@ impl PlaySeed {
     /// classes each hit (the Deviate cell is armed); otherwise the
     /// picture is unjudged material.
     pub fn gather(world: &flecs_ecs::prelude::World, judged: bool, texels: f64) -> Result<Self, String> {
+        crate::one_read::one_read(world, || Self::read(world, judged, texels))
+    }
+
+    fn read(world: &flecs_ecs::prelude::World, judged: bool, texels: f64) -> Result<Self, String> {
         // #2280: the program plays up to the first op with no toolpath.
         let (planned, rest) = crate::stock_sim::plan_program_until_ungenerated(world)?;
         let setup = rest.first().and_then(|(_, e)| crate::model::operation_of(world, e)).and_then(|op| op.setup);

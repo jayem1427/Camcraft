@@ -98,6 +98,38 @@ impl View3D {
         self.model_edge_count = model_edges;
     }
 
+    /// Replace the part that moves on each playback frame (the simulated
+    /// tool body). It draws as a model part, out of its own buffers, so the
+    /// document's buffers stay as they are.
+    pub fn set_moving(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, part: Option<&GpuPart>) {
+        self.moving = part.filter(|p| !p.verts.is_empty()).map(|part| {
+            let sel: f32 = if part.selected { 1.0 } else { 0.0 };
+            let mut verts: Vec<u8> = Vec::with_capacity(part.verts.len() * 20);
+            for v in &part.verts {
+                for c in [v[0], v[1], v[2], sel, 0.0] {
+                    verts.extend_from_slice(&c.to_le_bytes());
+                }
+            }
+            let edges = feature_edges(&part.verts, part.source.as_ref());
+            let bytes: Vec<u8> = edges.iter().flat_map(|i| i.to_le_bytes()).collect();
+            let buffer = |label: &str, size: usize, usage: wgpu::BufferUsages| {
+                device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some(label),
+                    size: (size as u64).max(4),
+                    usage: usage | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                })
+            };
+            let vertex_buf = buffer("viewport3d-moving-vbuf", verts.len(), wgpu::BufferUsages::VERTEX);
+            queue.write_buffer(&vertex_buf, 0, &verts);
+            let edge_buf = buffer("viewport3d-moving-ebuf", bytes.len(), wgpu::BufferUsages::INDEX);
+            if !bytes.is_empty() {
+                queue.write_buffer(&edge_buf, 0, &bytes);
+            }
+            super::Moving { vertex_buf, vertices: part.verts.len() as u32, edge_buf, edges: edges.len() as u32 }
+        });
+    }
+
     /// Replace the overlay line set: pairs of `[x, y, z, r, g, b]` vertices
     /// drawn non-indexed after every solid - the WCS triads, world axes and
     /// cached toolpaths (the producers cap the list before it gets here).

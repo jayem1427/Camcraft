@@ -5318,3 +5318,4 @@ mod post_offer;
 mod op_missing_setup;
 mod card_layout;
 mod drill_feed_posted; mod page_turn_click;
+mod sim_speed_probe;

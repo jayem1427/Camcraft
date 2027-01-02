@@ -35,6 +35,9 @@ pub(crate) fn sync_scene(
         view.set_document(device, queue, &scene.parts);
         view.set_shade(device, queue, &scene.shade);
     }
+    if changed.moving {
+        view.set_moving(device, queue, scene.moving.as_ref());
+    }
     // The overlay: the lines (the ground grid among them, which is centred
     // on the camera target), the arrows and the marks. It must refresh on a
     // pan or a zoom, or the drawn grid freezes.
@@ -268,7 +271,7 @@ pub(crate) fn state_redraw_delay(
     redraw_delay(
         egui_delay,
         followup || !state.pending.is_empty() || state.layout_request.is_some(),
-        state.import_in_progress() || state.gen_jobs.busy() || state.post_jobs.needs_poll() || state.post_jobs.hold.busy(),
+        state.import_in_progress() || state.gen_jobs.busy() || state.post_jobs.needs_poll() || state.post_jobs.hold.busy() || state.checks_cache.program.busy(),
         state.sim.is_some_and(|sim| sim.playing),
         state.field_play.as_ref().is_some_and(|play| play.needs_poll()),
     )

@@ -197,7 +197,9 @@ fn follow_playhead(state: &mut State, judged: bool) -> Result<(), String> {
     use camcraft_app::stock_play::{progress, PlaySeed};
     use camcraft_app::stock_view::DEFAULT_TEXELS;
     if state.field_play.is_none() {
-        let seed = PlaySeed::gather(&state.world, judged, DEFAULT_TEXELS)?;
+        // The check of the program brings it: reading a long job holds the window.
+        let ready = if judged { None } else { state.checks_cache.program.seed_at(state.doc_version) };
+        let seed = ready.map_or_else(|| PlaySeed::gather(&state.world, judged, DEFAULT_TEXELS), Ok)?;
         // #2181: the removal is calculated once before playback, then
         // replayed from keyframes (the transport row shows the progress).
         // #3336: on the GPU layer when the eye can show it (`play_layer`).

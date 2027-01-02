@@ -220,3 +220,30 @@ fn the_run_names_the_operations_it_leaves_out() {
     let all = camcraft_app::sim::Script { ops: names, ..Default::default() };
     assert_eq!(skipped_note(st, &all), None, "every operation plays: no line");
 }
+
+/// A playback draws the Browser from the rows it built last, a quarter of a
+/// second at most; an input and a changed document build them again at once.
+#[test]
+fn a_playback_reuses_the_browser_rows_and_an_input_or_an_edit_builds_them() {
+    let mut h = Harness::builder().with_size(Vec2::new(1280.0, 720.0)).with_step_dt(1.0 / 60.0).build_ui_state(frame, ShellUi::seeded());
+    h.run_steps(3);
+    let built = |h: &Harness<'static, ShellUi>| h.state().state.browser_kept.as_ref().expect("the tree was drawn").built_at();
+    let still = built(&h);
+    h.step();
+    assert!(built(&h) > still, "without a playback each frame builds its rows");
+    h.state_mut().state.sim = Some(Sim { t: 0.0, playing: true, speed: 1.0 });
+    h.step();
+    let first = built(&h);
+    h.step();
+    assert_eq!(built(&h), first, "a frame of the playback takes the rows of the one before");
+    h.state_mut().state.doc_version += 1;
+    h.step();
+    let edited = built(&h);
+    assert!(edited > first, "a changed document builds them");
+    h.event(egui::Event::PointerMoved(egui::pos2(20.0, 300.0)));
+    h.step();
+    let moved = built(&h);
+    assert!(moved > edited, "an input builds them");
+    h.run_steps(20);
+    assert!(built(&h) > moved, "and so does a quarter of a second");
+}

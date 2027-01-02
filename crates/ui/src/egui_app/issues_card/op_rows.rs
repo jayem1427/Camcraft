@@ -214,6 +214,6 @@ fn state_row(state: &State, name: &str, e: &Entity) -> Option<IssueRow> {
             let title = format!("{name} is suppressed, and its last generation failed: {why}");
             op_row(Level::Note, name, title.clone(), fix, Say::state(st.word, title, String::new()))
         }
-        Word::Never | Word::UpToDate | Word::Suppressed => return None,
+        Word::Never | Word::UpToDate | Word::Checking | Word::Suppressed => return None,
     })
 }

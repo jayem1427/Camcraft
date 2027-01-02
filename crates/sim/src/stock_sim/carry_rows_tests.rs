@@ -50,3 +50,18 @@ fn the_first_refused_row_answers_on_any_count_of_threads() {
         assert_eq!(rows.iter().map(|r| r.0[0]).collect::<Vec<_>>(), [0.0, 1.0, 2.0, 3.0, 4.0]);
     }
 }
+
+#[test]
+fn a_column_hull_is_the_same_on_one_thread_and_on_four() {
+    let mut dex = Dexel::block(0.0, 0.0, 30.0, 20.0, 10.0, 0.25).expect("block");
+    dex.cut_ball(Point3::new(4.0, 5.0, 6.0), Point3::new(24.0, 14.0, 4.0), 3.0);
+    let body = Body::on_floor(dex, 0.0);
+    let (s, c) = 40f64.to_radians().sin_cos();
+    let turn = super::super::carry_tilt::TiltTurn::from_matrix([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]], [1.0, 2.0, 3.0]).expect("turn");
+    let (one, four) = (on(1, || body.column_tilted(&turn)).expect("hull"), on(4, || body.column_tilted(&turn)).expect("hull"));
+    assert!(one.dex.cells() > 5000 && one.dex.cells() == four.dex.cells());
+    for k in 0..one.dex.cells() {
+        assert_eq!(one.dex.top_at(k).to_bits(), four.dex.top_at(k).to_bits(), "top of column {k}");
+        assert_eq!(one.floor_at(k).to_bits(), four.floor_at(k).to_bits(), "floor of column {k}");
+    }
+}

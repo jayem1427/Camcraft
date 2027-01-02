@@ -91,6 +91,8 @@ struct Paths {
     /// Suppressed operations: out of the program, so not judged (#6583).
     suppressed: usize,
     current: usize,
+    /// Operations whose check against the stock still runs.
+    checking: usize,
     /// The setup of each operation the checks judged (#6372).
     judged_setups: Vec<Option<String>>,
     collision: Vec<String>,
@@ -113,13 +115,16 @@ fn paths(state: &State) -> Paths {
             p.ops += 1;
         }
         let word = OperationState::read(state, &e).path;
+        if word == Word::Checking && !suppressed {
+            p.checking += 1;
+        }
         if !matches!(word, Word::UpToDate | Word::Review | Word::PostRefused | Word::Incomplete) {
             continue;
         }
         // One exhaustive classification (`check_class`): every warning that
         // stops the post fails a row or leaves its operation unjudged.
         // #6123: the live warnings, as the op word and the post read them.
-        let live = camcraft_app::operation::first_traverse_entity_warnings(w, &e);
+        let live = camcraft_app::operation::first_traverse_entity_warnings_cached(w, &e);
         let any = |c: CheckClass| live.iter().any(|x| x.blocks_post() && class(x) == c);
         let (hit, fix, unjudged) = (any(CheckClass::Collision), any(CheckClass::Fixture), any(CheckClass::Unjudged));
         if !unjudged && !suppressed {
@@ -154,6 +159,8 @@ fn coverage(p: &Paths) -> Option<String> {
         Some(SUPPRESSED_CAUSE.to_owned())
     } else if p.ops == 0 {
         Some("No operation to check.".to_owned())
+    } else if p.checking > 0 {
+        Some("The check against the stock still runs.".to_owned())
     } else if p.current == 0 {
         Some("No operation has a current toolpath.".to_owned())
     } else if p.current < p.ops {
@@ -297,6 +304,10 @@ pub(crate) fn collect(state: &State) -> Vec<CheckRow> {
 
 /// The rows and the bodies the Fixture row covered (#6372).
 pub(crate) fn collect_covered(state: &State) -> (Vec<CheckRow>, super::fixture_cover::Coverage) {
+    camcraft_app::one_read::one_read(&state.world, || read_covered(state))
+}
+
+fn read_covered(state: &State) -> (Vec<CheckRow>, super::fixture_cover::Coverage) {
     let p = paths(state);
     let collision = with_housing(state, with_sim(state, from_hits(Check::Collision, &p.collision, &p, "collision")));
     let travel = travel_row(state, &p);

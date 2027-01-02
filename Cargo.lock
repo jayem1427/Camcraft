@@ -1109,6 +1109,7 @@ dependencies = [
  "camcraft-cl",
  "camcraft-geometry",
  "camcraft-tools",
+ "rayon",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

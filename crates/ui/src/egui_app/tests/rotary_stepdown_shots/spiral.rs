@@ -105,6 +105,7 @@ fn viewport(h: &mut Harness<'static, ShellUi>) {
     let mut view = View3D::new(&gpu.device, super::super::super::shell::VIEW3D_FORMAT, w, height);
     let scene = world::collect(&sh.state);
     view.set_document(&gpu.device, &gpu.queue, &scene.parts);
+    view.set_moving(&gpu.device, &gpu.queue, scene.moving.as_ref());
     view.set_overlay(&gpu.device, &gpu.queue, &scene.overlay.flat());
     let mut eye = None;
     let mut enc = gpu.device.create_command_encoder(&Default::default());

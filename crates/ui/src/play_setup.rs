@@ -45,7 +45,6 @@ pub(crate) fn is_cut_blank(state: &State, name: &str) -> bool {
     state.sim.is_some()
         && state.field_play.is_some()
         && matches!(state.field_view, Some(Ok(_)))
-        && !crate::play_precalc::holds_playhead(state)
         && !state.active_stock_hidden()
         && camcraft_app::stock_source::raw_source_of(&state.world, setup::active(&state.world).as_deref()).as_deref() == Some(name)
 }

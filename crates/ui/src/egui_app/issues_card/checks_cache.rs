@@ -110,6 +110,8 @@ pub(crate) struct ChecksCache {
     /// #6238: the one stock-sim reading of the Checks collision row and the
     /// Issues card's sim rows, under the same key as the rows.
     pub(crate) sim: super::sim_rows::SimRows,
+    /// The check of the whole program, off the window's thread.
+    pub(crate) program: crate::program_check::ProgramCheck,
     /// #6372: the Fixture row's verdict as of the last computation, one
     /// `Copy` word, so the playback readout reads it without the rows.
     fixture: Option<checks::Verdict>,

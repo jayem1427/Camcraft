@@ -118,7 +118,16 @@ impl View3D {
         if self.index_count > 0 {
             pass.set_vertex_buffer(0, self.vertex_buf.slice(..));
         }
+        // The tool body goes after the model's faces, before anything that
+        // blends over them.
+        let mut moving = self.moving.as_ref();
         for step in plan.steps() {
+            if !matches!(step.pipe, Pipe::Faces | Pipe::FacesOccluded | Pipe::FacesDepthOnly)
+                && let Some(part) = moving.take()
+            {
+                self.draw_moving(&mut pass, part, display);
+                pass.set_vertex_buffer(0, self.vertex_buf.slice(..));
+            }
             let pipeline = match step.pipe {
                 Pipe::Faces => &self.pipes.pipeline,
                 // No occlusion buffer: the plain faces (the list never asks).
@@ -146,6 +155,9 @@ impl View3D {
             pass.set_pipeline(pipeline);
             pass.draw_indexed(step.range.clone(), 0, 0..1);
         }
+        if let Some(part) = moving {
+            self.draw_moving(&mut pass, part, display);
+        }
         if self.overlay_count > 0 {
             pass.set_pipeline(&self.pipes.wide_pipeline);
             pass.set_vertex_buffer(0, self.overlay_buf.slice(..));
@@ -161,6 +173,27 @@ impl View3D {
             pass.set_pipeline(&self.pipes.wide_pipeline);
             pass.set_vertex_buffer(0, self.mark_buf.slice(..));
             pass.draw(0..6, 0..self.mark_count);
+        }
+    }
+
+    /// The moving part with the pipelines that a model part gets in
+    /// `display` (`draw_list::plan_with`'s own rules).
+    fn draw_moving(&self, pass: &mut wgpu::RenderPass<'_>, part: &super::Moving, display: crate::state::DisplayMode) {
+        use crate::state::DisplayMode;
+        pass.set_vertex_buffer(0, part.vertex_buf.slice(..));
+        if !display.sees_through() {
+            pass.set_pipeline(if display.is_wireframe() { &self.pipes.depth_pipeline } else { &self.pipes.pipeline });
+            pass.draw(0..part.vertices, 0..1);
+        }
+        if part.edges == 0 || display == DisplayMode::Shaded {
+            return;
+        }
+        pass.set_index_buffer(part.edge_buf.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_pipeline(&self.pipes.line_pipeline);
+        pass.draw_indexed(0..part.edges, 0, 0..1);
+        if display == DisplayMode::ShadedHiddenEdges {
+            pass.set_pipeline(&self.pipes.hidden_line_pipeline);
+            pass.draw_indexed(0..part.edges, 0, 0..1);
         }
     }
 }

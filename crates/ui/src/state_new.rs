@@ -119,6 +119,7 @@ impl State {
             field_play: None,
             field_frame: None,
             layer_play: crate::play_layer::LayerPlayback::default(),
+            browser_kept: None,
             sim_script_cache: None,
             sim_readout_cache: Default::default(),
             sim_op_starts: None,

@@ -13,5 +13,8 @@ camcraft-cl = { workspace = true }
 camcraft-geometry = { workspace = true }
 camcraft-tools = { workspace = true }
 thiserror = { workspace = true }
+# The bricks of one large stock cut run side by side on rayon's global pool,
+# the one motion and app use (`stock_sim::field_batch`); wasm32 stays serial.
+rayon = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

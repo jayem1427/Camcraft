@@ -18,11 +18,15 @@
 //!   not in `FieldView::stock`. The layer playback starts only while the
 //!   stock eye traces on the GPU, and an eye that cannot hold a layer
 //!   frame on the GPU ends it: the CPU playback starts in its place.
+//! - **A playback never waits for the compiler.** A driver can take 20 s
+//!   to compile the kernel. It compiles on its own thread from the start
+//!   of the window, and a playback that starts sooner is the CPU playback.
 //! - **The switch turns it off.** `CAMCRAFT_GPU_COMPUTE=off` gives no
 //!   cutter. A kernel fault at run time is the fallback rule of
 //!   `cut_onto_or_cpu_on`: the CPU law answers that batch.
 //! - **Display only.** No verdict and no posted output reads this layer.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use camcraft_app::stock_play::{PlaySeed, PRECALC_BUDGET};
@@ -40,6 +44,9 @@ pub struct LayerPlayback {
     /// The cutter on the render device, set one time by the window shell.
     /// `None`: this process plays on the CPU.
     pub cutter: Option<Arc<LayerCutter>>,
+    /// Set when the cutter's kernel is compiled; `None` is a cutter that
+    /// needs no compiling.
+    pub compiled: Option<Arc<AtomicBool>>,
     /// The stock eye traces on the GPU this frame (the view pass says).
     pub eye: bool,
     /// The running playback worker was started in the layer mode.
@@ -54,7 +61,8 @@ impl LayerPlayback {
     /// playback (the module law).
     #[must_use]
     pub fn start_cutter(&self) -> Option<Arc<LayerCutter>> {
-        self.cutter.clone().filter(|_| self.eye && !self.refused)
+        let compiled = self.compiled.as_ref().is_none_or(|c| c.load(Ordering::Acquire));
+        self.cutter.clone().filter(|_| self.eye && !self.refused && compiled)
     }
 
     /// Whether the running layer playback must end: the eye holds its
@@ -130,6 +138,7 @@ pub fn kernel_adapter(kind: egui_wgpu::wgpu::DeviceType) -> Result<(), String> {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, OnceLock};
 
     use camcraft_app::stock_sim::preview::LatticeMeta;
@@ -139,50 +148,77 @@ mod native {
 
     use super::{cut_input, kernel_adapter};
 
+    /// The kernel of one device, compiled one time.
+    type Kernel = OnceLock<Result<CutKernel, String>>;
+
     /// The layer cutter on `gpu`: the kernel is compiled on the first
     /// batch (on the playback worker, never on the UI thread), and each
     /// batch takes the fallback rule of `cut_onto_or_cpu_on`.
     #[must_use]
     pub fn gpu_cutter(gpu: HeadlessGpu) -> Arc<LayerCutter> {
-        let kernel: OnceLock<Result<CutKernel, String>> = OnceLock::new();
+        cutter_with(Arc::new(gpu), Arc::new(Kernel::new()))
+    }
+
+    fn cutter_with(gpu: Arc<HeadlessGpu>, kernel: Arc<Kernel>) -> Arc<LayerCutter> {
         Arc::new(move |meta: &LatticeMeta, items: &[TwinItem], base: &[f32]| {
             let input = cut_input(meta, items);
             let made = kernel.get_or_init(|| CutKernel::new(&gpu.device));
-            let on = made.as_ref().map(|k| (&gpu, k)).map_err(Clone::clone);
+            let on = made.as_ref().map(|k| (&*gpu, k)).map_err(Clone::clone);
             cut_onto_or_cpu_on(on, &input, base).map(|out| out.values)
         })
     }
 
-    /// `render_cutter` for the shell: `None`, and one log line with the
+    /// Compile `kernel` on its own thread; the flag is set when it is
+    /// there, and stays down when it will not compile (the CPU playback).
+    fn compile(gpu: Arc<HeadlessGpu>, kernel: Arc<Kernel>) -> Result<Arc<AtomicBool>, String> {
+        let compiled = Arc::new(AtomicBool::new(false));
+        let done = Arc::clone(&compiled);
+        std::thread::Builder::new()
+            .name("camcraft-cut-kernel".into())
+            .spawn(move || match kernel.get_or_init(|| CutKernel::new(&gpu.device)) {
+                Ok(_) => done.store(true, Ordering::Release),
+                Err(why) => tracing::info!(target: "camcraft::playback", "stock playback cuts on the CPU: {why}"),
+            })
+            .map_err(|e| format!("the kernel's thread would not start: {e}"))?;
+        Ok(compiled)
+    }
+
+    /// `render_gpu`'s cutter for the shell, compiling from now on, and the
+    /// flag that says it is compiled: `None`, and one log line with the
     /// reason, when this process plays on the CPU.
     #[must_use]
-    pub fn shell_cutter(adapter: &wgpu::Adapter, device: &wgpu::Device, queue: &wgpu::Queue) -> Option<Arc<LayerCutter>> {
-        render_cutter(adapter, device, queue)
+    pub fn shell_cutter(adapter: &wgpu::Adapter, device: &wgpu::Device, queue: &wgpu::Queue) -> Option<(Arc<LayerCutter>, Arc<AtomicBool>)> {
+        render_gpu(adapter, device, queue)
+            .and_then(|gpu| {
+                let (gpu, kernel) = (Arc::new(gpu), Arc::new(Kernel::new()));
+                let compiled = compile(Arc::clone(&gpu), Arc::clone(&kernel))?;
+                Ok((cutter_with(gpu, kernel), compiled))
+            })
             .inspect_err(|why| tracing::info!(target: "camcraft::playback", "stock playback cuts on the CPU: {why}"))
             .ok()
     }
 
-    /// The layer cutter on the window's render device, or why this
+    /// The window's render device as the cutter's, or why this
     /// process plays on the CPU: the switch is off, the adapter is a
     /// software one, or the device has no compute.
-    pub fn render_cutter(
+    fn render_gpu(
         adapter: &wgpu::Adapter,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-    ) -> Result<Arc<LayerCutter>, String> {
+    ) -> Result<HeadlessGpu, String> {
         compute_switch(std::env::var(COMPUTE_ENV).ok().as_deref())?;
         let info = adapter.get_info();
         kernel_adapter(info.device_type)?;
         let compute = probe(info.backend, &adapter.get_downlevel_capabilities(), &device.limits())?;
-        Ok(gpu_cutter(HeadlessGpu {
+        Ok(HeadlessGpu {
             device: device.clone(),
             queue: queue.clone(),
             kind: AdapterKind::Hardware,
             name: format!("\"{}\" via {:?}", info.name, info.backend),
             compute: Ok(compute),
-        }))
+        })
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use native::{gpu_cutter, render_cutter, shell_cutter};
+pub use native::{gpu_cutter, shell_cutter};

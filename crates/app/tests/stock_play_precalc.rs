@@ -250,6 +250,50 @@ fn a_cancelled_calculation_is_incomplete_by_name_and_playback_goes_on() {
     assert_eq!(PlayWorker::spawn(PlaySeed::gather(&world, false, CELLS).expect("seed")).expect("worker").precalc(), Precalc::Off);
 }
 
+/// The picture plays while the same store is filled ahead of it: at each
+/// place, and at the stock that stands in for a place not reached yet, it
+/// is the live cut bit for bit, and so is every seek after the end.
+#[test]
+fn the_picture_during_the_calculation_is_the_live_cut() {
+    let world = faced_doc(24.0, 0.8, Some(2.5));
+    let fresh = || FieldPlay::from_seed(PlaySeed::gather(&world, false, CELLS).expect("seed")).expect("play");
+    let (mut play, mut live) = (fresh(), fresh());
+    let base = PackedBase::of(&live.view().stock, None).expect("packs").0;
+    let total = play.total();
+    play.begin_ahead(64, 8, PRECALC_BUDGET).expect("begin");
+    let mut turn = 0usize;
+    let cut_on = |play: &mut FieldPlay, turn: usize| {
+        let mut cut = play.ahead_take().expect("it is at home");
+        assert!(!play.show_ahead(), "nothing to stand in while it is lent");
+        cut.cut(1 + turn % 5).expect("a turn");
+        play.ahead_put(cut)
+    };
+    while !cut_on(&mut play, turn) {
+        let done = play.ahead_at().expect("it runs");
+        if turn.is_multiple_of(9) {
+            // A playhead behind the calculation, half way through a move.
+            let k = done / (1 + turn % 4);
+            play.seek_to(k, 0.5).expect("seek");
+            live.seek_to(k, 0.5).expect("live");
+            assert_eq!(bits(&play.view().stock, &base), bits(&live.view().stock, &base), "move {k} with {done} calculated");
+        } else if turn.is_multiple_of(7) && play.show_ahead() {
+            assert_eq!(play.at(), done);
+            live.seek(done).expect("live");
+            assert_eq!(bits(&play.view().stock, &base), bits(&live.view().stock, &base), "as far as it is calculated: {done}");
+        }
+        turn += 1;
+    }
+    play.end_ahead();
+    assert!(play.ahead_at().is_none() && play.checkpoints() > 8, "the keyframes stay: {}", play.checkpoints());
+    for k in [total, total / 3, 1, total / 2 + 1] {
+        let before = play.moves_cut();
+        play.seek(k).expect("seek");
+        live.seek(k).expect("live");
+        assert!(play.moves_cut() - before <= play.stride(), "move {k}: a seek cuts one stride at most");
+        assert_eq!(bits(&play.view().stock, &base), bits(&live.view().stock, &base), "move {k} after the calculation");
+    }
+}
+
 /// The worker's first frame at move `k`, packed lattice and all.
 fn packed_frame_at(w: &PlayWorker, k: usize) -> PlayFrame {
     w.request(k);

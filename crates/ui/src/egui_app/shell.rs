@@ -360,9 +360,8 @@ fn viewport_panel(
     if state.sim.is_some() {
         let sc = crate::frame_cost::time("ui/viewport.sim_script", || cached_script(state));
         sim_script = Some(std::sync::Arc::clone(&sc));
-        // Clamp a stalled frame's dt: a hiccup never teleports the tool
-        // through material. Held while the stock removal is calculated.
-        crate::play_precalc::advance_playhead(state, f64::from(ui.input(|i| i.stable_dt).clamp(0.0, 0.1)), sc.total.max(0.0));
+        // Held while the stock removal is calculated.
+        crate::play_precalc::advance_playhead(state, ui.input(crate::play_precalc::frame_seconds), sc.total.max(0.0));
         let top = ui.cursor().min.y;
         // #5741: the strip also says a truncated timeline, so it reads the frame's script.
         crate::play_precalc::transport_row(ui, state, &sc);
@@ -1066,6 +1065,7 @@ pub(crate) mod headless {
         .map_err(|_| "View3D pipeline panicked on validation".to_string())?;
         let scene = world::collect(&state);
         view.set_document(&device, &queue, &scene.parts);
+        view.set_moving(&device, &queue, scene.moving.as_ref());
         view.set_overlay(&device, &queue, &scene.overlay.flat());
         view.set_arrows(&device, &queue, &scene.arrows.flat());
         view.set_marks(&device, &queue, &scene.marks.flat());

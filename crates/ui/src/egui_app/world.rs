@@ -45,6 +45,10 @@ mod scene_fills;
 /// `set_overlay` take.
 pub struct Scene {
     pub parts: Vec<GpuPart>,
+    /// The simulated tool body: the one part that moves with the playhead.
+    /// It has its own buffers (`View3D::set_moving`), so a playback frame
+    /// does not build and send the whole document again.
+    pub moving: Option<GpuPart>,
     /// The cached shade data of the parts (#2834), for `View3D::set_shade`.
     pub shade: crate::shade_pass::Shade,
     pub overlay: crate::overlay_parts::Overlay,
@@ -163,7 +167,8 @@ pub fn collect(state: &State) -> Scene {
         let (mut arrows, mut marks) = Default::default();
         let overlay =
             crate::frame_cost::time("scene/overlay", || crate::overlay_parts::scene_overlay(state, &mut arrows, &mut marks));
-        Scene { parts, shade, overlay, arrows, marks, sources }
+        let moving = crate::frame_cost::time("scene/parts.sim_body", || sim_body_part(state));
+        Scene { parts, moving, shade, overlay, arrows, marks, sources }
     }))
 }
 
@@ -222,7 +227,6 @@ fn collect_parts(state: &State) -> (Vec<GpuPart>, Vec<ModelSrc>, Sources) {
         .collect();
     state.frame_cache.preparing_picks.store(preparing, std::sync::atomic::Ordering::Relaxed);
     drop(models);
-    parts.extend(crate::frame_cost::time("scene/parts.sim_body", || sim_body_part(state)));
     let stock = crate::frame_cost::span("scene/parts.stock");
     if !state.active_stock_hidden() {
         match (crate::play_setup::verdict(state), crate::machined::mesh(state)) {

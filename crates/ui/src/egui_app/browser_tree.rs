@@ -150,20 +150,25 @@ pub(crate) fn kind_name(k: ToolKind) -> &'static str {
 /// operations, then Models. An empty list shows a faint placeholder row.
 pub(crate) fn browser_rows(state: &State) -> (Vec<tree_rows::Row>, Vec<Leaf>) {
     let _one_look = camcraft_app::open_feeds::OneLook::new(); // it reads each operation some times
+    camcraft_app::one_read::one_read(&state.world, || read_rows(state))
+}
+
+fn read_rows(state: &State) -> (Vec<tree_rows::Row>, Vec<Leaf>) {
     let mut rows = Vec::new();
     let mut leaves = Vec::new();
     let t = state.pane_target();
 
     let names = setup::names(&state.world);
+    let sequence = camcraft_app::program_entry::sequence(&state.world);
     if names.is_empty() {
-        setup_rows(state, &t, "", None, &mut rows, &mut leaves);
+        setup_rows(state, &t, "", None, &sequence, &mut rows, &mut leaves);
     }
     let active = setup::active(&state.world);
     for name in &names {
         let is_active = active.as_ref() == Some(name);
         // The radio shows when there is a choice.
         let radio = (names.len() > 1 || !is_active).then_some(is_active);
-        setup_rows(state, &t, name, radio, &mut rows, &mut leaves);
+        setup_rows(state, &t, name, radio, &sequence, &mut rows, &mut leaves);
     }
 
     let models_open = state.section_open(BrowserSection::Models);
@@ -198,7 +203,8 @@ fn mark_held(state: &State, rows: &mut [tree_rows::Row], leaves: &[Leaf]) {
 }
 
 /// One setup's node and its operations (`name` `""` - the implicit setup).
-fn setup_rows(state: &State, t: &UiTarget, name: &str, radio: Option<bool>, rows: &mut Vec<tree_rows::Row>, leaves: &mut Vec<Leaf>) {
+#[allow(clippy::too_many_arguments)]
+fn setup_rows(state: &State, t: &UiTarget, name: &str, radio: Option<bool>, sequence: &[(String, camcraft_app::world::Entity)], rows: &mut Vec<tree_rows::Row>, leaves: &mut Vec<Leaf>) {
     let w = &state.world;
     let ctx = (!name.is_empty()).then_some(name);
     let open = state.setup_open(name);
@@ -217,7 +223,7 @@ fn setup_rows(state: &State, t: &UiTarget, name: &str, radio: Option<bool>, rows
     };
     let label = if name.is_empty() { "Setup" } else { name };
     let hidden = ctx.is_some_and(|n| !state.setup_displayed(n));
-    let ops = setup_ops(state, ctx);
+    let ops = setup_ops(state, ctx, sequence);
     let mount = setup_mount::machine_of(w, ctx);
     let post = super::panes::status_chips::setup_post_words(w, ctx);
     push_row(rows, leaves, label.to_owned(), facts(state, ctx, &ops), tree_rows::Kind::Setup { radio, open }, Some(Icon::Setup), selected, hidden, 0, Leaf::Setup(name.to_owned()));
@@ -293,17 +299,18 @@ pub(super) fn count(n: usize, word: &str) -> String {
     }
 }
 
-/// The setup's operations in program order (`None` - every operation),
+/// The setup's operations out of the program's `sequence` (`None` - every operation),
 /// its Pause / Home entries among them (#155).
-fn setup_ops(state: &State, ctx: Option<&str>) -> Vec<(String, flecs_ecs::prelude::Entity)> {
+fn setup_ops(state: &State, ctx: Option<&str>, sequence: &[(String, flecs_ecs::prelude::Entity)]) -> Vec<(String, flecs_ecs::prelude::Entity)> {
     let w = &state.world;
-    camcraft_app::program_entry::sequence(w)
-        .into_iter()
+    sequence
+        .iter()
         .filter(|(_, e)| {
             ctx.is_none_or(|s| {
                 setup::belongs(w, camcraft_app::program_entry::declared_setup(w, e).as_deref(), s)
             })
         })
+        .cloned()
         .collect()
 }
 
@@ -360,7 +367,7 @@ fn op_row(
     // The kind word left the row (#5498): it rides the hover text, the icon
     // says it too. The state is the fixed column, not part of the suffix.
     // #6108: a current op's estimated time; a state row shows it on its tooltip (row_tip).
-    let est = state.checks_cache.holds.time_of(w, entity, state.doc_version).map_or_else(String::new, |t| format!("  {t}"));
+    let est = state.checks_cache.holds.time_of(w, entity, state.doc_version, state.program_waits()).map_or_else(String::new, |t| format!("  {t}"));
     let suffix = format!("{v2}{review}{warn_text}{flow}{est}").trim_start().to_owned();
     let mut state_col = row_state(op_state.word, &kind);
     // #661 section 7: warnings or a review ask mark a quiet row too.

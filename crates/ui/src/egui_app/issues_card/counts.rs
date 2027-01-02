@@ -18,6 +18,8 @@ pub(crate) struct Counts {
     pub(crate) stale: usize,
     pub(crate) review: usize,
     pub(crate) notes: usize,
+    /// The row that the check of the program runs: no finding, and no pass.
+    pub(crate) checking: usize,
     /// The rows that stop the post (failed, refused or stale operations and
     /// the post's own refusals): the first count the user reads.
     pub(crate) stops: usize,
@@ -33,6 +35,7 @@ impl Counts {
                 Level::Failed => c.failed += 1,
                 Level::Stale => c.stale += 1,
                 Level::Review => c.review += 1,
+                Level::Note if r.cause == super::sim_rows::CHECKING => c.checking += 1,
                 Level::Note => c.notes += 1,
             }
         }
@@ -46,20 +49,22 @@ impl Counts {
     }
 
     pub(crate) fn total(self) -> usize {
-        self.failed + self.refused + self.stale + self.review + self.notes
+        self.failed + self.refused + self.stale + self.review + self.notes + self.checking
     }
 
+    /// "Still checking" while the program's check runs, then
     /// "2 stop the post · 1 failed · 2 to review · 1 note", or empty with no
     /// issue. "failed" counts the failed actions that do not hold the post.
     pub(crate) fn text(self) -> String {
         let note = if self.notes == 1 { "note" } else { "notes" };
         let stops = if self.stops == 1 { "stops the post" } else { "stop the post" };
         let other = (self.failed + self.refused + self.stale).saturating_sub(self.stops);
-        [(self.stops, stops), (other, "failed"), (self.review, "to review"), (self.notes, note)]
-            .iter()
+        let still = (self.checking > 0).then(|| "Still checking".to_owned());
+        let counts = [(self.stops, stops), (other, "failed"), (self.review, "to review"), (self.notes, note)]
+            .into_iter()
             .filter(|(n, _)| *n > 0)
-            .map(|(n, word)| format!("{n} {word}"))
-            .collect::<Vec<_>>()
+            .map(|(n, word)| format!("{n} {word}"));
+        still.into_iter().chain(counts).collect::<Vec<_>>()
             .join(" \u{b7} ")
     }
 }

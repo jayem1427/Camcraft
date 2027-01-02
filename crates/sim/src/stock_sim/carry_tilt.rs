@@ -60,6 +60,9 @@ pub const FIELD_TILT_CARRY_REFUSAL: &str =
 /// How far a rotation's rows may sit from orthonormal and still be rigid.
 const RIGID_EPS: f64 = 1e-9;
 
+/// The cells that one column's walk crosses, for the count of threads only.
+const WALK: usize = 16;
+
 /// A rigid transform `p' = r * p + t` with any rotation (the module law).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TiltTurn {
@@ -168,23 +171,25 @@ impl Body {
         let (nx, ny) = (count(bhi[0] - blo[0])?, count(bhi[1] - blo[1])?);
         let x0 = blo[0] - (nx as f64 * c - (bhi[0] - blo[0])) * 0.5;
         let y0 = blo[1] - (ny as f64 * c - (bhi[1] - blo[1])) * 0.5;
-        let mut top = vec![f64::NEG_INFINITY; nx * ny];
-        let mut floor = vec![f64::INFINITY; nx * ny];
-        if any {
-            let (r, t) = (turn.r, turn.t);
-            // ponytail: one walk per new column, columns x cells crossed; a
-            // budget like the exact read's if a big tilt is ever slow.
-            for j in 0..nx * ny {
-                let (x, y) = (x0 + ((j % nx) as f64 + 0.5) * c, y0 + ((j / nx) as f64 + 0.5) * c);
+        let (r, t) = (turn.r, turn.t);
+        // One walk per new column, columns x cells crossed: each a pure read,
+        // so the rows go to several threads.
+        let rows = super::carry_rows::read_rows(ny, (nx * ny).saturating_mul(WALK), |j| {
+            let mut row = (vec![f64::INFINITY; nx], vec![f64::NEG_INFINITY; nx]);
+            for i in (0..nx).filter(|_| any) {
+                let (x, y) = (x0 + (i as f64 + 0.5) * c, y0 + (j as f64 + 0.5) * c);
                 // The new column's centre line, back in the old frame.
                 let v = [x - t[0], y - t[1], -t[2]];
                 let a = [0, 1, 2].map(|i| r[0][i] * v[0] + r[1][i] * v[1] + r[2][i] * v[2]);
                 if let Some((f, tp)) = self.walk(a, r[2], (lo[2], hi[2]), &spans) {
-                    floor[j] = f;
-                    top[j] = tp;
+                    row.0[i] = f;
+                    row.1[i] = tp;
                 }
             }
-        }
+            Ok(row)
+        })?;
+        let (floor, top): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+        let (floor, top) = (floor.concat(), top.concat());
         let stock_z = top.iter().copied().filter(|z| z.is_finite()).fold(f64::NEG_INFINITY, f64::max);
         let stock_z = if stock_z.is_finite() { stock_z } else { 0.0 };
         Body::from_parts(Dexel::from_grid(x0, y0, c, nx, ny, stock_z, top), floor, false)
@@ -197,9 +202,9 @@ impl Body {
     fn reach(&self, pad: f64) -> Vec<(f64, f64)> {
         let d = &self.dex;
         let (nx, ny) = (d.nx as isize, d.ny as isize);
-        (0..d.nx * d.ny)
-            .map(|k| {
-                let (i, j) = ((k % d.nx) as isize, (k / d.nx) as isize);
+        let rows = super::carry_rows::in_order(d.ny, (d.nx * d.ny).saturating_mul(9), |j| {
+            let read = |i: usize| {
+                let (i, j) = (i as isize, j as isize);
                 let mut span = (f64::INFINITY, f64::NEG_INFINITY);
                 for (u, v) in (j - 1..=j + 1).flat_map(|v| (i - 1..=i + 1).map(move |u| (u, v))) {
                     let n = (u + v * nx) as usize;
@@ -208,8 +213,10 @@ impl Body {
                     }
                 }
                 span
-            })
-            .collect()
+            };
+            Ok((0..d.nx).map(read).collect::<Vec<_>>())
+        });
+        rows.map(|r| r.concat()).unwrap_or_default()
     }
 
     /// The first and last material the line `a + s dir` meets in the
