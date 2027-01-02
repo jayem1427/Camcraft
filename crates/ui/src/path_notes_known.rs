@@ -36,6 +36,9 @@ const HARMLESS: &[&str] = &[
     "Rotary [Flow|Guided|Parallel|Contour]: radial stepdown # mm from the stock's # mm radius - # levels[|, held outside radii @ mm], the last one the part at its stock to leave",
     "Rotary [Flow|Guided|Parallel|Contour]: level # of # ([outside # mm|the part at # mm]) skipped # air moves (outside the stock, or the level above's own)",
     "Rotary Flow: band # spans # mm developed at R # mm; [one continuous spiral of # revolutions|# flow passes] at a # mm stepover, [no|# rad of] whole-turn alignment[|; one guide chain, morphed a full revolution (# rad) in theta|; the first revolution re-enters on the boundary chain shared with band #|; the boundary chain shared with band # is cut once][|, closed by a ring on each edge|, closed by a ring on its exit edge|, closed by a ring on its entry edge]",
+    // How a part that is not round is finished, and where the passes end on the bar that holds it.
+    "Rotary Parallel: the model is not a shape of revolution about the stated rotary line - each pass runs along the axis at one angle, every station a radial ball drop onto the part, and every move was proved clear of the part by the swept-ball guard",
+    "Rotary [Guided|Parallel]: the stock goes on # mm past the model's end at axial station # mm (a held end) - the passes stop at that end's plane and leave the end face",
     "Rotary Flow: the picked chains group into # side[|s] - &",
     // The facts of a burn and of a jet, from the numbers of the page.
     "sinker orbit: [circular|vector|planetary] of radius # at [each layer's compensated tip, # moves per layer|the burn floor, # moves]",
@@ -190,6 +193,8 @@ mod tests {
         "Rotary Flow: level 2 of 3 (outside 21.000 mm) skipped 0 air moves (outside the stock, or the level above's own)",
         "Rotary Flow: band 1 spans 40.000 mm developed at R 20.000 mm; one continuous spiral of 12 revolutions at a 3.333 mm stepover, no whole-turn alignment, closed by a ring on each edge",
         "Rotary Flow: band 2 spans 40.000 mm developed at R 20.000 mm; 13 flow passes at a 3.333 mm stepover, 6.28 rad of whole-turn alignment; the boundary chain shared with band 1 is cut once",
+        "Rotary Parallel: the model is not a shape of revolution about the stated rotary line - each pass runs along the axis at one angle, every station a radial ball drop onto the part, and every move was proved clear of the part by the swept-ball guard",
+        "Rotary Parallel: the stock goes on 26.000 mm past the model's end at axial station -50.000 mm (a held end) - the passes stop at that end's plane and leave the end face",
         "Rotary Flow: the picked chains group into 2 sides - Side A, Side B",
         "sinker orbit: circular of radius 0.200 at the burn floor, 32 moves",
         "sinker orbit: starts at the start point's angle (90.000 degrees from +X) and ends at the exit point's angle (180.000 degrees from +X); it returns to the burn position before the retract",
