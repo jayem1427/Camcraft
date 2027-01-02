@@ -102,7 +102,7 @@ fn work_zero(world: &World, setup: Option<&str>) -> Result<Option<Location>, Str
 /// in `unit`. `None`: its zero is the work zero.
 #[must_use]
 pub fn zero_note(world: &World, setup: Option<&str>, at: Location, unit: crate::units::Unit) -> Option<String> {
-    let Some(work) = work_zero(world, setup).ok()? else {
+    let Some(work) = work_zero(world, setup).ok().flatten() else {
         return Some("Its zero is not the work zero: no work zero looks straight down on this stock.".into());
     };
     let (x, y, turn) = crate::sketch::face_placement(compose(inverse(at), work))?;
