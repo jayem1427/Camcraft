@@ -53,6 +53,11 @@ pub(in crate::operation) fn begin() {
     LAST.with(|l| l.set(None));
 }
 
+/// Is a stamp computed here with an overridden term?
+pub(in crate::operation) fn forced() -> bool {
+    OVERRIDE.with(Cell::get).is_some()
+}
+
 /// Remember the live term of `stamp`. A recomputation with an override
 /// is no record and writes nothing.
 pub(in crate::operation) fn note(stamp: Option<GenStamp>) {

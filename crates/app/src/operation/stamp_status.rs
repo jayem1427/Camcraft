@@ -8,7 +8,11 @@ use super::*;
 /// cache, the stamp and the live world (AGENTS.md: commands own fields).
 #[must_use]
 pub fn status_of(world: &World, entity: &flecs_ecs::prelude::Entity) -> OpStatus {
-    crate::rest::as_posted(|| status_in_the_program(world, entity))
+    crate::one_read::one_read(world, || {
+        let read = || crate::rest::as_posted(|| status_in_the_program(world, entity));
+        // A trial of an old rest term is no status of the document.
+        if super::rest_term::forced() { read() } else { crate::one_read::kept(world, |k| &mut k.status, *entity, read) }
+    })
 }
 
 fn status_in_the_program(world: &World, entity: &flecs_ecs::prelude::Entity) -> OpStatus {

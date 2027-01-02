@@ -191,6 +191,10 @@ pub fn sets_a_zero(world: &World, name: &str) -> bool {
 /// the sim will not measure.
 #[must_use]
 pub fn off_line(world: &World, name: &str, found: &Read) -> Option<String> {
+    crate::one_read::one_read(world, || read_off_line(world, name, found))
+}
+
+fn read_off_line(world: &World, name: &str, found: &Read) -> Option<String> {
     if crate::setup_stock::effective(world, name) != Some(StockSource::FromPrevious) {
         return None;
     }

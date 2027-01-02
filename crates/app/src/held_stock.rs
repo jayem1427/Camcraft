@@ -129,6 +129,10 @@ pub fn held(world: &World, declared: Option<&str>) -> Result<Option<Held>, Strin
 /// # Errors
 /// As [`held`], but for the side faces.
 pub fn rough(world: &World, declared: Option<&str>) -> Result<Option<Held>, String> {
+    crate::one_read::one_read(world, || read_rough(world, declared))
+}
+
+fn read_rough(world: &World, declared: Option<&str>) -> Result<Option<Held>, String> {
     let Some((name, from)) = taken(world, declared) else { return Ok(None) };
     let unknown = |why: String| {
         format!("'{name}' takes over the stock that '{from}' leaves, and that stock is not known: {why}")
