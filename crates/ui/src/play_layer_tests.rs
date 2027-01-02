@@ -170,6 +170,11 @@ fn the_layer_playback_ends_only_for_a_held_frame_off_the_gpu() {
     let (cutter, _) = counting();
     let mut lp = LayerPlayback { cutter: Some(cutter), eye: true, ..LayerPlayback::default() };
     assert!(lp.start_cutter().is_some());
+    let compiled = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    lp.compiled = Some(Arc::clone(&compiled));
+    assert!(lp.start_cutter().is_none(), "a playback does not wait for the kernel to compile");
+    compiled.store(true, std::sync::atomic::Ordering::Release);
+    assert!(lp.start_cutter().is_some());
     lp.refused = true;
     assert!(lp.start_cutter().is_none(), "a refused layer playback is not started again");
 }

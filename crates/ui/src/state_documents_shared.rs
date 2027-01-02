@@ -80,6 +80,7 @@ impl State {
         std::mem::swap(&mut self.ribbon_view.folded, &mut other.ribbon_view.folded);
         self.ai_chat.swap_application(&mut other.ai_chat);
         std::mem::swap(&mut self.layer_play.cutter, &mut other.layer_play.cutter);
+        std::mem::swap(&mut self.layer_play.compiled, &mut other.layer_play.compiled);
         std::mem::swap(
             &mut self.gen_jobs.background,
             &mut other.gen_jobs.background,
