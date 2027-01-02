@@ -36,7 +36,7 @@ pub(crate) fn row_state_glyph(word: crate::operation_state::Word) -> super::icon
     use super::icons::Icon;
     use crate::operation_state::Word;
     match word {
-        Word::Never => Icon::BadgeNever,
+        Word::Never | Word::Checking => Icon::BadgeNever,
         Word::Stale => Icon::BadgeStale,
         Word::UpToDate => Icon::BadgeOk,
         Word::Incomplete | Word::Review => Icon::BadgeWarning,
@@ -50,7 +50,7 @@ pub(crate) fn row_state_glyph(word: crate::operation_state::Word) -> super::icon
 pub(crate) fn row_tone(word: crate::operation_state::Word) -> Tone {
     use crate::operation_state::Word;
     match word {
-        Word::Never | Word::UpToDate => Tone::Quiet,
+        Word::Never | Word::UpToDate | Word::Checking => Tone::Quiet,
         Word::Stale | Word::Incomplete | Word::Review => Tone::Warn,
         Word::PostRefused | Word::Failed | Word::Blocked => Tone::Refused,
         Word::Suppressed => Tone::Out,
@@ -62,6 +62,6 @@ pub(crate) fn row_tone(word: crate::operation_state::Word) -> Tone {
 /// card only (owner, 7 Dec; #5887).
 pub(crate) fn row_state(word: crate::operation_state::Word, kind: &str) -> RowState {
     use crate::operation_state::Word;
-    let own = matches!(word, Word::Never | Word::UpToDate | Word::Stale | Word::Suppressed);
+    let own = matches!(word, Word::Never | Word::UpToDate | Word::Checking | Word::Stale | Word::Suppressed);
     RowState { word: word.text(), tone: row_tone(word), glyph: own.then(|| row_state_glyph(word)), hover: kind.to_owned() }
 }

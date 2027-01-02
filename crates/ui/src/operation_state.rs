@@ -32,6 +32,9 @@ pub enum Word {
     Incomplete,
     /// Current, with advisory warnings only.
     Review,
+    /// Current, and its check against the stock still runs (`program_check`):
+    /// no verdict yet, so never a pass.
+    Checking,
     /// Current, no warnings.
     UpToDate,
     /// Left out of the program (#110): it is not judged and not posted,
@@ -49,6 +52,7 @@ impl Word {
     pub const fn text(self) -> &'static str {
         match self {
             Word::Never => "Never generated",
+            Word::Checking => "Checking",
             Word::UpToDate => "Up to date",
             Word::Stale => "Needs regenerate",
             Word::Review => "Review",
@@ -110,7 +114,12 @@ impl OperationState {
     /// readers (Browser rows, chips, op pages, the Issues card) use this.
     #[must_use]
     pub fn read(state: &crate::state::State, e: &Entity) -> Self {
-        state.checks_cache.holds.state_of(&state.world, e, state.doc_version)
+        let (waits, start) = (state.program_waits(), camcraft_app::clock::Instant::now());
+        let read = state.checks_cache.holds.state_of(&state.world, e, state.doc_version, waits);
+        if !waits {
+            state.checks_cache.program.took(start.elapsed());
+        }
+        read
     }
 
     fn with_hold(w: &World, e: &Entity, hold: PostHold) -> Self {
@@ -150,6 +159,18 @@ impl OperationState {
         };
         let word = if camcraft_app::active_program::is_suppressed(w, e) { Word::Suppressed } else { path };
         Self { word, path, blocked, misfit, failure, failure_field, failure_ahead, moves, warnings, refusing, review, notes, skipped, lost }
+    }
+
+    /// The state while the check of the operation runs: what the path itself says
+    /// stands, and a current path has no verdict yet.
+    fn waiting(w: &World, e: &Entity) -> Self {
+        let mut st = Self::with_hold(w, e, PostHold::default());
+        let wait = |word: Word| match word {
+            Word::UpToDate | Word::Review | Word::Incomplete | Word::PostRefused => Word::Checking,
+            word => word,
+        };
+        (st.word, st.path) = (wait(st.word), wait(st.path));
+        st
     }
 
     /// "93 warnings", "1 warning", or empty without any.
@@ -287,7 +308,7 @@ pub const ROTARY_RATE_MISSING_TAG: &str = "rotary rate not stated";
 /// time.
 #[must_use]
 pub fn estimate_text(w: &World, e: &Entity, word: Word) -> Option<String> {
-    if !matches!(word, Word::UpToDate | Word::Review | Word::PostRefused) {
+    if !matches!(word, Word::UpToDate | Word::Review | Word::PostRefused | Word::Checking) {
         return None;
     }
     camcraft_app::op_time::estimate(w, e).map(|t| {

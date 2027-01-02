@@ -1957,7 +1957,7 @@ impl State {
         let deadline = Instant::now() + Duration::from_secs(120);
         loop {
             self.drain_actions();
-            if self.pending.is_empty() && self.import.rx.is_none() && self.import.queue.is_empty() && !self.gen_jobs.busy() && !self.post_jobs.busy() {
+            if self.pending.is_empty() && self.import.rx.is_none() && self.import.queue.is_empty() && !self.gen_jobs.busy() && !self.post_jobs.busy() && !self.checks_cache.program.busy() {
                 return;
             }
             if Instant::now() >= deadline {

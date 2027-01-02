@@ -47,6 +47,7 @@ pub(crate) fn band(state: &State, target: &str, os: &OperationState, tone: Tone,
     let sub = match os.word {
         Word::Never => "No toolpath yet. Generate computes it.".to_owned(),
         Word::UpToDate => format!("{moves} moves"),
+        Word::Checking => format!("{moves} moves \u{b7} checking them against the stock"),
         Word::Review if count.is_empty() => format!("{moves} moves \u{b7} entry notes to review"),
         Word::Review => format!("{moves} moves \u{b7} {count}"),
         Word::Suppressed => "Left out of the program".to_owned(),
@@ -69,7 +70,7 @@ pub(crate) fn band(state: &State, target: &str, os: &OperationState, tone: Tone,
         (true, Word::UpToDate) => "was up to date",
         _ => os.headline(),
     };
-    let est = model::find_by_name(&state.world, target).and_then(|e| state.checks_cache.holds.time_of(&state.world, &e, state.doc_version));
+    let est = model::find_by_name(&state.world, target).and_then(|e| state.checks_cache.holds.time_of(&state.world, &e, state.doc_version, state.program_waits()));
     // The word is about the toolpath. A gouge that only the stock simulation
     // finds stops the post of a path that is up to date (flow v2, 10.2).
     let told = matches!(os.word, Word::Failed | Word::Blocked | Word::PostRefused | Word::Incomplete)

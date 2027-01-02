@@ -300,6 +300,7 @@ impl State {
         self.drain_frame_actions();
         self.advance_hold();
         self.advance_post(false);
+        self.advance_program_check();
         self.resume_document_quit();
     }
 
@@ -311,7 +312,7 @@ impl State {
     /// Land only after the onscreen Cancel controls saw this frame's input.
     /// Returns whether another frame should show the outcome.
     pub(crate) fn finish_post_frame(&mut self) -> bool {
-        let advanced = self.advance_hold() | self.advance_post(true);
+        let advanced = self.advance_hold() | self.advance_post(true) | self.advance_program_check();
         self.resume_document_quit();
         advanced
     }

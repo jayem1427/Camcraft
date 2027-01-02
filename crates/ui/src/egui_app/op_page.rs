@@ -211,6 +211,7 @@ pub(super) fn status_text(state: &State, target: &str) -> (String, super::layout
     let ent = model::find_by_name(&state.world, target);
     let warnings = ent
         .as_ref()
+        .filter(|_| !state.program_waits())
         .map(|e| camcraft_app::operation::first_traverse_entity_warnings_cached(&state.world, e))
         .unwrap_or_default();
     // #5488: the one operation state; the count and the word are shared
@@ -244,6 +245,7 @@ pub(super) fn status_text(state: &State, target: &str) -> (String, super::layout
             (format!("{line} \u{b7} {moves} moves{tail}"), Tone::Warn)
         }
         Some(Word::Review) => (format!("{word} \u{b7} {moves} moves{tail}"), Tone::Warn),
+        Some(Word::Checking) => (format!("{word} \u{b7} {moves} moves"), Tone::Quiet),
         Some(Word::UpToDate) => (format!("{word} \u{b7} {moves} moves{tail}"), Tone::Ok),
         // #6185: the facts and the reason are in the Issues card, once.
         Some(Word::Stale) => (word.to_owned(), Tone::Warn),

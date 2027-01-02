@@ -36,6 +36,7 @@ pub use camcraft_motion::drilling;
 pub mod export_files;
 // #7054: the document copy a post runs on off the window's thread.
 pub mod document_copy;
+pub mod program_check;
 pub mod fixture;
 pub use camcraft_post::kinematics::turning_chain as fixture_chain;
 pub mod fixture_clearance;

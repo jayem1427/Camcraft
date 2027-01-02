@@ -175,6 +175,55 @@ pub(super) fn kept_entry(world: &World, chain: &Chain, min_r: f64, read: TiltRea
     })
 }
 
+/// What one thread has kept, for another thread: each value under its own key,
+/// so it answers there exactly what it answers here.
+#[derive(Default)]
+pub struct Kept {
+    bodies: Vec<(u64, Arc<Body>)>,
+    entries: Vec<(u64, Entry)>,
+    sides: Vec<(Weak<Body>, Side)>,
+}
+
+/// The bodies that this thread keeps, shared and not copied (an entry is a
+/// whole stock: a sweep that misses one goes on from an earlier setup).
+pub(crate) fn kept() -> Kept {
+    Kept { bodies: CACHE.with(|c| c.borrow().clone()), entries: Vec::new(), sides: SIDES.with(|s| s.borrow().clone()) }
+}
+
+/// Everything that this thread keeps, moved out of it.
+pub(crate) fn take() -> Kept {
+    Kept { bodies: CACHE.with(|c| std::mem::take(&mut *c.borrow_mut())), entries: ENTRIES.with(|c| std::mem::take(&mut *c.borrow_mut())), sides: SIDES.with(|s| std::mem::take(&mut *s.borrow_mut())) }
+}
+
+/// Keep what another thread kept, beside what this one has.
+pub(crate) fn adopt(from: Kept) {
+    CACHE.with(|c| {
+        let c = &mut *c.borrow_mut();
+        for (k, body) in from.bodies {
+            if hit(c, k).is_none() {
+                keep(c, k, body, |b| b.dex.nx.saturating_mul(b.dex.ny));
+            }
+        }
+    });
+    ENTRIES.with(|c| {
+        let c = &mut *c.borrow_mut();
+        for (k, stock) in from.entries {
+            if !c.iter().any(|(at, _)| *at == k) {
+                keep(c, k, stock, |e| e.1);
+            }
+        }
+    });
+    SIDES.with(|s| {
+        let s = &mut *s.borrow_mut();
+        s.retain(|(b, _)| b.strong_count() > 0);
+        for (body, side) in from.sides {
+            if s.len() < CAP && body.strong_count() > 0 && !s.iter().any(|(b, _)| Weak::ptr_eq(b, &body)) {
+                s.push((body, side));
+            }
+        }
+    });
+}
+
 /// Drop every cached body (a document replaced or a new world made).
 pub fn clear() {
     CACHE.with(|c| c.borrow_mut().clear());

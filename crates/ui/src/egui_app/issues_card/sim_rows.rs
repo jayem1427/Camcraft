@@ -19,6 +19,9 @@ use super::checks_cache::Key;
 use super::rows::{Fix, IssueRow, Level};
 use crate::state::State;
 
+/// The row while the check of the program runs: an empty card is no pass.
+const CHECKING: &str = "The program is being checked against the stock. Its findings show here when the check is done.";
+
 /// The one cached sim reading: the key it was read at, and the clause, or
 /// `None` where the collision check does not pass and the sim did not run.
 #[derive(Default)]
@@ -41,11 +44,17 @@ fn read(state: &State) -> Option<Arc<SimClause>> {
     if !checks::collision_passes(state) {
         return None;
     }
+    if let Some(sim) = state.checks_cache.program.sim_at(state.doc_version) {
+        return Some(sim);
+    }
     let _span = crate::frame_cost::span("issues_sim");
     if let Ok(mut n) = state.checks_cache.sim.runs.lock() {
         *n += 1;
     }
-    Some(Arc::new(posting::sim_clause(&state.world)))
+    let start = camcraft_app::clock::Instant::now();
+    let sim = posting::sim_clause(&state.world);
+    state.checks_cache.program.took(start.elapsed());
+    Some(Arc::new(sim))
 }
 
 /// The sim clause of the program as it stands, from the cache while the
@@ -127,6 +136,10 @@ fn rows_of(sim: &SimClause, taken: &[String]) -> Vec<IssueRow> {
 
 /// Add the sim rows of the program.
 pub(crate) fn collect(state: &State, out: &mut Vec<IssueRow>) {
+    if state.program_waits() {
+        out.push(IssueRow { level: Level::Note, cause: CHECKING.to_owned(), fix: Fix::ShowChecks, op: None, say: Default::default() });
+        return;
+    }
     if let Some(sim) = clause(state) {
         out.extend(rows_of(&sim, &super::stock_reasons::taken_reasons(state)));
     }

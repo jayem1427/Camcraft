@@ -43,11 +43,18 @@ impl PostHold {
 /// Read the hold of one operation from the world.
 #[must_use]
 pub fn post_hold(world: &World, entity: &Entity) -> PostHold {
-    crate::one_read::one_read(world, || read_hold(world, entity))
+    crate::one_read::one_read(world, || read_hold(world, entity, &super::first_traverse_entity_warnings(world, entity)))
 }
 
-fn read_hold(world: &World, entity: &Entity) -> PostHold {
-    let warns = super::first_traverse_entity_warnings(world, entity);
+/// [`post_hold`] for a display: its live warnings come from the display's
+/// cache of them, which the other readers of a screen fill and meet too. The
+/// post and the tools that judge read [`post_hold`].
+#[must_use]
+pub fn post_hold_shown(world: &World, entity: &Entity) -> PostHold {
+    crate::one_read::one_read(world, || read_hold(world, entity, &super::first_traverse_entity_warnings_cached(world, entity)))
+}
+
+fn read_hold(world: &World, entity: &Entity, warns: &[crate::verify::Warning]) -> PostHold {
     // #8143: a pair over the chip table is a warning of the operation (Review), and above twice the limit it stops the post.
     let chip = crate::chip_pair::of_entity(world, entity).map(|f| f.factor);
     PostHold {

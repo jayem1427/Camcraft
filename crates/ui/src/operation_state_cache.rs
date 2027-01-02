@@ -38,30 +38,36 @@ struct Read {
     inputs: HoldInputs,
     state: OperationState,
     time: Option<Option<String>>,
+    /// Read while the check of the program ran ([`OperationState::waiting`]).
+    waits: bool,
 }
 
 impl PostHoldCache {
     /// The state of `e`, read again only when one of its inputs changed.
-    pub(super) fn state_of(&self, w: &World, e: &Entity, doc: u64) -> OperationState {
-        let hold = self.get(w, e, doc);
+    /// `waits`: the check of the program runs, so no hold is read.
+    pub(super) fn state_of(&self, w: &World, e: &Entity, doc: u64, waits: bool) -> OperationState {
+        let hold = (!waits).then(|| self.get(w, e, doc));
+        if waits {
+            self.at_revision(doc);
+        }
         let planner = Some(operation::planner_choice::Planner::of(w));
         if self.planner.replace(planner) != planner {
             self.reads.borrow_mut().clear();
         }
         let inputs = operation::hold_inputs(w, e);
-        if let Some(r) = self.reads.borrow().get(e).filter(|r| r.inputs == inputs) {
+        if let Some(r) = self.reads.borrow().get(e).filter(|r| r.inputs == inputs && r.waits == waits) {
             return r.state.clone();
         }
         #[cfg(test)]
         STATE_READS.with(|n| n.set(n.get() + 1));
-        let state = OperationState::with_hold(w, e, hold);
-        self.reads.borrow_mut().insert(*e, Read { inputs, state: state.clone(), time: None });
+        let state = hold.map_or_else(|| OperationState::waiting(w, e), |hold| OperationState::with_hold(w, e, hold));
+        self.reads.borrow_mut().insert(*e, Read { inputs, state: state.clone(), time: None, waits });
         state
     }
 
     /// [`estimate_text`] of `e` in its current state, computed once per change.
-    pub(crate) fn time_of(&self, w: &World, e: &Entity, doc: u64) -> Option<String> {
-        let word = self.state_of(w, e, doc).word;
+    pub(crate) fn time_of(&self, w: &World, e: &Entity, doc: u64, waits: bool) -> Option<String> {
+        let word = self.state_of(w, e, doc, waits).word;
         if let Some(time) = self.reads.borrow().get(e).and_then(|r| r.time.clone()) {
             return time;
         }
@@ -72,15 +78,19 @@ impl PostHoldCache {
         time
     }
 
-    /// The hold of `e`, from the cache while its key is unchanged.
-    pub(crate) fn get(&self, w: &World, e: &Entity, doc: u64) -> PostHold {
-        // The document edit revision bounds the cache. `hold_inputs` also
-        // tracks direct world edits and the selected post file.
+    fn at_revision(&self, doc: u64) {
         if self.at.get() != Some(doc) {
             self.holds.borrow_mut().clear();
             self.reads.borrow_mut().clear();
             self.at.set(Some(doc));
         }
+    }
+
+    /// The hold of `e`, from the cache while its key is unchanged.
+    pub(crate) fn get(&self, w: &World, e: &Entity, doc: u64) -> PostHold {
+        // The document edit revision bounds the cache. `hold_inputs` also
+        // tracks direct world edits and the selected post file.
+        self.at_revision(doc);
         let inputs = operation::hold_inputs(w, e);
         if let Some((i, hold, _)) = self.holds.borrow().get(e)
             && *i == inputs
@@ -89,7 +99,7 @@ impl PostHoldCache {
         }
         // #8143: the chip pair clones the operation and the tool, so it is judged here, on a miss
         // only: the edit revision above is its key (every edit of its inputs is a command).
-        let hold = operation::post_hold(w, e);
+        let hold = operation::post_hold_shown(w, e);
         let mut phrase = camcraft_app::chip_pair::of_entity(w, e).map(|f| f.phrase);
         if camcraft_app::tool_body::drill_chuck::side_load(w, e) {
             let warning = camcraft_app::tool_body::drill_chuck::SIDE_LOAD;
