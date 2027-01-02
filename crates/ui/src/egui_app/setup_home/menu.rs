@@ -43,6 +43,12 @@ const PROGRAM: [(&str, &str, Cmd); 3] = [
     ("program-post", "Post the program\u{2026}", Cmd::Post),
 ];
 
+#[cfg(test)]
+thread_local! {
+    /// How many times the items were worked out.
+    pub(in crate::egui_app) static BUILT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// The setup context of a node's name (`""` - the implicit setup).
 pub(in crate::egui_app) fn ctx_of(name: &str) -> Option<&str> {
     Some(name).filter(|n| !n.is_empty())
@@ -66,7 +72,10 @@ pub(super) fn header(ui: &mut Ui, state: &mut State, ctx: Option<&str>, pal: &To
             let resp = kit_button(ui, true, true, "\u{b7}\u{b7}\u{b7}");
             resp.ctx.accesskit_node_builder(resp.id, |b| b.set_label(MENU_NAME));
             let resp = resp.on_hover_text(MENU_NAME);
-            if let Some(item) = solidcraft_ui_kit::Menu::button_items(&resp, &items(state, ctx)) {
+            // The items read the state of each operation, so a closed menu asks for none.
+            let open = resp.clicked() || solidcraft_ui_kit::Menu::response_is_open(&resp);
+            let rows = if open { items(state, ctx) } else { Vec::new() };
+            if let Some(item) = solidcraft_ui_kit::Menu::button_items(&resp, &rows) {
                 pick(ui.ctx(), state, ctx, &item.id);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -103,6 +112,8 @@ fn furniture(state: &State, ctx: Option<&str>) -> Vec<Item> {
 
 /// The commands of the setup `ctx`. A dark item says why on hover.
 pub(in crate::egui_app) fn items(state: &State, ctx: Option<&str>) -> Vec<Item> {
+    #[cfg(test)]
+    BUILT.with(|n| n.set(n.get() + 1));
     let active = setup::active(&state.world).as_deref() == ctx;
     let mut out = Vec::new();
     if !active {
