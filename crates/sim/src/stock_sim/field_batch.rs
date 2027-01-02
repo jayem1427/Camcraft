@@ -28,8 +28,16 @@
 //!   min, so walking a batch brick-major (every sweep that reaches a
 //!   brick, while it is hot) answers exactly what move-major does -
 //!   and a long program stops re-walking the same brick per move.
+//! - **Bricks are independent, so they are cut side by side.** A visit
+//!   reads and writes its own brick's layers and no other's, and each
+//!   brick takes its sweeps in batch order on one thread. So a large
+//!   batch runs on the shared thread pool and answers bit for bit what
+//!   one thread answers, for any thread count; the counters are sums.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use rayon::prelude::*;
 
 use super::field::{brick_of, cell_of, SdfField, BRICK, BRICK3};
 use super::field_cut::Sweep;
@@ -38,6 +46,10 @@ use super::field_cut::Sweep;
 /// brick work list stays bounded while each brick is visited once per
 /// batch rather than once per move.
 pub(crate) const BATCH_MOVES: usize = 1024;
+
+/// (brick, sweep) pairs from which a batch is worth the thread pool: a
+/// play step of a few moves stays on the caller's thread.
+const PARALLEL_PAIRS: usize = 64;
 
 /// The field's cost-law state: where a cut can matter, which cut
 /// bricks are full (count of cells at `cap`; 512 means final), and
@@ -96,6 +108,17 @@ pub struct CutStats {
     /// Ray-entry searches run (#5263: only where one can lower the
     /// entry layer).
     pub entry_searches: u64,
+}
+
+impl CutStats {
+    fn add(&mut self, o: &CutStats) {
+        self.sweeps += o.sweeps;
+        self.bricks_visited += o.bricks_visited;
+        self.bricks_touched += o.bricks_touched;
+        self.bricks_skipped += o.bricks_skipped;
+        self.cells_evaluated += o.cells_evaluated;
+        self.entry_searches += o.entry_searches;
+    }
 }
 
 impl SdfField {
@@ -223,18 +246,103 @@ impl SdfField {
             }
         }
         self.cost.stats.bricks_visited += work.len() as u64;
-        for (bk, list) in work {
-            for n in list {
-                if self.cost.full.get(&bk).copied() == Some(BRICK3 as u16) {
-                    self.cost.stats.bricks_skipped += 1;
-                    break; // a full brick is final (the module law)
+        self.cut_work(work.into_iter().collect(), sweeps);
+    }
+
+    /// One brick's sweeps, in batch order, until the brick is full.
+    fn cut_listed(&mut self, bk: [i32; 3], list: &[u32], sweeps: &[([f64; 3], Sweep)]) {
+        for n in list {
+            if self.cost.full.get(&bk).copied() == Some(BRICK3 as u16) {
+                self.cost.stats.bricks_skipped += 1;
+                break; // a full brick is final (the module law)
+            }
+            let Some((ax, sw)) = sweeps.get(*n as usize) else {
+                continue;
+            };
+            self.cut_brick(bk, *ax, sw);
+        }
+    }
+
+    /// Cut the listed bricks: side by side on the shared thread pool when
+    /// the batch is worth it, else here (the module law).
+    fn cut_work(&mut self, mut work: Vec<([i32; 3], Vec<u32>)>, sweeps: &[([f64; 3], Sweep)]) {
+        let pairs: usize = work.iter().map(|(_, list)| list.len()).sum();
+        let threads = if cfg!(target_arch = "wasm32") { 1 } else { rayon::current_num_threads() };
+        if threads < 2 || pairs < PARALLEL_PAIRS || work.len() < 2 {
+            for (bk, list) in &work {
+                self.cut_listed(*bk, list, sweeps);
+            }
+            return;
+        }
+        // Small groups, so a thread that gets cheap bricks takes more.
+        let size = work.len().div_ceil(threads * 8).max(1);
+        let mut groups = Vec::with_capacity(work.len().div_ceil(size));
+        while !work.is_empty() {
+            let rest = work.split_off(size.min(work.len()));
+            let group = std::mem::replace(&mut work, rest);
+            let part = self.lend(&group);
+            groups.push((part, group));
+        }
+        let done: Vec<SdfField> = groups
+            .into_par_iter()
+            .map(|(mut part, group)| {
+                for (bk, list) in &group {
+                    part.cut_listed(*bk, list, sweeps);
                 }
-                let Some((ax, sw)) = sweeps.get(n as usize) else {
-                    continue;
-                };
-                self.cut_brick(bk, *ax, sw);
+                part
+            })
+            .collect();
+        for part in done {
+            self.take_back(part);
+        }
+    }
+
+    /// A field that holds only the listed cut bricks, MOVED out of this one
+    /// (no copy, so copy-on-write shares stay what they were), and shares
+    /// the mesh layer. `take_back` ends the loan.
+    fn lend(&mut self, group: &[([i32; 3], Vec<u32>)]) -> SdfField {
+        let mut part = SdfField {
+            cell: self.cell,
+            cap: self.cap,
+            mesh: Arc::clone(&self.mesh),
+            bricks: Arc::clone(&self.bricks),
+            cuts: HashMap::new(),
+            cut_ups: HashMap::new(),
+            cut_downs: HashMap::new(),
+            cost: Box::new(CostLedger {
+                region: self.cost.region,
+                track_dirty: self.cost.track_dirty,
+                #[cfg(test)]
+                reference: self.cost.reference,
+                ..CostLedger::default()
+            }),
+            analytic: self.analytic.clone(),
+            bounded_cuts: self.bounded_cuts,
+        };
+        for (bk, _) in group {
+            if let Some(b) = self.cuts.remove(bk) {
+                part.cuts.insert(*bk, b);
+            }
+            if let Some(b) = self.cut_ups.remove(bk) {
+                part.cut_ups.insert(*bk, b);
+            }
+            if let Some(n) = self.cost.full.remove(bk) {
+                part.cost.full.insert(*bk, n);
             }
         }
+        part
+    }
+
+    /// The bricks and the ledger of a `lend` part, back in this field.
+    fn take_back(&mut self, part: SdfField) {
+        self.cuts.extend(part.cuts);
+        self.cut_ups.extend(part.cut_ups);
+        let cost = *part.cost;
+        self.cost.full.extend(cost.full);
+        self.cost.dirty.extend(cost.dirty);
+        self.cost.stats.add(&cost.stats);
+        #[cfg(test)]
+        self.cost.searched.extend(cost.searched);
     }
 
     /// The sweep's window intersected with the cut region.
@@ -253,6 +361,44 @@ impl SdfField {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::geometry::Point3;
+
+    /// The same batch on one thread and on several gives the same bricks,
+    /// bit for bit, the same ledger and the same counters.
+    #[test]
+    fn a_batch_cut_on_many_threads_is_the_batch_cut_on_one() {
+        use crate::cl::{Move, MoveKind};
+        use crate::stock_sim::SdfTool;
+        let c = crate::geometry::cube(Point3::ZERO, Point3::new(30.0, 30.0, 12.0));
+        let moves: Vec<Move> = (0..60)
+            .map(|i| {
+                let (y, z) = (f64::from(i) * 0.5, 9.0 - f64::from(i % 7));
+                Move { rotary: None, kind: MoveKind::Feed, from: Point3::new(-2.0, y, z), to: Point3::new(32.0, 30.0 - y, z - 0.3), feed: Some(500.0), arc: None, axis: None }
+            })
+            .collect();
+        let run = |threads: usize| {
+            let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+            pool.install(|| {
+                let mut f = SdfField::from_mesh(&c.facets, 0.5, 4).unwrap();
+                for (chunk, tool) in moves.chunks(20).zip([SdfTool::Flat { r: 2.0, flank: 20.0 }, SdfTool::Ball { r: 3.0 }, SdfTool::Shanked { r: 1.5, shank: 20.0 }]) {
+                    f.subtract_batch(chunk, &tool, 0.1).unwrap();
+                }
+                f
+            })
+        };
+        let bits = |l: &super::super::field::CutLayer| {
+            let mut v: Vec<_> = l.iter().map(|(k, b)| (*k, b.iter().map(|x| x.to_bits()).collect::<Vec<_>>())).collect();
+            v.sort();
+            v
+        };
+        let (one, many) = (run(1), run(4));
+        assert!(one.cuts.len() > 50, "the cut is large: {}", one.cuts.len());
+        assert_eq!(bits(&one.cuts), bits(&many.cuts));
+        assert_eq!(bits(&one.cut_ups), bits(&many.cut_ups));
+        assert_eq!(one.cost.full, many.cost.full);
+        assert_eq!(one.cost.dirty, many.cost.dirty);
+        assert_eq!(one.cost.stats, many.cost.stats);
+    }
 
     #[test]
     fn the_region_holds_the_band_and_the_box() {
