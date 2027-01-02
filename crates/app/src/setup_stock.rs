@@ -81,12 +81,13 @@ pub fn stored(world: &World, name: &str) -> Option<StockSource> {
     setup::def_of(world, name).and_then(|d| d.stock_source)
 }
 
-/// #317's implicit rule for entering `to` from `from`: linked to it, or
+/// #317's implicit rule for entering `to` from `from`: linked to it, in the same clamping, or
 /// holding the part differently, takes what `from` leaves; else own.
 #[must_use]
 pub fn implicit(world: &World, from: &str, to: &str) -> StockSource {
     let linked = setup_relative::relative_to(world, to).as_deref() == Some(from);
-    if linked || !same_hold(world, from, to) {
+    // One clamping holds one piece of stock, also when it comes back to an angle.
+    if linked || crate::setup_index::same_clamping(world, from, to) || !same_hold(world, from, to) {
         StockSource::FromPrevious
     } else {
         StockSource::Own

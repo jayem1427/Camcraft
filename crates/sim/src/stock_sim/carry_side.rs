@@ -161,6 +161,19 @@ impl std::fmt::Debug for CarryTurn {
 }
 
 impl CarryTurn {
+    /// Do `turns`, one after the other, leave a body where it stood: the same
+    /// clamping at the same angle again? Within the rounding of the matrices.
+    pub fn bring_back<'a>(turns: impl IntoIterator<Item = &'a CarryTurn>) -> bool {
+        let at = turns.into_iter().fold(Frame::IDENTITY, |at, turn| at.then(match turn {
+            CarryTurn::Lattice(t) => Frame::lattice(t),
+            CarryTurn::Side(t) => Frame::side(t),
+            CarryTurn::Tilted(t) => Frame::tilted(t),
+        }));
+        let near = |a: f64, b: f64| (a - b).abs() <= 1e-9;
+        let (id, t) = (Frame::IDENTITY.q, at.t);
+        at.q.iter().flatten().zip(id.iter().flatten()).all(|(&a, &b)| near(a, b)) && [t.x, t.y, t.z].iter().all(|&v| near(v, 0.0))
+    }
+
     /// Read a rotation matrix (row-major, `p' = r * p + t`) as a turn a
     /// body can be carried through, or refuse by name.
     ///

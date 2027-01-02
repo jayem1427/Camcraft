@@ -7,6 +7,8 @@ use super::{GenError, Loop, Point2, Region, Triangle, Z_TOL};
 use crate::cl::Toolpath;
 use crate::stock_sim::Columns;
 mod level_stock;
+mod seen;
+pub(super) use seen::{holes_of, proved_clear, stands_over, whole};
 pub(super) use level_stock::{LevelStock, reads_along};
 pub use level_stock::AIR_PASS_NOTE;
 #[cfg(test)]

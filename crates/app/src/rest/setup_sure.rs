@@ -71,30 +71,20 @@ pub(super) fn box_on_lattice<'a>(mut held: Held, turns: impl Iterator<Item = &'a
 }
 
 /// The top of `bound` (a box that holds the uncut stock, in the first
-/// setup's frame) carried through `turns`: each turn maps the box's eight
-/// corners, and the box of the images holds the turned stock. `None`
+/// setup's frame) carried through `turns`. A turn is rigid, so the highest of
+/// the box's eight corners stays the top of the turned box: no box is taken
+/// round a turned one, which would grow at each turn off the quarter. `None`
 /// without a finite bound.
 pub(super) fn carried_top<'a>(bound: Option<(Point3, Point3)>, turns: impl Iterator<Item = &'a CarryTurn>) -> Option<f64> {
-    let (mut lo, mut hi) = bound?;
-    // `min`/`max` drop a NaN: a corner that is not a number is no bound.
-    let finite = |p: Point3| p.x.is_finite() && p.y.is_finite() && p.z.is_finite();
-    if !(finite(lo) && finite(hi)) {
-        return None;
-    }
+    let (lo, hi) = bound?;
+    let mut corners: [Point3; 8] = std::array::from_fn(|i| {
+        Point3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z })
+    });
     for turn in turns {
-        let (mut l, mut h) = (Point3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY), Point3::new(f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY));
-        for i in 0..8 {
-            let c = Point3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z });
-            let p = turn.apply(c);
-            l = Point3::new(l.x.min(p.x), l.y.min(p.y), l.z.min(p.z));
-            h = Point3::new(h.x.max(p.x), h.y.max(p.y), h.z.max(p.z));
-        }
-        if !(finite(l) && finite(h)) {
-            return None;
-        }
-        (lo, hi) = (l, h);
+        corners = corners.map(|c| turn.apply(c));
     }
-    Some(hi.z)
+    // `max` drops a NaN: a corner that is not a number is no bound.
+    corners.iter().all(|p| p.is_finite()).then(|| corners.iter().map(|p| p.z).fold(f64::NEG_INFINITY, f64::max))
 }
 
 #[cfg(test)]

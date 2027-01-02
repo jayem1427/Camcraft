@@ -25,10 +25,10 @@ fn jaw(face: f64) -> Vec<Triangle> {
         .collect()
 }
 
-/// What the gate says of the hold: a top cut in Setup1 and the hole in Setup2 at
+/// A job with a hold: a top cut in Setup1 and the hole in Setup2 at
 /// `lean`, with a jaw at `first` in Setup1 and its copy at `second`, turned
-/// with the part. `None`: nothing.
-fn said(lean: f64, first: f64, second: f64) -> Option<String> {
+/// with the part.
+fn held_job(lean: f64, first: f64, second: f64) -> flecs_ecs::prelude::World {
     let (world, mut h) = document(Opening::Round, Pose::Turned(Rotary::A, lean));
     let at = setup_align::stored(&world, "Setup2").expect("turned");
     let to = |p: Point3| transform_point(p, at.pos, at.rot);
@@ -49,7 +49,12 @@ fn said(lean: f64, first: f64, second: f64) -> Option<String> {
     for op in ["Top", "Hole"] {
         h.execute(&world, GenerateOperation::new(&world, op).unwrap_or_else(|e| panic!("{op}: {e}")));
     }
-    let held = carried_fixture_problems(&world);
+    world
+}
+
+/// What the gate says of the hold of [`held_job`]. `None`: nothing.
+fn said(lean: f64, first: f64, second: f64) -> Option<String> {
+    let held = carried_fixture_problems(&held_job(lean, first, second));
     (!held.is_empty()).then(|| held.join("\n"))
 }
 
@@ -71,4 +76,14 @@ fn a_jaw_in_the_stock_or_at_another_place_is_not_taken_from_the_clamping() {
         assert!(why.contains("'jaw turned'") && why.contains(about), "{first}, {second}: {why}");
     }
     assert_eq!(said(45.0, -STOCK, -STOCK - 2.0), None, "well clear: the carried stock itself says so");
+}
+
+/// Nobody clamped the part again, so a drawn fixture that stands on it as in the clamping setup has no seat of its own
+/// to check. One at another place has.
+#[test]
+fn a_drawn_fixture_is_not_asked_about_again_in_the_same_clamping() {
+    let asked = |second: f64| camcraft_app::seat_check::findings(&held_job(45.0, -STOCK, second)).iter().map(|f| f.text()).collect::<Vec<_>>();
+    assert_eq!(asked(-STOCK), Vec::<String>::new());
+    let moved = asked(-STOCK - 2.0);
+    assert!(moved.len() == 1 && moved[0].contains("'jaw turned'") && moved[0].contains("not checked"), "{moved:?}");
 }

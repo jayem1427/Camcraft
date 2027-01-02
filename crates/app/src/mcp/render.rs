@@ -29,6 +29,8 @@ const CLASS_PAINT: [[u8; 3]; 4] = [[150, 170, 196], [235, 170, 50], [220, 45, 45
 const CLEAN_SCOPE: &str = "clean = no rest and no gouge against the model surface (judged_cells), and no material \
 above the model's lowest point where the model has no surface (off_part: outside the footprint or in a through opening). \
 Material below the model's lowest point is not judged.";
+const SEEN_FROM: &str = "The stock has the cuts of every setup. The picture shows one height for each column, seen along this \
+setup's Z, so a hole or a pocket that another setup cut in from the side does not show. The Simulate view draws the whole body.";
 const RAPID: [u8; 3] = [210, 40, 40];
 const FEED: [u8; 3] = [20, 110, 230];
 const PLUNGE: [u8; 3] = [230, 160, 0];
@@ -97,8 +99,23 @@ pub(super) fn render_stock(env: &mut Env, a: &Map<String, Value>) -> Result<Valu
     let mut out = summary(&sim, &tris);
     out["image"] = json!({ "width": width, "height": height, "view": if view == ViewDir::Top { "top" } else { "iso" },
         "toolpath": toolpath, "stock_pixels": canvas.covered(), "png_bytes": png.len() });
+    if let Some(setup) = seen_from(w)? {
+        out["seen_from"] = json!({ "setup": setup, "note": SEEN_FROM });
+    }
     out[PNG_KEY] = json!(base64(&png));
     Ok(out)
+}
+
+/// The setup whose Z the picture looks down, when the program has more than
+/// one: the sheet has one height for each column, so a hole that another
+/// setup cut in from the side is in the stock and not in the picture.
+fn seen_from(world: &flecs_ecs::prelude::World) -> Result<Option<String>, String> {
+    let mut of: Vec<_> = crate::posting::program_ops(world)?
+        .iter()
+        .map(|(_, op)| crate::program_entry::effective_setup(world, op))
+        .collect();
+    let last = of.pop().flatten();
+    Ok(last.filter(|last| of.iter().any(|s| s.as_ref() != Some(last))))
 }
 
 fn paint(cls: f32) -> [u8; 3] {

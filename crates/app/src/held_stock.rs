@@ -58,7 +58,7 @@ mod piece;
 #[path = "held_stock_uncut.rs"]
 mod uncut_faces;
 pub use faces::{ALL, Foot, Plan, Range, overlap};
-pub use memo::clear;
+pub use memo::{clear, swept};
 pub(crate) use memo::Meshes;
 
 /// Less than this is contact, mm: over the chord error of a contoured wall.

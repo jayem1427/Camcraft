@@ -8,7 +8,7 @@
 use camcraft_app::commands::{
     AddTool, CreateOperation, GenerateOperation, History, ImportModel, ReorderOperation, SetStock,
 };
-use camcraft_app::geometry::{Point3, cube};
+use camcraft_app::geometry::{Mesh, Point3, cube};
 use camcraft_app::machining2d::{Lead, Side};
 use camcraft_app::model;
 use camcraft_app::operation::{CARRIED_STOCK_NOTE, Height, OpParams, SrcRef, TOP_STOCK_WARNING};
@@ -241,7 +241,7 @@ fn a_narrow_mesh_stock_feature_is_not_acquitted_by_an_unsampled_prior() {
     );
     history.execute(
         &world,
-        ImportModel::from_mesh("raw-stock", camcraft_app::geometry::Mesh::from_facets(raw)),
+        ImportModel::from_mesh("raw-stock", Mesh::from_facets(raw)),
     );
     history.execute(
         &world,
@@ -283,7 +283,7 @@ fn a_narrow_mesh_stock_feature_is_not_acquitted_by_an_unsampled_prior() {
             "Op1Elsewhere",
             "mill",
             SrcRef::Entity("remote-patch".into()),
-            face,
+            face.clone(),
         )
         .expect("remote face"),
     );
@@ -318,4 +318,15 @@ fn a_narrow_mesh_stock_feature_is_not_acquitted_by_an_unsampled_prior() {
         "the remote cut did not remove the boss: {:?}",
         cache(&world).path.notes
     );
+
+    // A cut over the boss proves that it is gone, though no sample saw it.
+    let over = Mesh::from_facets(cube(Point3::new(-19.0, -19.0, 0.0), Point3::new(19.0, 19.0, 5.0)).facets.to_vec());
+    history.execute(&world, ImportModel::from_mesh("over", over));
+    let source = SrcRef::Entity("over".into());
+    history.execute(&world, CreateOperation::new(&world, "Op1Over", "mill", source, face).expect("the face over the boss"));
+    history.execute(&world, GenerateOperation::new(&world, "Op1Over").expect("generate the face"));
+    history.execute(&world, ReorderOperation::new(&world, "Op1Over", "Op2Contour", false).expect("the face runs first"));
+    history.execute(&world, GenerateOperation::new(&world, "Op2Contour").expect("regenerate contour"));
+    let notes = cache(&world).path.notes;
+    assert!(notes.iter().all(|n| !n.starts_with(TOP_STOCK_WARNING)), "the cut over the boss took it: {notes:?}");
 }

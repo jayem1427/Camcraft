@@ -314,7 +314,10 @@ pub fn findings(world: &World) -> Vec<Finding> {
 fn of_setup(world: &World, name: String, from: String, out: &mut Vec<Finding>) {
     let tagged = steel_of(world, Some(&name));
     let word = seen_word(world, &name, &tagged);
-    for s in tagged.iter().filter(|s| is_plain(&s.def)) {
+    // Nobody clamps the part again where a rotary only turns it: what stands on it as in the setup that clamps it has
+    // the seat of that setup, which says it there if there is something to say.
+    let clamped = |s: &Steel| crate::model::find_by_name(world, &s.name).is_some_and(|e| crate::fixture_carried::clamped::same_steel(world, &name, &e).is_some());
+    for s in tagged.iter().filter(|s| is_plain(&s.def) && !clamped(s)) {
         let what = format!("an imported or drawn fixture: its seat is not checked against the stock that '{from}' leaves");
         out.extend(unless_seen(finding(&s.name, &name, &from, Level::Unchecked, NOT_CHECKED, what), word.as_ref(), s));
     }

@@ -23,7 +23,7 @@
 
 use flecs_ecs::prelude::{Entity, World};
 
-use super::{ahead, taken};
+use super::{ahead, memo, taken};
 use crate::active_program::OpList;
 use crate::operation::{self, OpStatus};
 use crate::setup_stock::{self, StockSource};
@@ -153,7 +153,11 @@ impl Start {
         } else {
             Vec::new()
         };
-        let w = carry::walk(world, planned, lead, (Some(name), TiltRead::Exact), false, finest)?;
+        let radius = planned.iter().map(|p| p.radius).fold(finest, f64::min);
+        let on = memo::arrived(world, self, planned, radius, name);
+        memo::sweep(planned.len() - on.as_ref().map_or(0, |on| on.at));
+        let w = carry::walk_on(world, planned, (lead, on), (Some(name), TiltRead::Exact), false, finest)?;
+        memo::keep_arrival(world, self, planned, radius, name, &w);
         w.held.into_carried(world, w.origin.as_deref())?.into_body()
     }
 }

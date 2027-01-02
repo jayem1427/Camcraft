@@ -3,7 +3,7 @@
 //! of it fits: a new note with the same start and other words is not.
 //!
 //! In a text, `#` is a number, `@` one or more numbers with commas between
-//! them, `~` the name of a tool, `&` the names of sides, and `[a|b]` one of the
+//! them, `~` the name of a tool or of a drawing, `&` the names of sides, and `[a|b]` one of the
 //! wordings that the generator has there. Everything else stands as it is.
 //! Provenance: our own design; no vendor material.
 
@@ -28,6 +28,8 @@ const HARMLESS: &[&str] = &[
     // A cut deeper than the flutes in small steps is a normal way to work
     // (owner, 21 Dec); the shank that touches has its own finding.
     "~ has a flute length of # mm; this operation cuts # mm below the stock top; above the flutes, the shank or the holder goes into the cut and can rub or collide - use a tool with a flute length of at least # mm, or cut less deep",
+    // The helix turns at its own spindle speed, as it was asked to.
+    "the helical entry runs at # rpm; the tool lifts up the helix's own hole to change the speed",
     // Where the first level of a Face stands when no Top Z is set.
     "facing staged from the stock top by the stepdown: no Top Z was set, so the stock top is the first level's top",
     // The levels, the bands and the sides of a rotary cut.
@@ -41,6 +43,11 @@ const HARMLESS: &[&str] = &[
     "sinker burn: # from the [work top|cavity floor|electrode tip] to Z #, tip at Z #[| in # layer(s)] (spark gap #; cavity floor datum Z #)",
     "laser: requested power # % of the source's maximum at # mm/min",
     "[plasma|wire|waterjet|laser]: contour C# is cut on # mm past its start (overcut)",
+    // Which chains of a drawing a contour or a chamfer cut, and on which side.
+    "DXF sketch chamfer: # outside, # inside closed chains",
+    "DXF sketch contour: # outside, # inside, # open centerline[|, # sided open]",
+    "Open chain # (sketch) of '~': [left|right] of the authored chain after reversal, offset # mm (cutter radius plus wall stock)",
+    "Open chain # (sketch) of '~': open centerline cut [in its drawn direction|against its drawn direction (reversed)]",
 ];
 
 /// The generator held a helix pitch: of the entry, of the way between levels.
@@ -177,6 +184,7 @@ mod tests {
         "arc output: of 77 fitted arcs, 3 could not be proved inside the cutter-centre area, 0 would add a kink and 2 would cross another feed - those stay chords",
         "adaptive: wall corners rounded at R2.50 to keep the load - up to 0.00 mm corner scallop (worst at (-5.30, -5.30)) left for the finishing pass",
         "EM-1000-4FL has a flute length of 22.000 mm; this operation cuts 27.000 mm below the stock top; above the flutes, the shank or the holder goes into the cut and can rub or collide - use a tool with a flute length of at least 27.000 mm, or cut less deep",
+        "the helical entry runs at 12231 rpm; the tool lifts up the helix's own hole to change the speed",
         "facing staged from the stock top by the stepdown: no Top Z was set, so the stock top is the first level's top",
         "Rotary Parallel: radial stepdown 2.000 mm from the stock's 25.000 mm radius - 3 levels, held outside radii 23.000, 21.000 mm, the last one the part at its stock to leave",
         "Rotary Flow: level 2 of 3 (outside 21.000 mm) skipped 0 air moves (outside the stock, or the level above's own)",
@@ -188,6 +196,10 @@ mod tests {
         "sinker burn: 5 from the work top to Z -5.000, tip at Z -4.900 in 4 layer(s) (spark gap 0.1; cavity floor datum Z -5.000)",
         "laser: requested power 80.0 % of the source's maximum at 3000 mm/min",
         "waterjet: contour C1 is cut on 2.000 mm past its start (overcut)",
+        "DXF sketch chamfer: 1 outside, 0 inside closed chains",
+        "DXF sketch contour: 0 outside, 0 inside, 0 open centerline, 1 sided open",
+        "Open chain 1 (sketch) of 'notch side A90': left of the authored chain after reversal, offset 4.962 mm (cutter radius plus wall stock)",
+        "Open chain 1 (sketch) of 'side rough A90': open centerline cut in its drawn direction",
     ];
 
     #[test]

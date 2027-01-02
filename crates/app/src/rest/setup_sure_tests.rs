@@ -48,6 +48,17 @@ fn the_bound_is_carried_through_each_turn() {
     assert_eq!(carried_top(bound, [&side, &side].into_iter()), Some(0.0), "upside down: the old floor is the new top");
 }
 
+/// An indexed bar turns many times, and its height does not grow with that.
+#[test]
+fn turns_off_the_quarter_do_not_add_up() {
+    let bound = Some((Point3::new(0.0, -5.0, -5.0), Point3::new(10.0, 5.0, 5.0)));
+    let (s, c) = 45_f64.to_radians().sin_cos();
+    let eighth = CarryTurn::from_matrix([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]], [0.0; 3]).expect("a tilt");
+    let top = |n: usize| carried_top(bound, std::iter::repeat_n(&eighth, n)).expect("a bound");
+    assert!((top(1) - 50_f64.sqrt()).abs() < 1e-9, "on its edge: {}", top(1));
+    assert!((top(8) - 5.0).abs() < 1e-9, "a whole turn: {}", top(8));
+}
+
 #[test]
 fn no_bound_is_no_top() {
     let id = CarryTurn::Lattice(LatticeTurn::IDENTITY);
@@ -74,6 +85,7 @@ fn no_cut_ahead_in_the_setup_reads_no_grid() {
         kept: Vec::new(),
         plate: None,
         top: None,
+        entered: None,
         in_folder: false,
     };
     assert!(plan.simulate_setup_sure().is_err());
