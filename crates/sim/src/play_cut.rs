@@ -25,13 +25,13 @@
 
 use std::sync::Arc;
 
-use super::{FieldPlay, MAX_CHECKPOINTS};
+use super::{FieldPlay, PlayOp, MAX_CHECKPOINTS};
 use crate::play_keys::Keyframes;
 use crate::stock_sim::preview::LatticeMeta;
 use crate::cl::Move;
 use crate::stock_sim::{
     lathe_layer_tool, layer_tool, rotary_pose_tol, simulate_rotary_slice, undercut_layer_pieces, LayerCutter, LayerPlay, LayerSpan, SdfTool,
-    SimOp,
+    SimOp, Stock,
 };
 
 /// One piece the layer cuts: op `op`'s moves with `tool`, or with
@@ -166,6 +166,9 @@ impl FieldPlay {
         tracing::warn!(target: "camcraft::playback", "layer playback is off, the field cuts every op: {why}");
         let uncut = self.keys.floor(0).ok_or("playback lost its uncut stock")?.1.clone();
         let (at, frac) = (self.at, self.frac);
+        // The keyframes lack the layer ops' cut, and so does the stock that
+        // runs ahead: what is missing is cut live from here on.
+        self.end_ahead();
         self.keys = Keyframes::new(uncut.clone(), self.keys.stride(), MAX_CHECKPOINTS);
         self.drop_partial();
         self.cur = uncut;
@@ -179,35 +182,43 @@ impl FieldPlay {
     /// Subtract global moves `[from, to)` from the shown stock (the
     /// layer ops excepted, when the layer mode is on).
     pub(super) fn cut(&mut self, from: usize, to: usize) -> Result<(), String> {
-        for (i, op) in self.ops.iter().enumerate() {
-            let end = op.start.saturating_add(op.moves.len());
-            let (a, b) = (from.max(op.start), to.min(end));
-            if a >= b || self.layer.as_ref().is_some_and(|m| m.holds(i)) {
-                continue;
-            }
-            let moves = op.moves.get(a - op.start..b - op.start).ok_or("playback: a move range fell outside its op")?;
-            let turned = op.turn.map(|t| t.moves(moves, self.cur.cell()));
-            let sim = SimOp { moves: turned.as_deref().unwrap_or(moves), radius: op.radius, ball: op.ball, cone: op.cone, corner: op.corner };
-            // A rotary slice is chorded about the fitted axis, turning
-            // from the pose the program held before it (M13.1).
-            let cut = match (&op.rotary, &op.lathe, &op.undercut) {
-                (_, _, Some((cutter, neck_len))) => self.cur.simulate_undercut(moves, cutter, *neck_len),
-                (_, Some(l), None) => self.cur.simulate_lathe_profile(moves, &l.profile, &l.axis),
-                (Some(ax), None, None) => {
-                    let tol = rotary_pose_tol(self.cur.cell());
-                    simulate_rotary_slice(&mut self.cur, &sim, &op.moves, a - op.start, ax, tol).map(|_| ())
-                }
-                (None, None, None) => {
-                    if op.drill {
-                        self.cur.simulate_drill_display(std::slice::from_ref(&sim))
-                    } else {
-                        self.cur.simulate_display(std::slice::from_ref(&sim))
-                    }
-                }
-            };
-            cut.map_err(|e| format!("playback could not cut {}: {e}", op.name))?;
-            self.moves_cut = self.moves_cut.saturating_add(b - a);
-        }
+        cut_moves(&self.ops, self.layer.as_ref(), &mut self.cur, from, to)?;
+        self.moves_cut = self.moves_cut.saturating_add(to.saturating_sub(from));
         Ok(())
     }
+}
+
+/// Subtract global moves `[from, to)` of `ops` from `stock` (the ops of
+/// `layer` excepted): the one cut of the picture and of the calculation
+/// ahead of it.
+pub(super) fn cut_moves(ops: &[PlayOp], layer: Option<&LayerMode>, stock: &mut Stock, from: usize, to: usize) -> Result<(), String> {
+    for (i, op) in ops.iter().enumerate() {
+        let end = op.start.saturating_add(op.moves.len());
+        let (a, b) = (from.max(op.start), to.min(end));
+        if a >= b || layer.is_some_and(|m| m.holds(i)) {
+            continue;
+        }
+        let moves = op.moves.get(a - op.start..b - op.start).ok_or("playback: a move range fell outside its op")?;
+        let turned = op.turn.map(|t| t.moves(moves, stock.cell()));
+        let sim = SimOp { moves: turned.as_deref().unwrap_or(moves), radius: op.radius, ball: op.ball, cone: op.cone, corner: op.corner };
+        // A rotary slice is chorded about the fitted axis, turning
+        // from the pose the program held before it (M13.1).
+        let cut = match (&op.rotary, &op.lathe, &op.undercut) {
+            (_, _, Some((cutter, neck_len))) => stock.simulate_undercut(moves, cutter, *neck_len),
+            (_, Some(l), None) => stock.simulate_lathe_profile(moves, &l.profile, &l.axis),
+            (Some(ax), None, None) => {
+                let tol = rotary_pose_tol(stock.cell());
+                simulate_rotary_slice(stock, &sim, &op.moves, a - op.start, ax, tol).map(|_| ())
+            }
+            (None, None, None) => {
+                if op.drill {
+                    stock.simulate_drill_display(std::slice::from_ref(&sim))
+                } else {
+                    stock.simulate_display(std::slice::from_ref(&sim))
+                }
+            }
+        };
+        cut.map_err(|e| format!("playback could not cut {}: {e}", op.name))?;
+    }
+    Ok(())
 }

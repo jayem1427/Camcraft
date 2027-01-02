@@ -37,9 +37,10 @@
 //!   the worker cuts whole moves as above, and on landing cuts the
 //!   travelled part on a copy (`FieldPlay::seek_to`). A fraction-only
 //!   change costs one stock copy and one partial sweep - no re-cut.
-//! - **The removal is calculated before playback (#2181).** See
-//!   `play_worker_precalc`: keyframes first, then a far target
-//!   restores the one at or before it and cuts at most one stride.
+//! - **The removal is calculated ahead of the playhead (#2181).** See
+//!   `play_worker_precalc`: short turns of it run between the pictures,
+//!   and a far target restores the keyframe at or before it and cuts at
+//!   most one stride.
 //! - **Refuse, never crash.** A build or cut failure is published as
 //!   `Err` and the worker ends; a poisoned lock reads as a lost worker
 //!   by name. Dropping the handle stops and joins the thread: no
@@ -57,7 +58,7 @@ use crate::stock_sim::LayerCutter;
 
 #[path = "play_worker_precalc.rs"]
 mod precalc;
-use precalc::{precalc, refuse};
+use precalc::{refuse, AheadRun, Turn};
 
 #[path = "play_worker_frame.rs"]
 mod frame;
@@ -79,6 +80,10 @@ pub const JUMP_MOVES: usize = CHUNK_MAX;
 
 /// The publication floor while jumping: progress once a second.
 pub const JUMP_PUBLISH: Duration = Duration::from_secs(1);
+
+/// The publication floor while the picture waits for the calculation:
+/// each is a whole layer.
+const AHEAD_PUBLISH: Duration = Duration::from_millis(250);
 
 /// One published picture: the view, the moves it is cut by, and how
 /// far along move `at` the tool is shown (#1516).
@@ -273,6 +278,19 @@ fn publish(shared: &Shared, r: Result<PlayFrame, String>) {
     shared.published.notify_all();
 }
 
+/// The newest request, held to the program; `None` to stop.
+fn wanted(shared: &Shared, total: usize) -> Option<(usize, f64)> {
+    let g = lock(&shared.req).filter(|g| !g.stop)?;
+    let k = g.target.min(total);
+    Some((k, settle_frac(k, total, g.frac)))
+}
+
+/// Whether the cut stands at `want` and that picture was published.
+fn stands(want: (usize, f64), pos: (usize, f64), published: Option<(usize, f64)>) -> bool {
+    let bits = |p: (usize, f64)| (p.0, p.1.to_bits());
+    bits(want) == bits(pos) && published.map(bits) == Some(bits(pos))
+}
+
 /// The next target, or `None` to stop; waits while there is nothing
 /// to do (the cut stands at the target and that state was published).
 fn next_target(shared: &Shared, pos: (usize, f64), published: Option<(usize, f64)>, total: usize) -> Option<(usize, f64)> {
@@ -283,7 +301,7 @@ fn next_target(shared: &Shared, pos: (usize, f64), published: Option<(usize, f64
         }
         let k = g.target.min(total);
         let f = settle_frac(k, total, g.frac);
-        if (k, f.to_bits()) != (pos.0, pos.1.to_bits()) || published.map(|p| (p.0, p.1.to_bits())) != Some((pos.0, pos.1.to_bits())) {
+        if !stands((k, f), pos, published) {
             return Some((k, f));
         }
         g = shared.wake.wait(g).ok()?;
@@ -304,14 +322,41 @@ fn run(shared: &Shared, seed: PlayInputs, budget: Option<usize>, cutter: Option<
     if let (Some(cutter), Some(base)) = (cutter, base.as_ref()) {
         frame::enable_layer(&mut play, base, cutter);
     }
-    if let Some(budget) = budget
-        && !precalc(shared, &mut play, budget, now)
-    {
-        return;
+    let mut ahead = None;
+    if let Some(budget) = budget {
+        ahead = AheadRun::begin(shared, &mut play, budget, now);
+        if ahead.is_none() {
+            return;
+        }
     }
     let (mut published, mut last, mut chunk) = (None, None::<Duration>, 64usize);
     let mut chain = Chain::default();
-    while let Some((k, f)) = next_target(shared, (play.at(), play.frac()), published, play.total()) {
+    loop {
+        let pos = (play.at(), play.frac());
+        let target = if let Some(run) = ahead.as_mut() {
+            match run.turn(shared, &mut play) {
+                Turn::Running => {}
+                Turn::Done => ahead = None,
+                Turn::End => return,
+            }
+            // Past what is calculated, the stock as far as it is stands in.
+            let Some((k, f)) = wanted(shared, play.total()) else { return };
+            match play.ahead_at() {
+                Some(done) if k > done => {
+                    if last.is_none_or(|t| now().saturating_sub(t) >= AHEAD_PUBLISH) && play.show_ahead() {
+                        (done, 0.0)
+                    } else {
+                        continue;
+                    }
+                }
+                _ if stands((k, f), pos, published) => continue,
+                _ => (k, f),
+            }
+        } else {
+            let Some(t) = next_target(shared, pos, published, play.total()) else { return };
+            t
+        };
+        let (k, f) = target;
         // A jump (the module law) cuts checkpoint to checkpoint with
         // the ledger off, and stays one until it lands (the last stride
         // is not a play step); a play step cuts a frame's worth of moves.

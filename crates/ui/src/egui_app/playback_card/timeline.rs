@@ -146,7 +146,7 @@ pub(crate) struct Rows<'a> {
 }
 
 /// Draw the timeline and apply a press, a drag or a click on it. `held`
-/// is true while the stock removal is calculated: the playhead stays.
+/// turns the seeks off: the playhead stays.
 pub(crate) fn draw(ui: &mut Ui, rows: Rows<'_>, sim: &mut Sim, sc: &Script, starts: &OpStarts, held: bool, pal: &Tokens) {
     let total = sc.total.max(0.0);
     let (left, width) = (rows.bar.left(), rows.bar.width());

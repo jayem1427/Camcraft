@@ -144,24 +144,36 @@ pub fn drive(cut: &mut impl PrecalcCut, owner: &impl PrecalcOwner) -> PrecalcEnd
         return PrecalcEnd::Refused(e);
     }
     loop {
-        if owner.stopped() {
-            owner.report(Precalc::Incomplete { done: cut.done(), total, why: "stopped".into() });
-            return PrecalcEnd::Stopped;
+        if let Some(end) = tick(cut, owner) {
+            return end;
         }
-        if owner.cancelled() {
-            owner.report(Precalc::Incomplete { done: cut.done(), total, why: "cancelled".into() });
-            return PrecalcEnd::Play;
+    }
+}
+
+/// One turn of `drive` after the begin: the end, or `None` to go on. The
+/// playback worker takes its pictures between the turns.
+pub fn tick(cut: &mut impl PrecalcCut, owner: &impl PrecalcOwner) -> Option<PrecalcEnd> {
+    let total = cut.total();
+    if owner.stopped() {
+        owner.report(Precalc::Incomplete { done: cut.done(), total, why: "stopped".into() });
+        return Some(PrecalcEnd::Stopped);
+    }
+    if owner.cancelled() {
+        owner.report(Precalc::Incomplete { done: cut.done(), total, why: "cancelled".into() });
+        return Some(PrecalcEnd::Play);
+    }
+    match cut.step() {
+        Ok(true) => {
+            owner.report(cut.ready(owner.elapsed()));
+            Some(PrecalcEnd::Play)
         }
-        match cut.step() {
-            Ok(true) => {
-                owner.report(cut.ready(owner.elapsed()));
-                return PrecalcEnd::Play;
-            }
-            Ok(false) => owner.report(Precalc::Running { done: cut.done(), total }),
-            Err(e) => {
-                owner.report(Precalc::Incomplete { done: cut.done(), total, why: e.clone() });
-                return PrecalcEnd::Refused(e);
-            }
+        Ok(false) => {
+            owner.report(Precalc::Running { done: cut.done(), total });
+            None
+        }
+        Err(e) => {
+            owner.report(Precalc::Incomplete { done: cut.done(), total, why: e.clone() });
+            Some(PrecalcEnd::Refused(e))
         }
     }
 }

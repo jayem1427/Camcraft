@@ -103,6 +103,8 @@ pub struct FieldPlay {
     moves_cut: usize,
     /// The layer mode (#2629, S3b): the twin-able ops' cut, off the field.
     layer: Option<cut::LayerMode>,
+    /// The stock that is calculated ahead of the playhead, while it runs.
+    ahead: Option<ahead::Ahead>,
 }
 
 impl FieldPlay {
@@ -163,6 +165,7 @@ impl FieldPlay {
             ghost: HashSet::new(),
             moves_cut: 0,
             layer: None,
+            ahead: None,
         })
     }
 
@@ -316,6 +319,9 @@ pub use head::{progress, settle_frac, Progress};
 
 #[path = "play_cut.rs"]
 mod cut;
+
+#[path = "play_ahead.rs"]
+mod ahead;
 
 #[path = "play_bind.rs"]
 mod bind;

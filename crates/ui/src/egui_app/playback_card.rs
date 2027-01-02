@@ -159,7 +159,9 @@ pub(crate) fn draw(ui: &mut Ui, state: &mut State, card: Rect, sc: &std::sync::A
     let pal = theme::current();
     let starts = cached_op_starts(state);
     let unit = camcraft_app::units::of(&state.world);
-    let held = crate::play_precalc::holds_playhead(state);
+    // The bar stays live while the stock is calculated: a place behind the
+    // calculation shows at once, one ahead of it fills as it gets there.
+    let held = false;
     // #6372: the Fixture verdict is one stored word of the Checks cache; the
     // rest of the readout is cached in `sim_readout` (nothing is cloned).
     let fixture = if sc.is_empty() { None } else { state.fixture_read() };

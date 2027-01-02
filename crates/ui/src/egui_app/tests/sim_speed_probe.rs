@@ -10,6 +10,7 @@
 use std::time::{Duration, Instant};
 
 use super::*;
+use crate::egui_app::shell::VIEW3D_FORMAT;
 use crate::frame_cost;
 
 const FRAMES: u32 = 60;
@@ -40,7 +41,7 @@ fn sim_speed_probe() {
     let (opened, costs) = frame_cost::record(|| shell.state.open_project_path(path.into()));
     println!("== open: {:.0} ms, {opened}: {}", ms(t0.elapsed()), shell.state.status);
     show(costs, 1, 20.0);
-    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_ui_state(frame, shell);
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(1.0 / 60.0).build_ui_state(frame, shell);
 
     let mut step = |h: &mut Harness<'static, ShellUi>| -> [Duration; 3] {
         let t = Instant::now();
@@ -62,30 +63,65 @@ fn sim_speed_probe() {
         show(costs, 1, 100.0);
     }
 
-    if std::env::var_os("CAMCRAFT_SIM_PROBE_OPEN_ONLY").is_some() {
-        return;
-    }
-    h.state_mut().state.sim = Some(crate::state::Sim { t: 0.0, playing: false, speed: 1.0 });
-    let t = Instant::now();
-    let mut worst = Duration::ZERO;
-    loop {
+    let (t, mut worst, mut last) = (Instant::now(), Duration::ZERO, Duration::ZERO);
+    while h.state().state.program_waits() && t.elapsed() < Duration::from_secs(300) {
         let f = Instant::now();
         step(&mut h);
         worst = worst.max(f.elapsed());
-        let done = h.state().state.field_play.as_ref().is_some_and(|p| !matches!(p.precalc(), camcraft_app::stock_play::Precalc::Running { .. }));
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    println!("== program check in the background: {:.1} s more, worst frame meanwhile {:.0} ms", t.elapsed().as_secs_f64(), ms(worst));
+    for _ in 0..3 {
+        let t = Instant::now();
+        let (_, costs) = frame_cost::record(|| step(&mut h));
+        last = last.max(t.elapsed());
+        show(costs, 1, 100.0);
+    }
+    println!("== worst of the 3 frames that take its answer: {:.0} ms", ms(last));
+
+    if std::env::var_os("CAMCRAFT_SIM_PROBE_OPEN_ONLY").is_some() {
+        return;
+    }
+    h.state_mut().state.sim = Some(crate::state::Sim { t: 0.0, playing: true, speed: 1.0 });
+    let t = Instant::now();
+    let (mut first, mut worst, mut n, mut waits) = (None, Duration::ZERO, 0u32, 0u32);
+    loop {
+        let f = Instant::now();
+        let ((), costs) = frame_cost::record(|| {
+            step(&mut h);
+        });
+        if f.elapsed() > Duration::from_millis(250) {
+            println!("== a slow frame: {:.0} ms", ms(f.elapsed()));
+            show(costs, 1, 100.0);
+        }
+        worst = worst.max(f.elapsed());
+        n += 1;
+        let st = &h.state().state;
+        waits += u32::from(crate::play_precalc::holds_playhead(st));
+        let play = st.field_play.as_ref();
+        if first.is_none() && play.and_then(camcraft_app::stock_play_worker::PlayWorker::shown_at).is_some_and(|k| k > 0) {
+            first = Some(t.elapsed());
+        }
+        let done = play.is_some_and(|p| !matches!(p.precalc(), camcraft_app::stock_play::Precalc::Running { .. }));
         if done || t.elapsed() > Duration::from_secs(1200) {
             break;
         }
-        std::thread::sleep(Duration::from_millis(20));
     }
-    println!("== stock removal before playback: {:.1} s, worst frame meanwhile {:.0} ms; {}", t.elapsed().as_secs_f64(), ms(worst), h.state().state.status);
+    let secs = t.elapsed().as_secs_f64();
+    println!(
+        "== playing at once: first cut picture after {:.1} s; the calculation took {secs:.1} s, meanwhile {:.0} ms a frame, worst {:.0} ms, {waits} of {n} frames held, {} pictures, program at {:.1} s; {}",
+        first.map_or(-1.0, |d| d.as_secs_f64()), 1000.0 * secs / f64::from(n), ms(worst),
+        h.state().state.field_play.as_ref().map_or(0, |p| p.published()), h.state().state.sim.as_ref().map_or(0.0, |s| s.t), h.state().state.status
+    );
 
     let sc = crate::egui_app::shell::cached_script(&mut h.state_mut().state);
     println!("== program: {} moves, {:.0} s", sc.segs.len(), sc.total);
     for part in 0..4u32 {
         let from = sc.total * (0.05 + 0.25 * f64::from(part));
         h.state_mut().state.sim = Some(crate::state::Sim { t: from, playing: true, speed: 1.0 });
-        (0..3).for_each(|_| drop(step(&mut h)));
+        (0..3).for_each(|_| {
+            step(&mut h);
+        });
         let (mut sum, mut max) = ([Duration::ZERO; 3], Duration::ZERO);
         let views = h.state().state.field_play.as_ref().map_or(0, |p| p.published());
         let t = Instant::now();

@@ -24,7 +24,7 @@ pub fn precalc_readout(p: &Precalc) -> Option<String> {
     match p {
         Precalc::Off | Precalc::Ready { .. } => None,
         Precalc::Running { done, total } => {
-            Some(format!("Calculating the stock removal: {}% - playback starts when it is done", pct(*done, *total)))
+            Some(format!("Calculating the stock removal: {}% - playback goes on meanwhile", pct(*done, *total)))
         }
         Precalc::Incomplete { done, total, why } => Some(format!(
             "Stock removal incomplete ({why} at {}%) - the stock after that point is calculated during playback",
@@ -49,13 +49,14 @@ pub fn playback_stop(state: &State) -> Option<String> {
     state.field_play.as_ref()?.index().stop().map(stop_readout)
 }
 
-/// True while the calculation before playback runs (#2611). The stock
-/// on screen stays uncut until the calculation ends, so the transport
-/// holds its playhead (and its scrub) as the line says: a tool that
-/// moved on would show cuts that the picture does not have.
+/// True while the playhead stands past what the stock calculation has
+/// reached (#2611). The stock on screen ends there, so the transport
+/// clock waits: a tool that moved on would show cuts that the picture
+/// does not have. The calculation runs far ahead of a normal playback,
+/// so this is the first moment, a fast speed, or a scrub far ahead.
 #[must_use]
 pub fn holds_playhead(state: &State) -> bool {
-    state.field_play.as_ref().is_some_and(|p| matches!(p.precalc(), Precalc::Running { .. }))
+    state.field_play.as_ref().is_some_and(camcraft_app::stock_play_worker::PlayWorker::waits_for_calculation)
 }
 
 /// The real time since the last frame, for the transport clock. Not egui's
@@ -67,7 +68,7 @@ pub(crate) fn frame_seconds(input: &egui::InputState) -> f64 {
 }
 
 /// One frame of the transport clock: `Sim::advance`, held while the
-/// calculation runs (`holds_playhead`).
+/// stock calculation is not there yet (`holds_playhead`).
 pub(crate) fn advance_playhead(state: &mut State, dt: f64, total: f64) {
     if holds_playhead(state) {
         return;

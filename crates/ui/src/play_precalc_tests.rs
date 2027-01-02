@@ -97,46 +97,28 @@ fn drawn_solid(fv: &camcraft_app::stock_view::FieldView) -> Option<(usize, usize
     Some((uncut, base.mesh.iter().zip(&cut).filter(|(m, c)| m.max(**c) < 0.0).count()))
 }
 
-/// #2611: the transport played on while the stock removal was
-/// calculated, and the stock on screen stayed uncut (no frame is
-/// published before the calculation ends): the tool moved over stock
-/// it showed no cut in. The playhead now waits for the calculation, so
-/// the picture is never behind it; once playback runs, the stock that
-/// the frames draw shows the removal.
+/// #2611: a tool must not move over stock that shows no cut in it. Playback
+/// starts at once, while the rest of the program is still calculated: the
+/// playhead never passes the calculated moves, and the stock that the frames
+/// draw shows the removal without a wait for the end of the calculation.
 #[test]
-fn the_playhead_waits_for_the_calculation_and_then_the_drawn_stock_shows_the_cut() {
+fn playback_starts_at_once_and_never_passes_the_calculated_stock() {
     use std::time::{Duration, Instant};
     let mut state = faced_state();
     state.sim = Some(Sim::new());
-    // The eye's first frame starts the playback worker.
+    // The eye's first frame starts the playback worker; nothing is cut yet.
     ensure_field_view(&mut state);
     let total = crate::egui_app::shell::cached_script(&mut state).total;
     assert!(total > 1.0, "the face program takes time to play: {total} s");
-    let mut held = 0;
-    for _ in 0..5 {
-        if !holds_playhead(&state) {
-            break;
-        }
-        held += 1;
-        advance_playhead(&mut state, 0.1, total);
-        ensure_field_view(&mut state);
-        let t = state.sim.as_ref().map(|s| s.t);
-        assert_eq!(t, Some(0.0), "the playhead waits while the stock removal is calculated");
-        assert!(state.field_view.is_none(), "no picture before the calculation ends");
-    }
-    assert!(held > 0, "the calculation runs while the first frames play");
-    // Cancel: the calculation stops, the playback goes on and cuts live.
-    state.field_play.as_ref().expect("worker").cancel_precalc();
     let t0 = Instant::now();
-    while holds_playhead(&state) {
-        assert!(t0.elapsed() < Duration::from_secs(120), "the cancel ends the calculation");
-        std::thread::sleep(Duration::from_millis(10));
-    }
     let mut cut_seen = None;
     while cut_seen.is_none() {
         let t = state.sim.as_ref().map_or(0.0, |s| s.t);
         assert!(t < total && t0.elapsed() < Duration::from_secs(300), "no drawn removal up to {t} s of {total} s");
+        let held = holds_playhead(&state);
         advance_playhead(&mut state, 0.1, total);
+        let now = state.sim.as_ref().map_or(0.0, |s| s.t);
+        assert!(now.to_bits() == t.to_bits() || !held || !holds_playhead(&state), "the clock waits while the stock is not there");
         ensure_field_view(&mut state);
         if let Some(Ok(fv)) = &state.field_view
             && let Some((uncut, n)) = drawn_solid(fv)
