@@ -232,7 +232,8 @@ fn each_mcp_command_is_judged() {
 
 /// Views, files, and what makes or moves another thing. An operation that goes along with a part, a
 /// fixture or a setup is written by `turn_places` (`turn_part`, `move_model`) or by
-/// `SetOperationSetup`; a tool by the import is in `feed_doors.rs`.
+/// `SetOperationSetup`; a tool by the import is in `feed_doors.rs`. A changed sketch (`draw_sketch`) writes
+/// only the picks of the stored operation.
 const BESIDE: &[&str] = &[
     "import_model", "add_operation", "list_features", "add_setup", "set_planner",
     "activate_document", "add_accessory", "add_builtin_vise", "add_fixture", "add_fixture_plate", "add_hole_pattern",
