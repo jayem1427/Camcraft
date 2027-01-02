@@ -8,16 +8,44 @@
 //! - **One program, one store.** Both cuts run `play_cut`'s one cut over
 //!   the same operations, and each keyframe enters through `offer`; a
 //!   keyframe is the exact prefix whoever cut it.
+//! - **It is cut away from the picture.** `ahead_take` lends the cut to
+//!   another thread and `ahead_put` takes it back with its keyframe; the
+//!   picture goes on from the keyframes that are there.
 //! - **The picture never depends on it.** Without it a seek cuts the same
 //!   moves live; with it a seek starts from a nearer keyframe.
 
-use super::FieldPlay;
+use std::sync::Arc;
+
+use super::{FieldPlay, PlayOp};
 use crate::stock_sim::Stock;
 
-/// The stock that runs ahead, and the moves it is cut by.
-pub(super) struct Ahead {
+/// The cut that runs ahead: the stock, and the moves it is cut by.
+pub struct AheadCut {
+    ops: Arc<Vec<PlayOp>>,
+    /// The operations that the layer cuts, and the field does not.
+    skip: Vec<bool>,
     stock: Stock,
     at: usize,
+    /// The next keyframe, or the end.
+    boundary: usize,
+}
+
+impl AheadCut {
+    /// Cut at most `moves` further moves, to the next keyframe at most.
+    pub fn cut(&mut self, moves: usize) -> Result<(), String> {
+        let to = self.boundary.min(self.at.saturating_add(moves.max(1)));
+        super::cut::cut_moves(&self.ops, |i| self.skip.get(i).copied().unwrap_or(false), &mut self.stock, self.at, to)?;
+        self.at = to;
+        Ok(())
+    }
+}
+
+/// The calculation ahead, as the playback holds it.
+pub(super) struct Ahead {
+    /// Moves calculated, as of the last `ahead_put`.
+    at: usize,
+    /// The cut, while it is not lent.
+    home: Option<AheadCut>,
 }
 
 impl FieldPlay {
@@ -28,7 +56,10 @@ impl FieldPlay {
         self.begin_precalc(keys, min_stride, budget)?;
         let mut stock = self.cur.clone();
         stock.set_dirty_tracking(false);
-        self.ahead = Some(Ahead { stock, at: 0 });
+        let skip = (0..self.ops.len()).map(|i| self.layer.as_ref().is_some_and(|m| m.holds(i))).collect();
+        let boundary = self.keys.next_boundary(0, self.total);
+        let cut = AheadCut { ops: Arc::clone(&self.ops), skip, stock, at: 0, boundary };
+        self.ahead = Some(Ahead { at: 0, home: Some(cut) });
         self.set_batched(false);
         Ok(())
     }
@@ -39,27 +70,31 @@ impl FieldPlay {
         self.ahead.as_ref().map(|a| a.at)
     }
 
-    /// Cut at most `moves` further moves ahead, to the next keyframe at
-    /// most; `Ok(true)` when the whole program is calculated.
-    pub fn ahead_step(&mut self, moves: usize) -> Result<bool, String> {
-        let Some(mut a) = self.ahead.take() else { return Ok(true) };
-        let boundary = self.keys.next_boundary(a.at, self.total);
-        let to = boundary.min(a.at.saturating_add(moves.max(1)));
-        super::cut::cut_moves(&self.ops, self.layer.as_ref(), &mut a.stock, a.at, to)?;
-        self.moves_cut = self.moves_cut.saturating_add(to.saturating_sub(a.at));
-        a.at = to;
-        if to == boundary {
-            self.keys.offer(to, &a.stock);
+    /// Lend the cut, for some further moves; `None` while it is lent or off.
+    pub fn ahead_take(&mut self) -> Option<AheadCut> {
+        self.ahead.as_mut()?.home.take()
+    }
+
+    /// Take the cut back and keep its keyframe; `true` when the whole
+    /// program is calculated. A calculation that ended meanwhile drops it.
+    pub fn ahead_put(&mut self, mut cut: AheadCut) -> bool {
+        let Some(a) = self.ahead.as_mut() else { return true };
+        self.moves_cut = self.moves_cut.saturating_add(cut.at.saturating_sub(a.at));
+        a.at = cut.at;
+        if cut.at == cut.boundary {
+            self.keys.offer(cut.at, &cut.stock);
+            cut.boundary = self.keys.next_boundary(cut.at, self.total);
         }
-        let done = to >= self.total;
-        self.ahead = Some(a);
-        Ok(done)
+        let done = cut.at >= self.total;
+        a.home = Some(cut);
+        done
     }
 
     /// Show the stock as far as it is calculated ahead: a shared copy, no
-    /// cutting. `false` when the picture already stands there or past it.
+    /// cutting. `false` when the picture already stands there or past it,
+    /// and while the cut is lent.
     pub fn show_ahead(&mut self) -> bool {
-        let Some(a) = self.ahead.as_ref().filter(|a| a.at > self.at) else { return false };
+        let Some(a) = self.ahead.as_ref().and_then(|a| a.home.as_ref()).filter(|a| a.at > self.at) else { return false };
         let (stock, at) = (a.stock.clone(), a.at);
         self.drop_partial();
         self.cur = stock;

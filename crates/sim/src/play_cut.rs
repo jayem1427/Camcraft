@@ -51,7 +51,7 @@ pub(super) struct LayerMode {
 }
 
 impl LayerMode {
-    fn holds(&self, op: usize) -> bool {
+    pub(super) fn holds(&self, op: usize) -> bool {
         self.pieces.iter().any(|p| p.op == op)
     }
 }
@@ -182,20 +182,21 @@ impl FieldPlay {
     /// Subtract global moves `[from, to)` from the shown stock (the
     /// layer ops excepted, when the layer mode is on).
     pub(super) fn cut(&mut self, from: usize, to: usize) -> Result<(), String> {
-        cut_moves(&self.ops, self.layer.as_ref(), &mut self.cur, from, to)?;
+        let layer = self.layer.as_ref();
+        cut_moves(&self.ops, |i| layer.is_some_and(|m| m.holds(i)), &mut self.cur, from, to)?;
         self.moves_cut = self.moves_cut.saturating_add(to.saturating_sub(from));
         Ok(())
     }
 }
 
-/// Subtract global moves `[from, to)` of `ops` from `stock` (the ops of
-/// `layer` excepted): the one cut of the picture and of the calculation
+/// Subtract global moves `[from, to)` of `ops` from `stock` (the ops
+/// that `skip` names excepted): the one cut of the picture and of the calculation
 /// ahead of it.
-pub(super) fn cut_moves(ops: &[PlayOp], layer: Option<&LayerMode>, stock: &mut Stock, from: usize, to: usize) -> Result<(), String> {
+pub(super) fn cut_moves(ops: &[PlayOp], skip: impl Fn(usize) -> bool, stock: &mut Stock, from: usize, to: usize) -> Result<(), String> {
     for (i, op) in ops.iter().enumerate() {
         let end = op.start.saturating_add(op.moves.len());
         let (a, b) = (from.max(op.start), to.min(end));
-        if a >= b || layer.is_some_and(|m| m.holds(i)) {
+        if a >= b || skip(i) {
             continue;
         }
         let moves = op.moves.get(a - op.start..b - op.start).ok_or("playback: a move range fell outside its op")?;

@@ -72,7 +72,7 @@ struct PlayOp {
 /// The playback field: the uncut stock, the plan, the stock cut to
 /// `at` moves, and the checkpoint journal.
 pub struct FieldPlay {
-    ops: Vec<PlayOp>,
+    ops: Arc<Vec<PlayOp>>,
     index: PlayIndex,
     total: usize,
     /// The checkpoints: the stock after each kept move count, ascending;
@@ -147,7 +147,7 @@ impl FieldPlay {
         };
         let stride = total.div_ceil(MAX_CHECKPOINTS).max(MIN_STRIDE);
         Ok(FieldPlay {
-            ops,
+            ops: Arc::new(ops),
             index,
             total,
             keys: Keyframes::new(stock.clone(), stride, MAX_CHECKPOINTS),
@@ -322,6 +322,7 @@ mod cut;
 
 #[path = "play_ahead.rs"]
 mod ahead;
+pub use ahead::AheadCut;
 
 #[path = "play_bind.rs"]
 mod bind;

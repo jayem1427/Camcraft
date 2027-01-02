@@ -38,7 +38,7 @@
 //!   travelled part on a copy (`FieldPlay::seek_to`). A fraction-only
 //!   change costs one stock copy and one partial sweep - no re-cut.
 //! - **The removal is calculated ahead of the playhead (#2181).** See
-//!   `play_worker_precalc`: short turns of it run between the pictures,
+//!   `play_worker_precalc`: it runs on a thread of its own beside the pictures,
 //!   and a far target restores the keyframe at or before it and cuts at
 //!   most one stride.
 //! - **Refuse, never crash.** A build or cut failure is published as
@@ -285,6 +285,14 @@ fn wanted(shared: &Shared, total: usize) -> Option<(usize, f64)> {
     Some((k, settle_frac(k, total, g.frac)))
 }
 
+/// Nothing to show: wait for a request or for the end of a turn. Short,
+/// since a turn can end just before the wait.
+fn rest(shared: &Shared) {
+    if let Some(g) = lock(&shared.req) {
+        drop(shared.wake.wait_timeout(g, Duration::from_millis(5)));
+    }
+}
+
 /// Whether the cut stands at `want` and that picture was published.
 fn stands(want: (usize, f64), pos: (usize, f64), published: Option<(usize, f64)>) -> bool {
     let bits = |p: (usize, f64)| (p.0, p.1.to_bits());
@@ -308,7 +316,7 @@ fn next_target(shared: &Shared, pos: (usize, f64), published: Option<(usize, f64
     }
 }
 
-fn run(shared: &Shared, seed: PlayInputs, budget: Option<usize>, cutter: Option<Arc<LayerCutter>>) {
+fn run(shared: &Arc<Shared>, seed: PlayInputs, budget: Option<usize>, cutter: Option<Arc<LayerCutter>>) {
     let now: Clock = seed.clock;
     let mut play = match FieldPlay::from_seed(seed) {
         Ok(p) => p,
@@ -334,22 +342,31 @@ fn run(shared: &Shared, seed: PlayInputs, budget: Option<usize>, cutter: Option<
     loop {
         let pos = (play.at(), play.frac());
         let target = if let Some(run) = ahead.as_mut() {
-            match run.turn(shared, &mut play) {
+            // Past what is calculated, the stock as far as it is stands in.
+            let mut shown = None;
+            let see = |play: &mut FieldPlay| {
+                let past = wanted(shared, play.total()).is_some_and(|(k, _)| play.ahead_at().is_some_and(|done| k > done));
+                if past && last.is_none_or(|t| now().saturating_sub(t) >= AHEAD_PUBLISH) && play.show_ahead() {
+                    shown = Some((play.at(), 0.0));
+                }
+            };
+            match run.turn(shared, &mut play, see) {
                 Turn::Running => {}
                 Turn::Done => ahead = None,
                 Turn::End => return,
             }
-            // Past what is calculated, the stock as far as it is stands in.
             let Some((k, f)) = wanted(shared, play.total()) else { return };
-            match play.ahead_at() {
-                Some(done) if k > done => {
-                    if last.is_none_or(|t| now().saturating_sub(t) >= AHEAD_PUBLISH) && play.show_ahead() {
-                        (done, 0.0)
-                    } else {
-                        continue;
-                    }
+            match (shown, play.ahead_at()) {
+                (Some(shown), _) => shown,
+                (None, Some(done)) if k > done => {
+                    rest(shared);
+                    continue;
                 }
-                _ if stands((k, f), pos, published) => continue,
+                (None, Some(_)) if stands((k, f), pos, published) => {
+                    rest(shared);
+                    continue;
+                }
+                (None, None) if stands((k, f), pos, published) => continue,
                 _ => (k, f),
             }
         } else {

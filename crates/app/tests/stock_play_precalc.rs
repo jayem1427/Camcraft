@@ -262,7 +262,13 @@ fn the_picture_during_the_calculation_is_the_live_cut() {
     let total = play.total();
     play.begin_ahead(64, 8, PRECALC_BUDGET).expect("begin");
     let mut turn = 0usize;
-    while !play.ahead_step(1 + turn % 5).expect("a turn") {
+    let cut_on = |play: &mut FieldPlay, turn: usize| {
+        let mut cut = play.ahead_take().expect("it is at home");
+        assert!(!play.show_ahead(), "nothing to stand in while it is lent");
+        cut.cut(1 + turn % 5).expect("a turn");
+        play.ahead_put(cut)
+    };
+    while !cut_on(&mut play, turn) {
         let done = play.ahead_at().expect("it runs");
         if turn.is_multiple_of(9) {
             // A playhead behind the calculation, half way through a move.
