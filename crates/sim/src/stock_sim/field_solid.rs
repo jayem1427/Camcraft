@@ -220,18 +220,17 @@ pub(crate) enum RevKind {
 /// The distance from `q` to the tool solid sitting at anchor `t` with
 /// axis `ax`: the profile read in the solid's own (rho, along-axis)
 /// half-plane (the law this module's header states).
+/// A search asks this thousands of times, so each arm calls `hypot` only
+/// where its value needs it; the value is the plain formula's, bit for bit.
+#[inline]
 pub(crate) fn pose_dist(ax: [f64; 3], t: Point3, q: Point3, kind: &RevKind) -> f64 {
     let y = sub(q, t);
     let zl = dot(y, ax);
     let rho = (dot(y, y) - zl * zl).max(0.0).sqrt();
     match kind {
         RevKind::Flat { r, flank } => {
-            let (e1, e2, e3) = (rho - r, -zl, zl - *flank);
-            if e1.max(e2).max(e3) > 0.0 {
-                e1.max(0.0).hypot(e2.max(0.0)).hypot(e3.max(0.0))
-            } else {
-                e1.max(e2).max(e3)
-            }
+            let most = (rho - r).max(-zl).max(zl - *flank);
+            if most > 0.0 { box_gap(rho, zl, *r, *flank) } else { most }
         }
         RevKind::Taper { r, cot } => {
             let h = r * cot;
@@ -239,15 +238,23 @@ pub(crate) fn pose_dist(ax: [f64; 3], t: Point3, q: Point3, kind: &RevKind) -> f
             if g1 <= 0.0 && zl <= h {
                 -g1.abs().min(h - zl) // inside: nearest face, flank or top
             } else {
-                min3(
-                    dist_pt_seg2(rho, zl, 0.0, 0.0, *r, h), // the flank segment
-                    dist_pt_seg2(rho, zl, 0.0, h, *r, h),   // the top face
-                    rho.hypot(zl - zl.clamp(0.0, h)),       // the axis, revolved to points
-                )
+                least_hyp([
+                    off_seg2(rho, zl, 0.0, 0.0, *r, h), // the flank segment
+                    off_seg2(rho, zl, 0.0, h, *r, h),   // the top face
+                    (rho, zl - zl.clamp(0.0, h)),       // the axis, revolved to points
+                ])
             }
         }
         RevKind::Drill { r, cot, flank } => drill_dist(rho, zl, *r, *cot, *flank),
-        RevKind::Bull { r, corner, flank } => super::field_bull::bull_dist(rho, zl, *r, *corner, *flank),
+        RevKind::Bull { r, corner, flank } => {
+            // `bull_dist` measures to the corner's arc first; off the arc
+            // its outside answer is the box's.
+            let out = rho > *r || zl < 0.0 || zl > *flank;
+            if out && !(rho > *r - *corner && zl < *corner) {
+                return box_gap(rho, zl, *r, *flank);
+            }
+            super::field_bull::bull_dist(rho, zl, *r, *corner, *flank)
+        }
         RevKind::Dove { r, cot, corner, flank } => super::field_dove::dove_dist(rho, zl, *r, *cot, *corner, *flank),
     }
 }
@@ -257,16 +264,45 @@ pub(crate) fn pose_dist(ax: [f64; 3], t: Point3, q: Point3, kind: &RevKind) -> f
 fn drill_dist(rho: f64, zl: f64, r: f64, cot: f64, flank: f64) -> f64 {
     let h = r * cot;
     let f = flank.max(h);
-    let len = r.hypot(h);
-    let d_cone = (rho * h - zl * r) / len;
-    if rho <= r && zl <= f && d_cone <= 0.0 {
-        return d_cone.max(rho - r).max(zl - f);
+    if rho <= r && zl <= f {
+        let d_cone = (rho * h - zl * r) / r.hypot(h);
+        if d_cone <= 0.0 {
+            return d_cone.max(rho - r).max(zl - f);
+        }
     }
     let l2 = r * r + h * h;
     let tc = if l2 > 0.0 { ((rho * r + zl * h) / l2).clamp(0.0, 1.0) } else { 0.0 };
-    let dist_cone = (rho - tc * r).hypot(zl - tc * h);
-    let dist_cyl = (rho - r).max(0.0).hypot(zl - zl.clamp(h, f));
-    dist_cone.min(dist_cyl)
+    least_hyp([(rho - tc * r, zl - tc * h), ((rho - r).max(0.0), zl - zl.clamp(h, f))])
+}
+
+/// The distance to the box `rho <= r, 0 <= zl <= flank` from outside it.
+#[inline]
+fn box_gap(rho: f64, zl: f64, r: f64, flank: f64) -> f64 {
+    hyp(hyp((rho - r).max(0.0), (-zl).max(0.0)), (zl - flank).max(0.0))
+}
+
+/// `x.hypot(y)`, which is the other leg's size where one is zero (C's Annex F).
+#[inline]
+fn hyp(x: f64, y: f64) -> f64 {
+    if x == 0.0 || y == 0.0 { x.abs().max(y.abs()) } else { x.hypot(y) }
+}
+
+/// The least `hypot` of the pairs, not called for a pair whose square is
+/// over the least one by more than rounding (a few 1e-16 of it). A square
+/// under `TINY` may have lost its digits: then every pair is called.
+#[inline]
+fn least_hyp<const N: usize>(offs: [(f64, f64); N]) -> f64 {
+    const TINY: f64 = 1e-200;
+    let sq = offs.map(|(x, y)| x * x + y * y);
+    let least = sq.iter().copied().fold(f64::INFINITY, f64::min);
+    let reach = if least > TINY { least * (1.0 + 1e-12) } else { f64::INFINITY };
+    let mut best = f64::INFINITY;
+    for ((x, y), s) in offs.into_iter().zip(sq) {
+        if s <= reach || s.is_nan() {
+            best = best.min(hyp(x, y));
+        }
+    }
+    best
 }
 
 /// An UPRIGHT flat pose's exact distance `v` (anchor `foot`, axis +Z)
@@ -289,6 +325,13 @@ pub(crate) fn flat_tie(foot: Point3, q: Point3, kind: &RevKind, v: f64) -> f64 {
 
 /// Distance in the (rho, z) half-plane from a point to a segment.
 pub(crate) fn dist_pt_seg2(px: f64, py: f64, ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
+    let (x, y) = off_seg2(px, py, ax, ay, bx, by);
+    x.hypot(y)
+}
+
+/// The offset from a segment's nearest point to the point `p`.
+#[inline]
+fn off_seg2(px: f64, py: f64, ax: f64, ay: f64, bx: f64, by: f64) -> (f64, f64) {
     let (dx, dy) = (bx - ax, by - ay);
     let dd = dx * dx + dy * dy;
     let t = if dd > 0.0 {
@@ -296,11 +339,7 @@ pub(crate) fn dist_pt_seg2(px: f64, py: f64, ax: f64, ay: f64, bx: f64, by: f64)
     } else {
         0.0
     };
-    (px - (ax + dx * t)).hypot(py - (ay + dy * t))
-}
-
-fn min3(a: f64, b: f64, c: f64) -> f64 {
-    a.min(b).min(c)
+    (px - (ax + dx * t), py - (ay + dy * t))
 }
 
 pub(crate) type Vec3 = [f64; 3];
