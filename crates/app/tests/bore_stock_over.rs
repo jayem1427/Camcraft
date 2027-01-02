@@ -342,3 +342,17 @@ fn offset_second_hole_with_centre_cleared_but_rim_in_stock_raises() {
     assert!(near(stops[1], TOP + PLUNGE), "second hole rim is in stock and must raise to Z22, got Z {}", stops[1]);
     assert!(rapids.is_empty(), "{rapids:?}");
 }
+
+/// A taper bored in steps: rings on one centre, each narrower and deeper. The
+/// rims of the narrower ones are no walls, so no ring reads as a gouge.
+#[test]
+fn rings_on_one_centre_post_as_one_bore() {
+    let rings = |order: &[i32]| -> Vec<Hole> {
+        let ring = |k: &i32| Hole { floor_z: 18.0 - f64::from(*k), ..hole(0.0, 10.0 - 0.3 * f64::from(*k), TOP) };
+        order.iter().map(ring).collect()
+    };
+    for order in [[0, 1, 2, 3], [3, 1, 0, 2]] {
+        let world_says = run("CC", None, rings(&order)).2;
+        assert_eq!(world_says, Ok(()), "{order:?}");
+    }
+}
