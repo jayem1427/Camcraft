@@ -97,6 +97,8 @@ pub struct GpuPart {
 }
 
 pub struct View3D {
+    /// The simulated tool body (`set_moving`), drawn with the model parts.
+    moving: Option<Moving>,
     /// Every pipeline of the pass, built for `samples` (#2958).
     pipes: pipes::Pipes,
     shader: wgpu::ShaderModule,
@@ -151,6 +153,14 @@ pub struct View3D {
     depth_view: wgpu::TextureView,
     width: u32,
     height: u32,
+}
+
+/// The buffers of the part that moves on each playback frame.
+struct Moving {
+    vertex_buf: wgpu::Buffer,
+    vertices: u32,
+    edge_buf: wgpu::Buffer,
+    edges: u32,
 }
 
 /// The distance behind the target the orthographic camera sits at. Its

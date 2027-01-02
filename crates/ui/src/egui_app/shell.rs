@@ -1066,6 +1066,7 @@ pub(crate) mod headless {
         .map_err(|_| "View3D pipeline panicked on validation".to_string())?;
         let scene = world::collect(&state);
         view.set_document(&device, &queue, &scene.parts);
+        view.set_moving(&device, &queue, scene.moving.as_ref());
         view.set_overlay(&device, &queue, &scene.overlay.flat());
         view.set_arrows(&device, &queue, &scene.arrows.flat());
         view.set_marks(&device, &queue, &scene.marks.flat());

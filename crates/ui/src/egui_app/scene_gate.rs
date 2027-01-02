@@ -203,6 +203,8 @@ pub(crate) fn identity(scene: &Scene) -> Identity {
 /// What one half of the scene changed, as the gate answers it (#7688).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Changed {
+    /// The simulated tool body, alone in its own buffers.
+    pub moving: bool,
     /// The parts and their shade: camera-independent.
     pub document: bool,
     /// The lines, the arrows and the marks: the ground grid moves with the
@@ -214,7 +216,7 @@ impl Changed {
     /// True when the frame uploads anything.
     #[cfg(test)]
     pub(crate) fn any(self) -> bool {
-        self.document || self.overlay
+        self.document || self.overlay || self.moving
     }
 }
 
@@ -250,6 +252,8 @@ impl Half {
 /// The two gates of the scene, one for each half (#7688).
 #[derive(Default)]
 pub(crate) struct SceneGate {
+    /// The digest of the tool body last seen.
+    moving: Option<u64>,
     document: Half,
     overlay: Half,
 }
@@ -268,7 +272,10 @@ impl SceneGate {
         let overlay = self.overlay.changed(id, || {
             crate::frame_cost::time("scene/gate.digest.overlay", || scene.digest_overlay())
         });
-        Changed { document, overlay }
+        let d = scene.moving.as_ref().map(digest_part);
+        let moving = d != self.moving;
+        self.moving = d;
+        Changed { document, overlay, moving }
     }
 
     /// Document content walks so far: one for each changed document identity.
@@ -305,6 +312,34 @@ impl Feed {
         self.0 ^= v;
         self.0 = self.0.wrapping_mul(FNV_PRIME);
     }
+
+    /// One part: its flags, its vertices, its classes and its source faces.
+    fn part(&mut self, p: &crate::viewport::GpuPart) {
+        self.eat(u64::from(p.selected) | (u64::from(p.stock) << 1) | (u64::from(p.fill) << 2));
+        self.eat(p.verts.len() as u64);
+        for v in &p.verts {
+            for f in v {
+                self.eat(u64::from(f.to_bits()));
+            }
+        }
+        // The deviation classes are part of what the buffer holds -
+        // a re-color must re-upload exactly like a re-mesh.
+        self.eat(p.classes.len() as u64);
+        for f in &p.classes {
+            self.eat(u64::from(f.to_bits()));
+        }
+        // #6582: the source faces draw edges of their own (a part with
+        // none digests as before).
+        if let Some(s) = &p.source {
+            self.eat(s.digest() | 1);
+        }
+    }
+}
+
+fn digest_part(p: &crate::viewport::GpuPart) -> u64 {
+    let mut feed = Feed::default();
+    feed.part(p);
+    feed.0
 }
 
 impl Scene {
@@ -312,24 +347,7 @@ impl Scene {
     /// classes and source faces, #6582) and the shade buffers (#2834).
     fn document_digest(&self, feed: &mut Feed) {
         for p in &self.parts {
-            feed.eat(u64::from(p.selected) | (u64::from(p.stock) << 1) | (u64::from(p.fill) << 2));
-            feed.eat(p.verts.len() as u64);
-            for v in &p.verts {
-                for f in v {
-                    feed.eat(u64::from(f.to_bits()));
-                }
-            }
-            // The deviation classes are part of what the buffer holds -
-            // a re-color must re-upload exactly like a re-mesh.
-            feed.eat(p.classes.len() as u64);
-            for f in &p.classes {
-                feed.eat(u64::from(f.to_bits()));
-            }
-            // #6582: the source faces draw edges of their own (a part with
-            // none digests as before).
-            if let Some(s) = &p.source {
-                feed.eat(s.digest() | 1);
-            }
+            feed.part(p);
         }
         self.shade.digest(&mut |v| feed.eat(v));
     }
