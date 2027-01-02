@@ -304,6 +304,10 @@ pub(crate) fn collect(state: &State) -> Vec<CheckRow> {
 
 /// The rows and the bodies the Fixture row covered (#6372).
 pub(crate) fn collect_covered(state: &State) -> (Vec<CheckRow>, super::fixture_cover::Coverage) {
+    camcraft_app::one_read::one_read(&state.world, || read_covered(state))
+}
+
+fn read_covered(state: &State) -> (Vec<CheckRow>, super::fixture_cover::Coverage) {
     let p = paths(state);
     let collision = with_housing(state, with_sim(state, from_hits(Check::Collision, &p.collision, &p, "collision")));
     let travel = travel_row(state, &p);

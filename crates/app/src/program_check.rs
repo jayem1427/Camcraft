@@ -24,6 +24,8 @@ use flecs_ecs::prelude::World;
 use crate::document_copy::Staged;
 use crate::operation::{self, OpStatus};
 use crate::posting::{self, SimClause};
+use crate::stock_play::PlaySeed;
+use crate::stock_view::DEFAULT_TEXELS;
 use crate::{active_program, model, program_entry};
 
 pub use crate::rest::CarriedKept as Warm;
@@ -34,6 +36,9 @@ pub struct Checked {
     /// `None` where an operation is not current or is refused: the simulation
     /// has nothing to add then.
     pub sim: Option<SimClause>,
+    /// What a playback of the program starts from; `None` where it is refused
+    /// (the window then reads the refusal itself).
+    pub seed: Option<PlaySeed>,
     /// How long the reads took, without the copy.
     pub took: Duration,
 }
@@ -58,7 +63,9 @@ pub fn run(staged: Staged, warm: Warm, stop: &Arc<AtomicBool>) -> Option<Checked
         adopt(warm);
         let start = crate::clock::Instant::now();
         let sim = copy.run(|world| read(world, stop))?;
-        Some(Checked { sim, took: start.elapsed(), warm: crate::rest::carried_take() })
+        let took = start.elapsed();
+        let seed = copy.run(|world| PlaySeed::gather(world, false, DEFAULT_TEXELS)).ok();
+        Some(Checked { sim, seed, took, warm: crate::rest::carried_take() })
     }))
     .ok()
     .flatten()

@@ -17,6 +17,7 @@ use std::time::Duration;
 use camcraft_app::clock::Instant;
 use camcraft_app::document_copy::Staged;
 use camcraft_app::posting::SimClause;
+use camcraft_app::stock_play::PlaySeed;
 use camcraft_app::{model, program_check};
 use flecs_ecs::prelude::Entity;
 
@@ -40,6 +41,8 @@ pub(crate) struct ProgramCheck {
     done: Option<u64>,
     /// The program simulation's clause at that revision.
     sim: Option<Arc<SimClause>>,
+    /// What a playback starts from, of revision `done`.
+    seed: Option<PlaySeed>,
     /// The last check was short.
     light: bool,
     /// A read in the window took long after all.
@@ -70,11 +73,30 @@ impl ProgramCheck {
         self.sim.clone().filter(|_| self.done == Some(doc))
     }
 
+    /// What a playback of revision `doc` starts from, when a check brought it.
+    pub(crate) fn seed_at(&self, doc: u64) -> Option<PlaySeed> {
+        self.seed.clone().filter(|_| self.done == Some(doc))
+    }
+
     /// A read in the window took `took`.
     pub(crate) fn took(&self, took: Duration) {
         if took > LIGHT {
             self.slow.set(true);
         }
+    }
+}
+
+#[cfg(test)]
+impl State {
+    /// A check of the document as it stands that runs until the sender goes.
+    pub(crate) fn hold_program_check(&mut self) -> mpsc::Sender<Option<program_check::Checked>> {
+        let (tx, rx) = mpsc::channel();
+        self.gen_jobs.background = true;
+        let held = Running { doc: self.doc_version, stamp: self.post_stamp(), rx, stop: Arc::default() };
+        let check = &mut self.checks_cache.program;
+        (check.verdicts, check.done, check.light) = (None, None, false);
+        check.running = Some(held);
+        tx
     }
 }
 
@@ -162,14 +184,14 @@ impl State {
             // The stock is keyed by what it was cut from: also of use to a later document.
             program_check::adopt(checked.warm);
             if current {
-                (check.light, check.sim) = (checked.took < LIGHT, checked.sim.map(Arc::new));
+                (check.light, check.sim, check.seed) = (checked.took < LIGHT, checked.sim.map(Arc::new), checked.seed);
                 let ops = model::named_entities(&self.world).into_iter().map(|(_, e)| e).filter(|e| model::is_operation(&self.world, e));
                 check.verdicts = Some((doc, ops.collect()));
                 self.read_verdicts(doc);
             }
         } else if current {
             // No answer: the window reads it.
-            check.sim = None;
+            (check.sim, check.seed) = (None, None);
             check.done = Some(doc);
         }
         true
@@ -198,6 +220,8 @@ mod tests {
         state.gen_jobs.background = true;
         assert!(state.program_waits());
         assert_eq!(word(&state), Word::Checking);
+        let says = |state: &State| crate::egui_app::issues_card::rows::Counts::of(state).text();
+        assert!(says(&state).starts_with("Still checking"), "the folded card says it: {}", says(&state));
         let from = std::time::Instant::now();
         while state.program_waits() {
             state.advance_program_check();
@@ -205,7 +229,12 @@ mod tests {
         }
         assert!(!state.checks_cache.program.busy());
         assert_eq!(word(&state), alone);
+        assert!(!says(&state).contains("checking"), "{}", says(&state));
         assert!(state.checks_cache.program.sim_at(state.doc_version).is_some(), "the clause came with it");
+        let seed = state.checks_cache.program.seed_at(state.doc_version).expect("and what a playback starts from");
+        let own = PlaySeed::gather(&state.world, false, camcraft_app::stock_view::DEFAULT_TEXELS).expect("the window's own");
+        assert_eq!(format!("{seed:?}"), format!("{own:?}"), "the copy's program is the window's");
+        assert!(state.checks_cache.program.seed_at(state.doc_version + 1).is_none(), "never for a changed document");
     }
 
     /// The answer about a document that changed meanwhile is no verdict on the new one.
@@ -219,7 +248,7 @@ mod tests {
         state.doc_version += 1;
         assert!(!state.advance_program_check(), "nothing landed yet");
         assert!(stop.load(Ordering::Relaxed), "the old check is told to stop");
-        tx.send(Some(program_check::Checked { warm: program_check::Warm::default(), sim: None, took: Duration::ZERO })).expect("the window listens");
+        tx.send(Some(program_check::Checked { warm: program_check::Warm::default(), sim: None, seed: None, took: Duration::ZERO })).expect("the window listens");
         state.land_program_check(Duration::ZERO);
         assert!(!state.checks_cache.program.busy() && state.program_waits(), "the changed document still waits for its own check");
         assert_eq!(word(&state), Word::Checking);

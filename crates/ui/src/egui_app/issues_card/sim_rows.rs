@@ -20,7 +20,7 @@ use super::rows::{Fix, IssueRow, Level};
 use crate::state::State;
 
 /// The row while the check of the program runs: an empty card is no pass.
-const CHECKING: &str = "The program is being checked against the stock. Its findings show here when the check is done.";
+pub(super) const CHECKING: &str = "The program is being checked against the stock. Its findings show here when the check is done.";
 
 /// The one cached sim reading: the key it was read at, and the clause, or
 /// `None` where the collision check does not pass and the sim did not run.

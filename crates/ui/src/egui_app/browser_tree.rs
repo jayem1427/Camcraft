@@ -150,6 +150,10 @@ pub(crate) fn kind_name(k: ToolKind) -> &'static str {
 /// operations, then Models. An empty list shows a faint placeholder row.
 pub(crate) fn browser_rows(state: &State) -> (Vec<tree_rows::Row>, Vec<Leaf>) {
     let _one_look = camcraft_app::open_feeds::OneLook::new(); // it reads each operation some times
+    camcraft_app::one_read::one_read(&state.world, || read_rows(state))
+}
+
+fn read_rows(state: &State) -> (Vec<tree_rows::Row>, Vec<Leaf>) {
     let mut rows = Vec::new();
     let mut leaves = Vec::new();
     let t = state.pane_target();

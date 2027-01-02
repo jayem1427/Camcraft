@@ -339,3 +339,49 @@ fn live_mcp_post_does_not_publish_while_a_window_post_checks() {
     assert!(text.contains("approval pending"), "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The seed's contour hits with its shank. The post waits for no check of the
+/// window and reads none of it: it refuses the program by itself while that
+/// check runs, after the click on Approve and from the window's own Post.
+#[test]
+fn a_bad_program_is_refused_while_the_window_still_checks_it() {
+    let out = target("checking").with_extension("nc");
+    let _ = std::fs::remove_file(&out);
+    let mut rig = Rig::new();
+    rig.harness = super::super::shell_harness();
+    let (tx, inbox) = Inbox::channel();
+    rig.tx = tx;
+    let st = &mut rig.harness.state_mut().state;
+    st.ui_link = Some(inbox);
+    let _held = st.hold_program_check();
+    let args = json!({ "output": out });
+    let steps = |rig: &mut Rig| (0..4).for_each(|_| rig.harness.step());
+    let call = |rig: &mut Rig| {
+        let rx = rig.send("post", &args);
+        steps(rig);
+        reply_text(&rx)
+    };
+    let text = call(&mut rig);
+    assert!(text.contains("approval pending"), "{text}");
+    assert!(rig.harness.state().state.program_waits(), "the check still runs");
+    rig.harness.get_by_label("Approve").click();
+    steps(&mut rig);
+    let text = call(&mut rig);
+    assert!(text.contains("post blocked") && text.contains("shank"), "{text}");
+    assert!(!out.exists(), "nothing is written");
+
+    let st = &mut rig.harness.state_mut().state;
+    st.post_jobs.background = true;
+    st.pending.push_back(CommandKind::PostProgramFile(out.clone()));
+    steps(&mut rig);
+    let from = std::time::Instant::now();
+    while rig.harness.state().state.post_jobs.busy() {
+        rig.harness.step();
+        assert!(from.elapsed().as_secs() < 120, "the post ends");
+    }
+    let st = &rig.harness.state().state;
+    assert!(st.program_waits(), "the check still runs");
+    let refusal = st.post_refusal.as_ref().unwrap_or_else(|| panic!("the post is refused (status: {})", st.status));
+    assert!(refusal.reason.contains("shank"), "{}", refusal.reason);
+    assert!(!out.exists(), "nothing is written");
+}
