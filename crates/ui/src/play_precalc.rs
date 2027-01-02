@@ -58,6 +58,14 @@ pub fn holds_playhead(state: &State) -> bool {
     state.field_play.as_ref().is_some_and(|p| matches!(p.precalc(), Precalc::Running { .. }))
 }
 
+/// The real time since the last frame, for the transport clock. Not egui's
+/// `stable_dt`: that is the 1/60 s it predicts when the shell, and not egui,
+/// asked for the frame, so each slower frame played in slow motion. A stalled
+/// frame counts at most 0.1 s: a hiccup never teleports the tool through material.
+pub(crate) fn frame_seconds(input: &egui::InputState) -> f64 {
+    f64::from(input.unstable_dt.clamp(0.0, 0.1))
+}
+
 /// One frame of the transport clock: `Sim::advance`, held while the
 /// calculation runs (`holds_playhead`).
 pub(crate) fn advance_playhead(state: &mut State, dt: f64, total: f64) {
@@ -220,5 +228,27 @@ fn skipped_row(ui: &mut egui::Ui, state: &State, sc: &Script) {
     };
     if let Some(note) = note {
         ui.add(egui::Label::new(note).wrap());
+    }
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::frame_seconds;
+
+    /// Frames 50 ms apart play 50 ms of program each, also when nobody asked
+    /// egui for the next frame (the shell asks winit itself).
+    #[test]
+    fn a_slow_frame_plays_its_real_time_and_a_stall_at_most_a_tenth() {
+        let ctx = egui::Context::default();
+        let at = |time: f64| {
+            let mut seen = 0.0;
+            let input = egui::RawInput { time: Some(time), ..Default::default() };
+            ctx.run_ui(input, |ui| seen = ui.input(frame_seconds)).textures_delta.clear();
+            seen
+        };
+        at(1.0);
+        at(1.05);
+        assert!((at(1.10) - 0.05).abs() < 1e-4);
+        assert!((at(9.0) - 0.1).abs() < 1e-6);
     }
 }
