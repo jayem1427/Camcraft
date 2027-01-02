@@ -22,7 +22,7 @@ fn disc(x: f64, radius: f64, (top, bottom, retract): (f64, f64, f64)) -> OpParam
 
 #[test]
 fn a_rapid_that_posts_is_inside_what_setup1_cut() {
-    let (mut posted, mut held) = (0, 0);
+    let (mut down, mut kept) = (0, 0);
     for floor in [16.0, 20.0, 26.0] {
         for off in [0.0, 1.0, 3.0, 5.0, 8.0, 12.0, 20.0] {
             for low in [18.0, 40.0] {
@@ -32,7 +32,7 @@ fn a_rapid_that_posts_is_inside_what_setup1_cut() {
                 d.activate("Setup2");
                 d.add("Inside", "Mill", SrcRef::Stock, disc(ROOM.0 + off, 6.0, (16.0, 12.0, low)));
                 let Some(tp) = model::toolpath_of(&d.world, &model::find_by_name(&d.world, "Inside").expect("op")) else {
-                    held += 1;
+                    kept += 1;
                     continue;
                 };
                 // The middle of the tool stays one tool radius inside the wall, over the floor.
@@ -40,22 +40,24 @@ fn a_rapid_that_posts_is_inside_what_setup1_cut() {
                     p.z >= TOP - 1e-6 || (p.z >= floor - 1e-6 && (p.x - ROOM.0).hypot(p.y - ROOM.1) + TOOL <= ROOM.2 + 1e-3)
                 };
                 // Z falls along a straight line, so the ends and the places between them tell.
-                let solid = tp.path.moves.iter().filter(|m| m.kind == camcraft_app::cl::MoveKind::Rapid).any(|m| {
+                // After its first cut the disc comes back into room of its own, so only the way in is read.
+                let way_in = || tp.path.moves.iter().take_while(|m| m.kind == camcraft_app::cl::MoveKind::Rapid);
+                let solid = way_in().any(|m| {
                     (0..=20).map(|i| f64::from(i) / 20.0).any(|t| {
                         let at = |a: f64, b: f64| a + (b - a) * t;
                         !air(camcraft_app::geometry::Point3::new(at(m.from.x, m.to.x), at(m.from.y, m.to.y), at(m.from.z, m.to.z)))
                     })
                 });
-                match posting::post_setup_unwritten(&d.world) {
-                    Ok(_) => {
-                        posted += 1;
-                        assert!(!solid, "floor {floor}, {off} beside the middle, retract {low}: a rapid in metal posts");
-                    }
-                    Err(_) => held += 1,
+                let posts = posting::post_setup_unwritten(&d.world).is_ok();
+                assert!(!(posts && solid), "floor {floor}, {off} beside the middle, retract {low}: a rapid in metal posts");
+                if posts && way_in().any(|m| m.to.z < TOP - 1e-6) {
+                    down += 1;
+                } else {
+                    kept += 1;
                 }
             }
         }
     }
-    assert!(posted > 0 && held > 0, "both answers are met: {posted} post, {held} are held");
-    println!("{posted} post, {held} are held");
+    println!("{down} go down in the room with a rapid, {kept} stay over the top or are held");
+    assert!(down > 0 && kept > 21, "{down} go down in the room, {kept} do not");
 }
