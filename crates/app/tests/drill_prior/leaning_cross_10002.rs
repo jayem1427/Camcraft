@@ -231,14 +231,13 @@ fn a_low_link_in_the_channel_of_a_carried_stock_posts() {
     }
 }
 
-/// The limit of that: the slot alone made the air, in the first setup. No grid proves it in the
-/// second one, so the raw block stands and the post refuses. A Retract over the stock is the
-/// way round.
+/// The slot alone made the air, in the first setup. Its cuts prove it in the second one too, so
+/// the job posts. Without the slot the same links are in metal, and the post refuses.
 #[test]
-fn a_low_link_in_a_slot_of_an_earlier_setup_is_held_and_one_over_the_stock_posts() {
+fn a_low_link_in_a_slot_of_an_earlier_setup_posts_and_without_the_slot_it_is_held() {
     let air = Air { slot: true, carried: true, ..Air::default() };
     let (_, named, posted) = job_in(42.0, air);
-    assert!(!named.is_empty() && posted.is_err(), "held: {named:?}");
-    let (_, named, posted) = job_in(47.0, air);
     assert_eq!((named, posted), (vec![], Ok(())));
+    let (_, named, posted) = job_in(42.0, Air { slot: false, ..air });
+    assert!(!named.is_empty() && posted.is_err(), "held: {named:?}");
 }

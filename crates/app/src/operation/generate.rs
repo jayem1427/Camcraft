@@ -45,11 +45,11 @@ pub use path_warnings::{cleanup_engagement_warning, entry_not_recommended, strat
 /// #7469: whether the drill-proved holes stage into the law (d4)
 /// acquittal list. The cheap conditions are read first: `prior.sure()`
 /// is the expensive read (it cuts the whole program's grid), and a job
-/// with no proved hole never pays it. A carried stock has no sure grid
-/// (#7236), so its plunges stage nothing and their convictions stand
+/// with no proved hole never pays it. The drills are read apart from a
+/// carried stock (#7236), so its plunges stage nothing and their convictions stand
 /// as on `main` - fail closed (the strict gate of #7469's review).
 fn proved_holes_stageable<T>(yaw: &Option<T>, prior: &mut super::drill_prior::PriorCell, holes: &[crate::machining2d::PreHole]) -> bool {
-    !holes.is_empty() && yaw.is_none() && prior.sure().is_some()
+    !holes.is_empty() && yaw.is_none() && !prior.carried() && prior.sure().is_some()
 }
 
 /// [`run_job`]'s body: every arm, unchanged.
@@ -5457,15 +5457,17 @@ fn run_job_arms(job: GenJob) -> Result<(Toolpath, Vec<Warning>), GenError> {
             let over = super::top_stock::carried_over(&params, hl.top, &lk.approach);
             let facets = stock_facets.as_deref().unwrap_or(&material.facets);
             let whole = analytic_stock || (over.0.is_some() || verify_prior.has_ahead()) && super::top_stock::whole(facets);
-            let stands = if analytic_stock { over } else { super::top_stock::stands_over(hl.top, over, (&mut verify_prior, whole), &region) };
+            let holes = super::top_stock::holes_of(&params);
+            let region = holes.as_ref().unwrap_or(&region);
+            let stands = if analytic_stock { over } else { super::top_stock::stands_over(hl.top, over, (&mut verify_prior, whole), region) };
             super::top_stock::carried_note(&mut path, hl.top, stands);
             if stock_aabb.is_some()
                 && over.0.is_none()
                 && matches!(params.kind().info().section, Section::Mill2D | Section::Mill3D)
             {
                 let top = v2::pocket::noted_top(&params, planner.engine() == camcraft_motion::pathkernel::PlannerEngine::New, hl.face_top.or(hl.top), lk.approach.stock_top);
-                if whole || !super::top_stock::proved_clear(top, &region, facets, &verify_prior) {
-                    super::top_stock::note(&mut path, top, &region, facets, whole.then_some(&mut verify_prior));
+                if (whole && !verify_prior.carried()) || !super::top_stock::proved_clear(top, region, facets, &mut verify_prior) {
+                    super::top_stock::note(&mut path, top, region, facets, whole.then_some(&mut verify_prior));
                 }
             }
             // #894: a thread mill's passes retrace one helix by design.

@@ -5,8 +5,9 @@
 //! Provenance: our own design; no vendor material.
 
 use super::super::drill_prior::PriorCell;
-use super::super::{Region, Triangle, Z_TOL};
+use super::super::{OpParams, Region, Triangle, Z_TOL};
 use super::regional_top;
+use crate::stock_sim::{Columns, region_top};
 
 /// The most triangles of a mesh that [`whole`] reads.
 const MOST: usize = 2_000;
@@ -36,13 +37,46 @@ pub(in crate::operation) fn stands_over(
     (left.filter(|&m| top.is_none_or(|t| m > t + Z_TOL)), step)
 }
 
-/// Do the cuts ahead prove that none of `stock` stands over `top` in `region`?
-pub(in crate::operation) fn proved_clear(top: Option<f64>, region: &Region, stock: &[Triangle], prior: &PriorCell) -> bool {
+/// Do the cuts ahead show that none of `stock` stands over `top` in `region`?
+/// A bar that other setups turned is read too thick for the laws, so for the
+/// note the cuts themselves say where it ends: what they prove at this angle,
+/// or at the other angles too. A slanted face can put the last up to two cells
+/// too high.
+pub(in crate::operation) fn proved_clear(top: Option<f64>, region: &Region, stock: &[Triangle], prior: &mut PriorCell) -> bool {
     let Some(top) = top.filter(|z| z.is_finite()) else { return false };
+    let clear = |left: f64| left <= top + Z_TOL;
     regional_top(region, stock)
-        .filter(|raw| *raw > top + Z_TOL)
-        .and_then(|raw| prior.proved_top(raw, region))
-        .is_some_and(|left| left <= top + Z_TOL)
+        .filter(|raw| !clear(*raw))
+        .is_some_and(|raw| prior.proved_top(raw, region).is_some_and(clear) || sure_top(region, stock, prior).is_some_and(|(z, cell)| clear(z - 2.0 * cell)))
+}
+
+/// The top over `region` of what the program ahead surely left of `stock`, if
+/// it comes from an earlier setup, and the cell it is read on. Beside the box round the stock is air.
+fn sure_top(region: &Region, stock: &[Triangle], prior: &mut PriorCell) -> Option<(f64, f64)> {
+    if !prior.carried() {
+        return None;
+    }
+    let b = crate::setup_align::bounds(stock.iter().flat_map(|t| [t.a, t.b, t.c]))?;
+    let mut dex = prior.sure()?.clone();
+    let half = 0.5 * dex.cell;
+    dex.keep_columns(|x| x > b.min.x - half && x < b.max.x + half, |y| y > b.min.y - half && y < b.max.y + half);
+    region_top(region, &Columns::of_grid(&dex)).map(|z| (z, dex.cell))
+}
+
+/// Where the note of an operation reads the stock: a Thread and a Bore start in
+/// their holes, and the part beside a hole can stand over their Top. `None`:
+/// the region of the operation.
+pub(in crate::operation) fn holes_of(params: &OpParams) -> Option<Region> {
+    let (OpParams::Thread { holes, external: false, .. } | OpParams::Bore { holes, .. }) = params else { return None };
+    let mut all: Option<Region> = None;
+    for h in holes {
+        let here = super::disc(h.xy, h.radius)?;
+        all = Some(match all {
+            Some(all) => all.union(&here).ok()?,
+            None => here,
+        });
+    }
+    all
 }
 
 #[cfg(test)]

@@ -24,13 +24,13 @@ use super::ENTRY_CLEARANCE;
 /// these laws convicted: the simulation is the costly half, and a clean
 /// path needs no second word.
 ///
-/// #7236: a carried stock has no sure grid. The advisory plunge law
-/// alone then reads what the operations ahead in this setup surely cut
-/// over the stock that entered it uncut ([`PriorCell::setup_sure`]), so
-/// a plunge through a pocket that an earlier op of the setup cleared is
-/// not named. The rapid law, which holds the post, keeps its conviction -
-/// and so does the non-centre-cutting plunge of #7469, which holds it
-/// too: an unjudged plunge over carried stock is never clean.
+/// #7236: the sure grid of a carried stock holds what the earlier setups cut
+/// with the part where it stands now, over a full block. The stock that comes
+/// in is `cx`'s own mesh, and a rapid down is read against that too. Where
+/// there is no such grid (a pattern folder, a declared block), the advisory
+/// plunge law alone reads what the operations ahead in this setup surely cut
+/// ([`PriorCell::setup_sure`]), and the laws that hold the post keep their
+/// convictions.
 ///
 /// #9581: a cell shows no contact thinner than itself, at an uncut side or at a
 /// wall that a cut ahead left. So a rapid down is cleared by a proof on the moves

@@ -283,7 +283,7 @@ fn a_narrow_mesh_stock_feature_is_not_acquitted_by_an_unsampled_prior() {
             "Op1Elsewhere",
             "mill",
             SrcRef::Entity("remote-patch".into()),
-            face,
+            face.clone(),
         )
         .expect("remote face"),
     );
@@ -321,10 +321,12 @@ fn a_narrow_mesh_stock_feature_is_not_acquitted_by_an_unsampled_prior() {
 
     // A cut over the boss proves that it is gone, though no sample saw it.
     let over = Mesh::from_facets(cube(Point3::new(-19.0, -19.0, 0.0), Point3::new(19.0, 19.0, 5.0)).facets.to_vec());
-    history.execute(&world, ImportModel::from_mesh("remote-patch", over));
-    for op in ["Op1Elsewhere", "Op2Contour"] {
-        history.execute(&world, GenerateOperation::new(&world, op).unwrap_or_else(|e| panic!("{op}: {e}")));
-    }
+    history.execute(&world, ImportModel::from_mesh("over", over));
+    let source = SrcRef::Entity("over".into());
+    history.execute(&world, CreateOperation::new(&world, "Op1Over", "mill", source, face).expect("the face over the boss"));
+    history.execute(&world, GenerateOperation::new(&world, "Op1Over").expect("generate the face"));
+    history.execute(&world, ReorderOperation::new(&world, "Op1Over", "Op2Contour", false).expect("the face runs first"));
+    history.execute(&world, GenerateOperation::new(&world, "Op2Contour").expect("regenerate contour"));
     let notes = cache(&world).path.notes;
     assert!(notes.iter().all(|n| !n.starts_with(TOP_STOCK_WARNING)), "the cut over the boss took it: {notes:?}");
 }

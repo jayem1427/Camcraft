@@ -48,8 +48,9 @@ use flecs_ecs::prelude::World;
 
 /// How many carried bodies are kept (the most recently used). A job with a
 /// part turned to eight angles reads two bodies for each setup and tool grid in
-/// one pass over its operations. A cache smaller than that pass never hits.
-pub const CAP: usize = 64;
+/// one pass over its operations, and a job grouped by tool turns to them again
+/// for each tool. A cache smaller than that pass never hits.
+pub const CAP: usize = 256;
 
 /// The cells that the kept bodies hold together. A job with large grids keeps
 /// fewer bodies, but never fewer than [`FLOOR`].
@@ -159,6 +160,19 @@ pub(super) fn entry(
         ENTRIES.with(|c| keep(&mut c.borrow_mut(), k, (stock.clone(), cells), |e| e.1));
     }
     Ok(stock)
+}
+
+/// The kept stock that enters the latest setup of `chain` that has one, with the
+/// number of that setup (from 1): a sweep goes on from there.
+pub(super) fn kept_entry(world: &World, chain: &Chain, min_r: f64, read: TiltRead) -> Option<(usize, CarriedStock)> {
+    if chain.ops().any(|a| a.nose.is_some()) {
+        return None;
+    }
+    (2..=chain.segments.len()).rev().find_map(|n| {
+        let part = Chain { segments: chain.segments[..n].to_vec() };
+        let k = key(world, &part, min_r, (false, read))?;
+        ENTRIES.with(|c| hit(&mut c.borrow_mut(), k)).map(|(stock, _)| (n, stock))
+    })
 }
 
 /// Drop every cached body (a document replaced or a new world made).
@@ -284,6 +298,7 @@ pub(super) fn body(
     }
     COMPUTES.with(|n| n.set(n.get().saturating_add(1)));
     let b = Arc::new(compute()?);
+    tracing::debug!(key = ?k, min_r, ?how, cells = b.dex.nx.saturating_mul(b.dex.ny), "carried body computed");
     if let Some(k) = k {
         CACHE.with(|c| keep(&mut c.borrow_mut(), k, b.clone(), |b| b.dex.nx.saturating_mul(b.dex.ny)));
     }

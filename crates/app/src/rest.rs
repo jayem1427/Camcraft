@@ -56,6 +56,7 @@
 
 mod across;
 pub(crate) mod ahead;
+mod batch;
 mod carried_cache;
 mod copies;
 pub(crate) use copies::{numbered_places, places};
@@ -85,7 +86,7 @@ pub(crate) use cuts_there::CutsThere;
 pub use plan::{posted_plan, prior_plan};
 mod sources;
 pub use sources::{rest_source_walks, rest_sources};
-mod setup_sure;
+mod setup_sure; mod side_sure;
 mod upright_sure;
 mod staged;
 mod stale;
@@ -231,6 +232,8 @@ pub struct PriorPlan {
     /// #7577: a crossing plan's grid in the world's store, keyed by
     /// everything its sweep reads (`None`: swept fresh every read).
     carried_grid: Option<stock_state::Keyed>,
+    /// The stock kept at the entry of a later setup, and the number of that setup.
+    entered: Option<(usize, stock_sim::CarriedStock)>,
     /// #9073: the block that the setup declares over the carried one.
     over: Option<declared_over::DeclaredOver>,
     /// #9139: the block that it declares over an empty part of the carried one.
@@ -292,35 +295,8 @@ impl PriorPlan {
         }
     }
 
-    /// The batch plan swept from its first stock, uncached.
-    fn sweep_batch(&self) -> Result<Dexel, String> {
-        let mut held = match &self.source {
-            stock_state::Source::Chain(plan) => return plan.simulate(stock_state::Kind::Left, true),
-            stock_state::Source::Batch(held) => held.as_ref().clone(),
-        };
-        if let (Some(over), Some((_, own))) = (&self.over, self.carried.last()) {
-            return over.grid(held, self.carried.iter().map(|(t, _)| t), own);
-        }
-        if !self.carried.is_empty() {
-            CARRIED_PRIOR_SWEEPS.with(|n| n.set(n.get().saturating_add(1)));
-        }
-        sweep(&mut held, &self.ahead)?;
-        for (turn, ops) in &self.carried {
-            held = match held {
-                // #9351: laws read this grid, so it covers what a tilt leaves between the columns.
-                Held::Carried(c) => Held::Carried(c.carry_read(turn, stock_sim::TiltRead::Covering)?),
-                // `prior_plan` builds every crossing plan carried.
-                Held::Plain(_) => return Err("a plain prior stock cannot be carried between setups".into()),
-            };
-            sweep(&mut held, ops)?;
-        }
-        let mut dex = held.into_tops()?;
-        self.cap_proved_box(&mut dex);
-        Ok(dex)
-    }
-
     /// #6224: the sure grid bounds the material in every whole cell.
-    /// The traverse law reads it, and refuses a carried or non-column grid.
+    /// A carried stock gives [`Self::carried_sure`]; a non-column grid is refused.
     pub fn simulate_sure(&self) -> Result<Dexel, String> {
         self.at_each_copy(highest::Reading::Sure)
     }

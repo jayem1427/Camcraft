@@ -28,6 +28,8 @@ const HARMLESS: &[&str] = &[
     // A cut deeper than the flutes in small steps is a normal way to work
     // (owner, 21 Dec); the shank that touches has its own finding.
     "~ has a flute length of # mm; this operation cuts # mm below the stock top; above the flutes, the shank or the holder goes into the cut and can rub or collide - use a tool with a flute length of at least # mm, or cut less deep",
+    // The helix turns at its own spindle speed, as it was asked to.
+    "the helical entry runs at # rpm; the tool lifts up the helix's own hole to change the speed",
     // Where the first level of a Face stands when no Top Z is set.
     "facing staged from the stock top by the stepdown: no Top Z was set, so the stock top is the first level's top",
     // The levels, the bands and the sides of a rotary cut.
@@ -182,6 +184,7 @@ mod tests {
         "arc output: of 77 fitted arcs, 3 could not be proved inside the cutter-centre area, 0 would add a kink and 2 would cross another feed - those stay chords",
         "adaptive: wall corners rounded at R2.50 to keep the load - up to 0.00 mm corner scallop (worst at (-5.30, -5.30)) left for the finishing pass",
         "EM-1000-4FL has a flute length of 22.000 mm; this operation cuts 27.000 mm below the stock top; above the flutes, the shank or the holder goes into the cut and can rub or collide - use a tool with a flute length of at least 27.000 mm, or cut less deep",
+        "the helical entry runs at 12231 rpm; the tool lifts up the helix's own hole to change the speed",
         "facing staged from the stock top by the stepdown: no Top Z was set, so the stock top is the first level's top",
         "Rotary Parallel: radial stepdown 2.000 mm from the stock's 25.000 mm radius - 3 levels, held outside radii 23.000, 21.000 mm, the last one the part at its stock to leave",
         "Rotary Flow: level 2 of 3 (outside 21.000 mm) skipped 0 air moves (outside the stock, or the level above's own)",

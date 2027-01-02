@@ -110,6 +110,11 @@ impl PriorCell {
         self.0.lowered_top(raw, region)
     }
 
+    /// Does the program ahead start in an earlier setup ([`PriorPlan::is_carried`])?
+    pub(super) fn carried(&self) -> bool {
+        self.0.program().is_some_and(PriorPlan::is_carried)
+    }
+
     /// `raw` lowered by what the cuts ahead alone prove over `region`
     /// ([`PriorPlan::proved_top`]).
     pub(super) fn proved_top(&self, raw: f64, region: &Region) -> Option<f64> {

@@ -9,11 +9,11 @@ use crate::cl::Move;
 use crate::stock_sim::SimOp;
 use crate::verify::Place;
 
-/// The cuts of `plan` alone, without its copies. `tips` are the nose tips of its operations.
-fn cuts<'a>(plan: &'a PriorPlan, tips: Option<&'a Vec<Vec<Move>>>) -> Vec<SimOp<'a>> {
+/// The cuts of `plan` with the part where it stands now, without its copies. `tips` are the nose tips of its operations.
+fn cuts<'a>(plan: &'a PriorPlan, tips: Option<&'a Vec<Vec<Vec<Move>>>>) -> Vec<SimOp<'a>> {
     match (&plan.source, tips) {
         (Source::Chain(chain), _) => chain.atoms().collect(),
-        (Source::Batch(_), Some(tips)) => atoms(&plan.ahead, tips).into_iter().map(|(op, _)| op).collect(),
+        (Source::Batch(_), Some(tips)) => plan.sets_here().into_iter().zip(tips).flat_map(|(ops, tips)| atoms(ops, tips)).map(|(op, _)| op).collect(),
         (Source::Batch(_), None) => Vec::new(),
     }
 }
@@ -22,7 +22,7 @@ impl PriorPlan {
     /// `read` with what was cut at each place of the path: what cuts all of them, and the rest as each copy of a pattern folder
     /// sees it. The moves are those that [`PriorPlan::simulate_sure`] cuts, also when its grid came from the cache.
     pub(crate) fn at_each_place<T>(&self, read: impl FnOnce(&[Place<'_>]) -> T) -> T {
-        let tips: Vec<Vec<Vec<Move>>> = std::iter::once(self).chain(&self.copies).map(|p| nose_tips(&p.ahead)).collect();
+        let tips: Vec<Vec<Vec<Vec<Move>>>> = std::iter::once(self).chain(&self.copies).map(|p| p.sets_here().into_iter().map(nose_tips).collect()).collect();
         let all = cuts(self, tips.first());
         if self.copies.is_empty() {
             return read(&[Place { cuts: all, parts: Vec::new(), top: self.top }]);

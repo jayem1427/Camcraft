@@ -86,6 +86,7 @@ impl PriorPlan {
         match reading {
             Reading::Left if self.in_folder && !self.carried.is_empty() => self.opened(),
             Reading::Left => self.left(),
+            Reading::Sure if !self.carried.is_empty() => self.carried_sure(),
             Reading::Sure => self.sure(),
             Reading::SetupSure => self.setup_sure(),
         }

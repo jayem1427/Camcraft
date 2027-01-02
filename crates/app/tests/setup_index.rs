@@ -9,6 +9,8 @@
 mod cuts;
 #[path = "setup_index/file_steps.rs"]
 mod file_steps;
+#[path = "setup_index/grouped.rs"]
+mod grouped;
 #[path = "setup_index/hold.rs"]
 mod hold;
 #[path = "setup_index/jobs.rs"]

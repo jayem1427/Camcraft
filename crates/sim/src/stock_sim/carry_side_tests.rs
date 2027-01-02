@@ -360,3 +360,18 @@ fn a_hole_across_the_turn_comes_back_past_the_old_budget() {
     let k = ((10.05 - d.x0) / d.cell) as usize + ((6.05 - d.y0) / d.cell) as usize * d.nx;
     assert!((d.top_at(k) - 3.0).abs() < 1e-6, "the hole stands at {}", d.top_at(k));
 }
+
+/// Quarter and odd turns that end where they began, and two that do not.
+#[test]
+fn turns_bring_a_body_back_only_when_they_end_where_it_stood() {
+    let about_x = |deg: f64, shift: f64| {
+        let (s, c) = deg.to_radians().sin_cos();
+        CarryTurn::from_matrix([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]], [shift, 0.0, 0.0]).expect("a turn")
+    };
+    let back = |turns: &[CarryTurn]| CarryTurn::bring_back(turns);
+    assert!(back(&[]));
+    assert!(back(&[about_x(90.0, 0.0), about_x(180.0, 0.0), about_x(90.0, 0.0)]));
+    assert!(back(&[about_x(45.0, 3.0), about_x(-80.0, 0.0), about_x(35.0, -3.0)]));
+    assert!(!back(&[about_x(90.0, 0.0), about_x(90.0, 0.0)]));
+    assert!(!back(&[about_x(90.0, 0.0), about_x(-90.0, 0.01)]));
+}
