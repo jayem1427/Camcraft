@@ -264,6 +264,14 @@ pub fn raw_stock_only_of(world: &World, setup: Option<&str>) -> Option<bool> {
     source_of(world, &stock).map(|(_, marked)| marked)
 }
 
+/// The model that the stock of setup context `setup` is made from, when it is
+/// marked raw stock only and the mark holds.
+#[must_use]
+pub fn raw_source_of(world: &World, setup: Option<&str>) -> Option<String> {
+    let stock = model::find_by_name(world, &crate::setup::stock_entity_name(world, setup))?;
+    source_of(world, &stock).and_then(|(source, marked)| marked.then_some(source))
+}
+
 /// The acknowledged source of one setup's incoming stock. The same
 /// geometry check that excludes the blank from the part verdict still
 /// has to hold, with a separate part left to judge.

@@ -36,6 +36,16 @@ fn setup_of(state: &State, op: &str) -> Option<String> {
     model::find_by_name(&state.world, op).and_then(|e| program_entry::effective_setup(&state.world, &e))
 }
 
+/// Is the model `name` the raw blank of the stock that is being cut? A playback
+/// draws the stock as it is cut, so the whole blank in the same place would
+/// fill each pocket and hole again.
+#[must_use]
+pub(crate) fn is_cut_blank(state: &State, name: &str) -> bool {
+    state.sim.is_some()
+        && !state.active_stock_hidden()
+        && camcraft_app::stock_source::raw_source_of(&state.world, setup::active(&state.world).as_deref()).as_deref() == Some(name)
+}
+
 /// Whether the operation `op` belongs to another setup than the one that plays:
 /// its planes and its region have no place in the view then.
 #[must_use]

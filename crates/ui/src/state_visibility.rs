@@ -17,6 +17,7 @@ impl State {
         self.model_hidden_in_view(name)
             || self.hidden_stocks.iter().any(|n| n == name)
             || self.fixture_hidden_by_setup(name)
+            || crate::play_setup::is_cut_blank(self, name)
     }
 
     #[must_use]
