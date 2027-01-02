@@ -38,10 +38,14 @@ fn setup_of(state: &State, op: &str) -> Option<String> {
 
 /// Is the model `name` the raw blank of the stock that is being cut? A playback
 /// draws the stock as it is cut, so the whole blank in the same place would
-/// fill each pocket and hole again.
+/// fill each pocket and hole again. Until the cut stock is there, the blank
+/// stays: without it the finished part would show before a move is made.
 #[must_use]
 pub(crate) fn is_cut_blank(state: &State, name: &str) -> bool {
     state.sim.is_some()
+        && state.field_play.is_some()
+        && matches!(state.field_view, Some(Ok(_)))
+        && !crate::play_precalc::holds_playhead(state)
         && !state.active_stock_hidden()
         && camcraft_app::stock_source::raw_source_of(&state.world, setup::active(&state.world).as_deref()).as_deref() == Some(name)
 }

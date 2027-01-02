@@ -37,23 +37,7 @@ fn turned_job_to(cut: f64) -> State {
     let tool = camcraft_app::tools::catalog().into_iter().find(|(n, _)| *n == "EM-1000-4FL").expect("tool").1;
     h.execute(w, AddTool::new(w, "EM", tool).expect("tool"));
     for (name, of, cut) in [("Face1", "Setup1", cut), ("Face2", "Setup2", 41.0)] {
-        let face = OpParams::Face {
-            floor_stock: 0.0,
-            holes: Default::default(),
-            blend_turns: false,
-            blend_radius: None,
-            tilt: None,
-            stepover: 6.0,
-            clearance_z: Height::fixed(60.0),
-            cut_z: Height::fixed(cut),
-            top_z: None,
-            stepdown: None,
-            feed: 1200.0,
-            plunge_feed: 300.0,
-            climb: true,
-            picks: Default::default(),
-        };
-        h.execute(w, CreateOperation::new(w, name, "EM", SrcRef::Stock, face).expect("face"));
+        h.execute(w, CreateOperation::new(w, name, "EM", SrcRef::Stock, face(cut)).expect("face"));
         if let Ok(go) = SetOperationSetup::new(w, name, Some(of)) {
             h.execute(w, go);
         }
@@ -62,6 +46,26 @@ fn turned_job_to(cut: f64) -> State {
     setup::set_active(w, Some("Setup2".to_owned()));
     state.doc_version += 1;
     state
+}
+
+/// A Face to `cut` that leaves no stock.
+fn face(cut: f64) -> OpParams {
+    OpParams::Face {
+        floor_stock: 0.0,
+        holes: Default::default(),
+        blend_turns: false,
+        blend_radius: None,
+        tilt: None,
+        stepover: 6.0,
+        clearance_z: Height::fixed(60.0),
+        cut_z: Height::fixed(cut),
+        top_z: None,
+        stepdown: None,
+        feed: 1200.0,
+        plunge_feed: 300.0,
+        climb: true,
+        picks: Default::default(),
+    }
 }
 
 fn play(state: &mut State, t: f64) -> std::sync::Arc<Script> {
@@ -260,11 +264,8 @@ fn the_verdict_stands_in_the_setup_that_the_program_ends_in() {
     assert!(super::verdict(&state).is_some(), "Setup2 plays");
 }
 
-/// A stock made from a model that is raw stock only: while the simulation is
-/// open the blank is not drawn over the cut stock, and it is back after it.
-#[test]
-fn the_raw_blank_does_not_fill_the_cuts_of_a_playback() {
-    use camcraft_app::commands::SetStockSourceOnly;
+/// A part of 20 in a blank of 24 that is its stock, and one Face to 20.
+fn blank_job() -> State {
     let mut state = State::new();
     let w = &state.world;
     let h = &mut state.history;
@@ -272,12 +273,47 @@ fn the_raw_blank_does_not_fill_the_cuts_of_a_playback() {
         h.execute(w, ImportModel::from_mesh(name, cube(Point3::new(0.0, 0.0, 0.0), Point3::new(40.0, 40.0, top))));
     }
     h.execute(w, CreateSetup::new(w, None, None).expect("Setup1"));
-    let shape = StockShape::FromModel { source: "blank".into() };
-    h.execute(w, SetStock::new(w, shape, Location::default()).expect("stock"));
-    assert!(!state.hidden_in_view("blank"));
-    state.sim = Some(Sim { t: 0.0, playing: false, speed: 1.0 });
+    h.execute(w, SetStock::new(w, StockShape::FromModel { source: "blank".into() }, Location::default()).expect("stock"));
+    let tool = camcraft_app::tools::catalog().into_iter().find(|(n, _)| *n == "EM-1000-4FL").expect("tool").1;
+    h.execute(w, AddTool::new(w, "EM", tool).expect("tool"));
+    h.execute(w, CreateOperation::new(w, "Face1", "EM", SrcRef::Stock, face(20.0)).expect("face"));
+    h.execute(w, GenerateOperation::new(w, "Face1").expect("generate"));
+    state.doc_version += 1;
+    state
+}
+
+/// Show the playhead at `t` until the calculated stock is the picture.
+fn show_cut(state: &mut State, t: f64) {
+    let from = std::time::Instant::now();
+    play(state, t);
+    loop {
+        crate::actions::ensure_field_view(state);
+        let lands = state.field_play.as_ref().is_some_and(|p| !p.needs_poll());
+        if lands && !crate::play_precalc::holds_playhead(state) {
+            return;
+        }
+        assert!(from.elapsed().as_secs() < 120, "the playback does not land: {:?}", state.status);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+/// A stock made from a model that is raw stock only: the blank is not drawn
+/// over the cut stock. It stays until that stock is there, and it is back when
+/// the simulation closes.
+#[test]
+fn the_raw_blank_does_not_fill_the_cuts_of_a_playback() {
+    use camcraft_app::commands::SetStockSourceOnly;
+    let mut state = blank_job();
+    let total = play(&mut state, 0.0).total;
+    show_cut(&mut state, total);
     assert!(!state.hidden_in_view("blank"), "not marked: it may be the part");
     state.history.execute(&state.world, SetStockSourceOnly::new(&state.world, true).expect("raw stock only"));
+    state.doc_version += 1;
+    state.field_play = None;
+    state.field_view = None;
+    play(&mut state, total);
+    assert!(!state.hidden_in_view("blank"), "no cut stock yet: the blank is what stands there");
+    show_cut(&mut state, total);
     assert!(state.hidden_in_view("blank"));
     assert!(!state.hidden_in_view("part"));
     state.sim = None;
