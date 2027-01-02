@@ -33,11 +33,16 @@ fn threads(pairs: usize) -> usize {
 
 /// `read` of each row `0..ny`, in order. `pairs`: the work of all rows.
 pub(super) fn read_rows(ny: usize, pairs: usize, read: impl Fn(usize) -> Result<Row, String> + Sync) -> Result<Vec<Row>, String> {
+    in_order(ny, pairs, read)
+}
+
+/// [`read_rows`] of rows that hold anything.
+pub(super) fn in_order<R: Send>(ny: usize, pairs: usize, read: impl Fn(usize) -> Result<R, String> + Sync) -> Result<Vec<R>, String> {
     let n = threads(pairs).min(ny);
     if n < 2 {
         return (0..ny).map(read).collect();
     }
-    let mut out: Vec<Option<Result<Row, String>>> = (0..ny).map(|_| None).collect();
+    let mut out: Vec<Option<Result<R, String>>> = (0..ny).map(|_| None).collect();
     let read = &read;
     std::thread::scope(|scope| {
         // Every `n`th row to one thread: the heavy rows stand side by side.
