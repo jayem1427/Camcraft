@@ -103,16 +103,17 @@ fn beside_the_slots(narrow: bool, from: StockSource) -> Result<Vec<Warning>, Str
     Ok(warnings)
 }
 
-/// The program ahead leaves the second block uncut under copy 2 of the drill. Beside an own stock Generate says so.
+/// The program ahead leaves the second block uncut under copy 2 of the drill. Generate says so, beside an own stock and a carried one.
 #[test]
 fn a_copy_on_a_second_block_beside_the_slot_is_held_after_a_block_was_cut_narrow() {
     use StockSource::{FromPrevious, Own};
     for from in [Own, FromPrevious] {
         assert_eq!(beside_the_slots(false, from), Ok(vec![]), "{from:?}, not cut");
     }
-    let why = beside_the_slots(true, Own).expect_err("own stock");
-    assert!(why.contains("copy 2 of pattern folder 'Pattern2' is not cut as the first one") && why.contains("would cross uncut stock"), "{why}");
-    assert_eq!(beside_the_slots(true, FromPrevious), Ok(vec![Warning::RapidInStock { at: 0 }, Warning::RapidInStock { at: 3 }]), "carried");
+    for from in [Own, FromPrevious] {
+        let why = beside_the_slots(true, from).expect_err("held");
+        assert!(why.contains("is not cut as the first one") && why.contains("would cross uncut stock"), "{from:?}: {why}");
+    }
 }
 
 /// The two copies of the drill are 8 apart, so they are on the first part also when it is 20 wide. Copy 2 goes 1 mm past the slot at Y-27, where
