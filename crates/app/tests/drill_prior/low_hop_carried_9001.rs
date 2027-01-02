@@ -39,6 +39,9 @@ mod copies;
 #[path = "cut_carry_copies_9212.rs"]
 mod cut_carry;
 // #9258: the middle of a side of the round's mesh.
+#[path = "air_in_room.rs"]
+mod air_in_room;
+
 #[path = "low_hop_round_9258.rs"]
 mod round_side;
 // #9350: a stock that does not stand square to the tool.
